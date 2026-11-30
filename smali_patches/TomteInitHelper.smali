@@ -3193,46 +3193,6 @@
 
     invoke-static {v0, v1, p0, v2}, Lcom/google/googlex/gcam/GcamModuleJNI;->ShotParams_tomte_type_set(JLcom/google/googlex/gcam/ShotParams;I)V
 
-    # Capture-Level Auto-Exposure Trim for Non-Default Photographic Looks
-    # When a non-default Look is selected (sSelectedLookId > 0), TomteGlobalTonemap in libgcastartup.so
-    # applies Google's Tensor G6 tone curves which lift midtones and highlights.
-    # Applying a -0.50 EV capture compensation preserves raw sensor highlight dynamic headroom.
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
-
-    move-result v2
-
-    if-lez v2, :cond_check_front_backlight
-
-    :try_start_look_ae
-    invoke-virtual {p0}, Lcom/google/googlex/gcam/ShotParams;->a()Lcom/google/googlex/gcam/AeShotParams;
-
-    move-result-object v2
-
-    if-eqz v2, :cond_check_front_backlight
-
-    iget-wide v3, v2, Lcom/google/googlex/gcam/AeShotParams;->a:J
-
-    const-wide/16 v6, 0x0
-
-    cmp-long v6, v3, v6
-
-    if-eqz v6, :cond_check_front_backlight
-
-    invoke-static {v3, v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getAeExposureCompensation(J)F
-
-    move-result v5
-
-    const/high16 v6, 0x3f000000    # 0.50f (increased from 0.30f to eliminate residual overexposure)
-
-    sub-float/2addr v5, v6
-
-    invoke-static {v3, v4, v2, v5}, Lcom/google/googlex/gcam/GcamModuleJNI;->AeShotParams_exposure_compensation_set(JLcom/google/googlex/gcam/AeShotParams;F)V
-
-    :cond_check_front_backlight
-    :try_end_look_ae
-    .catch Ljava/lang/Throwable; {:try_start_look_ae .. :try_end_look_ae} :catch_look_ae
-
-    :catch_look_ae
     # Front Camera Backlight AE / AWB Optimization:
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontBacklightFixActive()Z
 
@@ -5206,64 +5166,71 @@
     # Video = 2, Photo Sphere/Panorama = 4, Landscape(LongExposure) = 14, Action Pan = 15
     const/4 v1, 0x2
 
-    if-eq v0, v1, :cond_no_looks
+    if-ne v0, v1, :cond_chk_p4
 
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_chk_p4
     const/4 v1, 0x4
 
-    if-eq v0, v1, :cond_no_looks
+    if-ne v0, v1, :cond_chk_p14
 
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_chk_p14
     const/16 v1, 0xe
 
-    if-eq v0, v1, :cond_no_looks
+    if-ne v0, v1, :cond_chk_p15
 
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_chk_p15
     const/16 v1, 0xf
 
-    if-eq v0, v1, :cond_no_looks
+    if-ne v0, v1, :cond_chk_look
 
-    .line 52
-    if-nez p0, :cond_0
+    const/4 v0, 0x0
 
+    return v0
+
+    :cond_chk_look
+    # Check selected look ID:
+    # Default Looks {1: Natural, 3: Shadows, 4: Vanilla} use native Gcam HDR+ tonemap curve in libgcastartup.so.
+    # Unlocked Looks {2: Minimal, 5..12: Digi, Black Tie, Dijon, Buffalo, Flat, Classic, Editorial, Velvet}
+    # return 0 for TomteMetadata to bypass libgcastartup.so's broken Pixel 10 LUTs and missing CLUT textprotos.
+    # Propatcher (libpropatcher.so) applies their calibrated curves cleanly in a single pass.
     sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
 
-    if-lez v0, :cond_0
+    const/4 v1, 0x1
 
-    .line 53
-    sget p0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
+    if-ne v0, v1, :cond_check_3
 
-    new-instance v0, Ljava/lang/StringBuilder;
+    return v0
 
-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
+    :cond_check_3
+    const/4 v1, 0x3
 
-    const-string v1, "TomteInitHelper.getEffectiveLookId: overriding type 0 with selected lookId="
+    if-ne v0, v1, :cond_check_4
 
-    invoke-virtual {v0, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    return v0
 
-    move-result-object v0
+    :cond_check_4
+    const/4 v1, 0x4
 
-    invoke-virtual {v0, p0}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    if-ne v0, v1, :cond_bypass_native
 
-    move-result-object p0
+    return v0
 
-    invoke-virtual {p0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    :cond_bypass_native
+    const/4 v0, 0x0
 
-    move-result-object p0
-
-    const-string v0, "PATCH_LOOKS"
-
-    invoke-static {v0, p0}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
-
-    .line 54
-    sget p0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
-
-    return p0
-
-    :cond_no_looks
-    # Unsupported mode — return original value without override
-    return p0
-
-    .line 56
-    :cond_0
-    return p0
+    return v0
 .end method
 
 .method public static getShotParamsTomteType(I)I
@@ -5277,6 +5244,73 @@
     const/4 v0, 0x0
 
     return v0
+.end method
+
+.method public static getNativeTomteMetadataType(I)I
+    .locals 2
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getEffectiveLookId(I)I
+
+    move-result v0
+
+    # Looks 2 (Minimal) and 5..12 (Digi..Velvet) hit extreme Pixel-10 LUTs/CLUTs/matrices
+    # in libgcastartup.so that severely clip highlights & Red channel when ShotParams.tomte_type = 0.
+    # Route them cleanly through base TomteMetadata.type = 0 so nativeProcessRasterImage
+    # applies their calibrated Look curves cleanly on top of full-DR HDR+.
+    # Default Looks {0, 1, 3, 4} pass through unchanged.
+    const/4 v1, 0x2
+
+    if-eq v0, v1, :cond_bypass_native
+
+    const/4 v1, 0x5
+
+    if-lt v0, v1, :cond_keep_native
+
+    const/16 v1, 0xc
+
+    if-gt v0, v1, :cond_keep_native
+
+    :cond_bypass_native
+    const/4 v0, 0x0
+
+    :cond_keep_native
+    return v0
+.end method
+
+.method public static shouldEnableKola(Z)Z
+    .locals 2
+
+    if-nez p0, :cond_kola_on
+
+    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+
+    const/4 v1, 0x2
+
+    if-eq v0, v1, :cond_kola_ret
+
+    const/4 v1, 0x4
+
+    if-eq v0, v1, :cond_kola_ret
+
+    const/16 v1, 0xe
+
+    if-eq v0, v1, :cond_kola_ret
+
+    const/16 v1, 0xf
+
+    if-eq v0, v1, :cond_kola_ret
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+
+    move-result v0
+
+    if-lez v0, :cond_kola_ret
+
+    :cond_kola_on
+    const/4 p0, 0x1
+
+    :cond_kola_ret
+    return p0
 .end method
 
 .method public static setCurrentMode(I)V

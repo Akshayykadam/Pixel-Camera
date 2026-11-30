@@ -4661,6 +4661,87 @@ def patch_qxg_smali():
     with open(qxg_path, "w", encoding="utf-8") as f:
         f.write(content)
 
+def patch_qvj_smali():
+    print("[*] Patching qvj.smali (Enabling Looks and Kola / UltraHDR GainMap on all Look instances)...")
+    qvj_path = os.path.join(APKTOOL_DIR, "smali", "qvj.smali")
+    if not os.path.exists(qvj_path):
+        print("    [!] Warning: qvj.smali not found.")
+        return
+    with open(qvj_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    qvj_init_target = """.method public constructor <init>(IZZZZ)V
+    .locals 0
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput p1, p0, Lqvj;->d:I
+
+    iput-boolean p2, p0, Lqvj;->e:Z
+
+    iput-boolean p3, p0, Lqvj;->f:Z
+
+    iput-boolean p4, p0, Lqvj;->g:Z
+
+    iput-boolean p5, p0, Lqvj;->h:Z
+
+    return-void
+.end method"""
+
+    qvj_init_repl = """.method public constructor <init>(IZZZZ)V
+    .locals 0
+
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    iput p1, p0, Lqvj;->d:I
+
+    const/4 p2, 0x1
+
+    iput-boolean p2, p0, Lqvj;->e:Z
+
+    iput-boolean p3, p0, Lqvj;->f:Z
+
+    const/4 p4, 0x1
+
+    iput-boolean p4, p0, Lqvj;->g:Z
+
+    iput-boolean p5, p0, Lqvj;->h:Z
+
+    return-void
+.end method"""
+
+    if qvj_init_target in content:
+        content = content.replace(qvj_init_target, qvj_init_repl, 1)
+        with open(qvj_path, "w", encoding="utf-8") as f:
+            f.write(content)
+        print("    [+] qvj.smali: Look enabled and Kola gainmap flags forced true.")
+    elif "const/4 p4, 0x1" in content:
+        print("    [+] qvj.smali: already patched.")
+
+    # Belt-and-suspenders Kola gate hook in rah.smali and mmh.smali
+    rah_path = os.path.join(APKTOOL_DIR, "smali_classes2", "rah.smali")
+    if os.path.exists(rah_path):
+        with open(rah_path, "r", encoding="utf-8") as f:
+            rah_c = f.read()
+        rah_t = "    check-cast v0, Lqvj;\n\n    iget-boolean v0, v0, Lqvj;->g:Z\n\n    if-eqz v0, :cond_0"
+        rah_r = "    check-cast v0, Lqvj;\n\n    iget-boolean v0, v0, Lqvj;->g:Z\n\n    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->shouldEnableKola(Z)Z\n\n    move-result v0\n\n    if-eqz v0, :cond_0"
+        if rah_t in rah_c and "shouldEnableKola" not in rah_c:
+            with open(rah_path, "w", encoding="utf-8") as f:
+                f.write(rah_c.replace(rah_t, rah_r, 1))
+            print("    [+] rah.smali: hooked shouldEnableKola.")
+
+    mmh_path = os.path.join(APKTOOL_DIR, "smali_classes2", "mmh.smali")
+    if os.path.exists(mmh_path):
+        with open(mmh_path, "r", encoding="utf-8") as f:
+            mmh_c = f.read()
+        mmh_t = "    if-eqz v5, :cond_7\n\n    iget-boolean v5, v5, Lqvj;->g:Z\n\n    goto :goto_3"
+        mmh_r = "    if-eqz v5, :cond_7\n\n    iget-boolean v5, v5, Lqvj;->g:Z\n\n    invoke-static {v5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->shouldEnableKola(Z)Z\n\n    move-result v5\n\n    goto :goto_3"
+        if mmh_t in mmh_c and "shouldEnableKola" not in mmh_c:
+            with open(mmh_path, "w", encoding="utf-8") as f:
+                f.write(mmh_c.replace(mmh_t, mmh_r, 1))
+            print("    [+] mmh.smali: hooked shouldEnableKola.")
+
+
 def patch_rfx_smali():
     print("[*] Patching rfx.smali (Sauce EXIF metadata fallback via TomteInitHelper)...")
     rfx_path = os.path.join(APKTOOL_DIR, "smali", "rfx.smali")
@@ -5367,6 +5448,28 @@ def patch_mtt_smali():
     if target_qwk_e in content:
         content = content.replace(target_qwk_e, repl_qwk_e, 1)
 
+    # Hook TomteMetadata.e(I)V so Looks 2 and 5..12 bypass broken native Pixel-10 LUTs/CLUTs (0)
+    # while Default Looks {0, 1, 3, 4} pass through unchanged.
+    target_tomte_meta_e = """    invoke-virtual {v15}, Lcom/google/googlex/gcam/FrameMetadata;->w()Lcom/google/googlex/gcam/TomteMetadata;
+
+    move-result-object v12
+
+    invoke-virtual {v12, v9}, Lcom/google/googlex/gcam/TomteMetadata;->e(I)V"""
+    repl_tomte_meta_e = """    invoke-virtual {v15}, Lcom/google/googlex/gcam/FrameMetadata;->w()Lcom/google/googlex/gcam/TomteMetadata;
+
+    move-result-object v12
+
+    invoke-static {v9}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+
+    move-result v9
+
+    invoke-virtual {v12, v9}, Lcom/google/googlex/gcam/TomteMetadata;->e(I)V"""
+    if target_tomte_meta_e in content:
+        content = content.replace(target_tomte_meta_e, repl_tomte_meta_e, 1)
+        print("    [+] mtt.smali: TomteMetadata.e hooked with getNativeTomteMetadataType.")
+    elif "TomteInitHelper;->getNativeTomteMetadataType" in content:
+        print("    [+] mtt.smali: TomteMetadata.e getNativeTomteMetadataType already hooked.")
+
     # Hook TomteMetadata vectors at :goto_c with effective fine-tuning (Pixel 10 Pro native looks)
     target_vectors = """    invoke-virtual {v15}, Lcom/google/googlex/gcam/FrameMetadata;->w()Lcom/google/googlex/gcam/TomteMetadata;
 
@@ -5553,6 +5656,23 @@ def patch_mtt_smali():
         content = content.replace(facing_target, facing_repl, 1)
         print("    [+] mtt.smali: Camera facing onCameraFacingChanged hooked.")
 
+    # Force Kola / UltraHDR GainMap for all camera looks
+    kola_target = """    check-cast v0, Lqvj;
+
+    iget-boolean v0, v0, Lqvj;->g:Z
+
+    if-eqz v0, :cond_0"""
+    kola_repl = """    check-cast v0, Lqvj;
+
+    const/4 v0, 0x1
+
+    if-eqz v0, :cond_0"""
+    if kola_target in content:
+        content = content.replace(kola_target, kola_repl, 1)
+        print("    [+] mtt.smali: Kola / UltraHDR GainMap forced enabled for all Looks.")
+    elif "const/4 v0, 0x1\n\n    if-eqz v0, :cond_0" in content:
+        print("    [+] mtt.smali: Kola / UltraHDR GainMap already enabled.")
+
     with open(mtt_path, "w", encoding="utf-8") as f:
         f.write(content)
     print("    [+] mtt.smali patched: getEffectiveLookId & denoiser filters hooked.")
@@ -5685,6 +5805,29 @@ def patch_jii_smali():
         print("    [+] jii.smali: P11MetadataSerializer vectors hooked to TomteInitHelper.")
     elif "TomteInitHelper;->applyEffectiveColorVector" in content:
         print("    [+] jii.smali: P11MetadataSerializer vectors already hooked.")
+
+    jii_look_target = """    invoke-virtual/range {v23 .. v23}, Lcom/google/googlex/gcam/FrameMetadata;->w()Lcom/google/googlex/gcam/TomteMetadata;
+
+    move-result-object v7
+
+    invoke-virtual {v7, v4}, Lcom/google/googlex/gcam/TomteMetadata;->e(I)V"""
+    jii_look_repl = """    invoke-virtual/range {v23 .. v23}, Lcom/google/googlex/gcam/FrameMetadata;->w()Lcom/google/googlex/gcam/TomteMetadata;
+
+    move-result-object v7
+
+    invoke-static {v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+
+    move-result v4
+
+    invoke-virtual {v7, v4}, Lcom/google/googlex/gcam/TomteMetadata;->e(I)V"""
+    if jii_look_target in content:
+        content = content.replace(jii_look_target, jii_look_repl, 1)
+        print("    [+] jii.smali: TomteMetadata.e hooked with getNativeTomteMetadataType.")
+    elif "TomteInitHelper;->getEffectiveLookId" in content:
+        content = content.replace("TomteInitHelper;->getEffectiveLookId", "TomteInitHelper;->getNativeTomteMetadataType")
+        print("    [+] jii.smali: updated TomteMetadata.e hook to getNativeTomteMetadataType.")
+    elif "TomteInitHelper;->getNativeTomteMetadataType" in content:
+        print("    [+] jii.smali: getNativeTomteMetadataType already hooked.")
 
     with open(jii_path, "w", encoding="utf-8") as f:
         f.write(content)
@@ -13408,6 +13551,7 @@ def main():
     patch_qur_smali()
     patch_qus_smali()
     patch_qxg_smali()
+    patch_qvj_smali()
     patch_ksf_smali()
     patch_rop_smali()
     patch_fzf_smali()

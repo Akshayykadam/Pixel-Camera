@@ -181,6 +181,14 @@ static uint8_t s_tint_weight[256];
 static uint8_t s_sat_weight[256];
 static uint8_t s_luma_roll_off[256];
 static int s_roll_off_active = 0;
+
+static inline int is_native_bypassed_look(int lookId) {
+    // Looks 2, 5..12 bypass libgcastartup.so's broken Pixel-10 TomteGlobalTonemap
+    // LUTs/CLUTs (TomteMetadata.type = 0), so propatcher applies their calibrated
+    // base tone curve cleanly in a single pass. Default Looks {0, 1, 3, 4} keep
+    // their native Gcam HDR+ path + highlight roll-off unchanged.
+    return (lookId == 2 || (lookId >= 5 && lookId <= 12));
+}
 static float s_active_saturation = 1.0f;
 static float s_active_shift_u = 0.0f;
 static float s_active_shift_v = 0.0f;
@@ -265,11 +273,19 @@ static void update_active_luts(int lookId) {
     }
 
     // Filmic Highlight Desaturation Roll-off weights:
-    // Shadows & midtones (0..215): 255 (full rich saturation boost)
-    // Highlights (> 215): smoothly tapers down to 0 at peak white (specular highlights desaturate cleanly toward neutral white)
+    // For native-bypassed Looks (2, 5..12): taper chroma boost smoothly from Y > 175
+    // down to 0 at 255 so saturated sky/skin highlights never single-channel clip.
+    // For Default Looks (0, 1, 3, 4): preserve existing Y > 215 roll-off threshold.
+    const int bypassed = is_native_bypassed_look(lookId);
     for (int i = 0; i < 256; i++) {
         int sw = 255;
-        if (i > 215) {
+        if (bypassed) {
+            if (i > 175) {
+                float hw = (float)(255 - i) / 80.0f;
+                if (hw < 0.0f) hw = 0.0f;
+                sw = (int)roundf(255.0f * hw * hw);
+            }
+        } else if (i > 215) {
             sw = ((255 - i) * 255) / 40;
         }
         if (sw < 0) sw = 0;
@@ -315,12 +331,17 @@ static void update_active_luts(int lookId) {
         }
     }
 
-    // 6. Filmic Highlight Roll-off Shoulder for Non-Default Looks
-    // Counteracts Google native TomteGlobalTonemap overexposure lift in libgcastartup.so.
-    // Preserves 100% of shadows and midtones (i <= 120).
-    // Gently compresses upper midtones & highlights (i in [121..254]) toward natural baseline.
-    // Specular whites (i == 255) remain pure clean white.
-    if (lookId > 0) {
+    // 6. Still-Capture Luma Curve Mapping
+    // - For bypassed Looks (2, 5..12): apply the Look's calibrated base tone curve
+    //   (s_lut_y[lookId]) cleanly without double-grading fine-tuning sliders (which
+    //   TomteMetadata already applies in 16-bit HDR+ RAW).
+    // - For Default non-zero Looks (1, 3, 4): preserve calibrated highlight roll-off.
+    if (bypassed) {
+        s_roll_off_active = 1;
+        for (int i = 0; i < 256; i++) {
+            s_luma_roll_off[i] = s_lut_y[lookId][i];
+        }
+    } else if (lookId > 0) {
         s_roll_off_active = 1;
         float peak_pull = 18.0f - (s_ft_highlights * 10.0f);
         if (peak_pull < 4.0f) peak_pull = 4.0f;
@@ -584,9 +605,8 @@ static inline void lut_grade_raster(uint8_t* data, uint32_t width, uint32_t heig
                     int luma = (r * 77 + g * 150 + b * 29) >> 8;
                     int luma_target = s_roll_off_active ? s_luma_roll_off[luma] : luma;
                     int eff_sq8 = s_q8;
-                    if (luma > 215 && eff_sq8 > 256) {
-                        int hw = 255 - luma; // 40..0
-                        eff_sq8 = 256 + (((s_q8 - 256) * hw * 6) >> 8);
+                    if (eff_sq8 > 256) {
+                        eff_sq8 = 256 + (((s_q8 - 256) * (int)s_sat_weight[luma]) >> 8);
                     }
                     int r_sat = luma_target + (((r - luma) * eff_sq8) >> 8);
                     int g_sat = luma_target + (((g - luma) * eff_sq8) >> 8);
@@ -831,9 +851,8 @@ static inline void lut_grade_raster(uint8_t* data, uint32_t width, uint32_t heig
                 int luma = (r * 77 + g * 150 + b * 29) >> 8;
                 int luma_target = s_roll_off_active ? s_luma_roll_off[luma] : luma;
                 int eff_sq8 = s_q8;
-                if (luma > 215 && eff_sq8 > 256) {
-                    int hw = 255 - luma; // 40..0
-                    eff_sq8 = 256 + (((s_q8 - 256) * hw * 6) >> 8);
+                if (eff_sq8 > 256) {
+                    eff_sq8 = 256 + (((s_q8 - 256) * (int)s_sat_weight[luma]) >> 8);
                 }
                 int r_sat = luma_target + (((r - luma) * eff_sq8) >> 8);
                 int g_sat = luma_target + (((g - luma) * eff_sq8) >> 8);

@@ -132,6 +132,24 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
+        // ── Ensure Kola and Look Enabled Flags on Lqvj; ──────────────────────────────
+        mutableClassDefByOrNull("Lqvj;")?.let { clazz ->
+            clazz.methods.firstOrNull { it.name == "<init>" }?.let { method ->
+                val smaliInit = """
+                    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+                    iput p1, p0, Lqvj;->d:I
+                    const/4 p2, 0x1
+                    iput-boolean p2, p0, Lqvj;->e:Z
+                    iput-boolean p3, p0, Lqvj;->f:Z
+                    const/4 p4, 0x1
+                    iput-boolean p4, p0, Lqvj;->g:Z
+                    iput-boolean p5, p0, Lqvj;->h:Z
+                    return-void
+                """.trimIndent()
+                PixelCameraPatchUtils.replaceMethodBody(clazz, "<init>", "V", smaliInit)
+            }
+        }
+
         // ── 6. Sauce EXIF Metadata Fallback & Compose State Sync (rfx.smali) ──────────────
         mutableClassDefByOrNull("Lrfx;")?.let { clazz ->
             val smaliD = """
@@ -319,6 +337,25 @@ val cameraLooksPatch = bytecodePatch(
                             }
                         }
                     }
+
+                    // Hook TomteMetadata.e in mtt.q with getNativeTomteMetadataType
+                    val eIdx = impl.instructions.indexOfFirst {
+                        it.opcode == com.android.tools.smali.dexlib2.Opcode.INVOKE_VIRTUAL &&
+                        (it as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)?.reference?.toString()?.contains("TomteMetadata;->e(I)V") == true
+                    }
+                    if (eIdx != -1) {
+                        val eIns = impl.instructions[eIdx] as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+                        val reg = eIns.registerB
+                        val hookSmali = """
+                            invoke-static {v$reg}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+                            move-result v$reg
+                        """.trimIndent()
+                        val instructions = hookSmali.toInstructions(method)
+                        var pos = eIdx
+                        for (ins in instructions) {
+                            impl.addInstruction(pos++, ins)
+                        }
+                    }
                 } catch (_: Throwable) {}
             }
         }
@@ -375,6 +412,26 @@ val cameraLooksPatch = bytecodePatch(
                             for (ins in hInstructions) {
                                 impl.addInstruction(p++, ins)
                             }
+                        }
+                    }
+
+                    // Hook TomteMetadata.e with getNativeTomteMetadataType so Looks 2 and 5..12
+                    // bypass broken native Pixel-10 LUTs/CLUTs while Default Looks {0,1,3,4} pass through.
+                    val eIdx = impl.instructions.indexOfFirst {
+                        it.opcode == com.android.tools.smali.dexlib2.Opcode.INVOKE_VIRTUAL &&
+                        (it as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)?.reference?.toString()?.contains("TomteMetadata;->e(I)V") == true
+                    }
+                    if (eIdx != -1) {
+                        val eIns = impl.instructions[eIdx] as com.android.tools.smali.dexlib2.iface.instruction.TwoRegisterInstruction
+                        val reg = eIns.registerB
+                        val hookSmali = """
+                            invoke-static {v$reg}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+                            move-result v$reg
+                        """.trimIndent()
+                        val instructions = hookSmali.toInstructions(method)
+                        var pos = eIdx
+                        for (ins in instructions) {
+                            impl.addInstruction(pos++, ins)
                         }
                     }
                 } catch (_: Throwable) {}
