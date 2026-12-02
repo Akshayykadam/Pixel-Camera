@@ -21,6 +21,7 @@ import zipfile
 import subprocess
 import re
 import struct
+import tempfile
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 APKTOOL_DIR = os.path.join(ROOT_DIR, "apktool_full")
@@ -2640,7 +2641,7 @@ def build_propatcher():
     out = os.path.join(APKTOOL_DIR, "lib", "arm64-v8a", "libpropatcher.so")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(ndk_clang) and os.path.exists(src):
-        cmd = [ndk_clang, "-shared", "-fPIC", "-O3", "-Wall", "-Wextra", "-llog", "-landroid", "-lm", src, "-o", out]
+        cmd = [ndk_clang, "-shared", "-fPIC", "-O3", "-Wall", "-Wextra", "-llog", "-landroid", "-lEGL", "-lGLESv2", "-lm", src, "-o", out]
         res = subprocess.run(cmd)
         if res.returncode == 0:
             print(f"    [+] Compiled libpropatcher.so -> {out}")
@@ -4658,8 +4659,188 @@ def patch_qxg_smali():
         content = content.replace(c_target, c_repl)
         print("    [+] qxg.smali: TomteInitHelper.onLookObjectSelected notified on look change (c).")
 
+    # Keep selected Look & Quick Control state persistent across camera restarts:
+    # 1) Sync TomteInitHelper.onLookObjectSelected(p3) in qxg.<init>
+    init_d_target = """    check-cast p7, Ltbp;
+
+    invoke-virtual {p0, p3, p4, p7}, Lqxg;->d(Lqvj;Lqvj;Ltbp;)Lqxy;"""
+    init_d_repl = """    check-cast p7, Ltbp;
+
+    invoke-static {p3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onLookObjectSelected(Lqvj;)V
+
+    invoke-virtual {p0, p3, p4, p7}, Lqxg;->d(Lqvj;Lqvj;Ltbp;)Lqxy;"""
+    if init_d_target in content:
+        content = content.replace(init_d_target, init_d_repl, 1)
+        print("    [+] qxg.smali: synced TomteInitHelper on startup.")
+
+    # 2) Make qxg.i() a no-op so pref_sauce_stickiness_key=false never resets selected Look
+    i_start = content.find(".method private final i()V")
+    if i_start != -1:
+        i_end = content.find(".end method", i_start) + len(".end method")
+        new_i = """.method private final i()V
+    .locals 0
+
+    return-void
+.end method"""
+        content = content[:i_start] + new_i + content[i_end:]
+        print("    [+] qxg.smali: i() neutralized to preserve Look state across restarts.")
+
+    # 3) Sync pref_hdr_sauce_key (e()) when selecting an HDR Quick Control Look in c(Lqvj;)
+    c_sync_target = """    if-eqz v0, :cond_1
+
+    invoke-direct {p0}, Lqxg;->f()Lusf;"""
+    c_sync_repl = """    if-eqz v0, :cond_1
+
+    invoke-static {}, Lqtk;->h()Lyqc;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_skip_hdr_sync
+
+    invoke-direct {p0}, Lqxg;->e()Lusf;
+
+    move-result-object v0
+
+    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
+
+    :cond_skip_hdr_sync
+    invoke-direct {p0}, Lqxg;->f()Lusf;"""
+    if c_sync_target in content and "cond_skip_hdr_sync" not in content:
+        content = content.replace(c_sync_target, c_sync_repl, 1)
+        print("    [+] qxg.smali: synced HDR Quick Control preference in c().")
+
     with open(qxg_path, "w", encoding="utf-8") as f:
         f.write(content)
+
+def patch_qxj_smali():
+    print("[*] Patching qxj.smali (Preventing Quick Control PagerState from restoring stale position 0)...")
+    qxj_path = os.path.join(APKTOOL_DIR, "smali_classes2", "qxj.smali")
+    if not os.path.exists(qxj_path):
+        print("    [!] Warning: qxj.smali not found.")
+        return
+    with open(qxj_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    old_block = """    sget-object v3, Lbcd;->a:Lbcc;
+
+    new-array v3, v5, [Ljava/lang/Object;
+
+    sget-object v12, Lbay;->b:Lchb;
+
+    invoke-interface {v7, v2}, Lbya;->A(I)Z
+
+    move-result v13
+
+    const/4 v14, 0x0
+
+    invoke-interface {v7, v14}, Lbya;->z(F)Z
+
+    move-result v15
+
+    or-int/2addr v13, v15
+
+    invoke-interface {v7, v6}, Lbya;->C(Ljava/lang/Object;)Z
+
+    move-result v15
+
+    or-int/2addr v13, v15
+
+    invoke-interface {v7}, Lbya;->g()Ljava/lang/Object;
+
+    move-result-object v15
+
+    if-nez v13, :cond_6
+
+    sget-object v13, Lbxz;->a:Ljava/lang/Object;
+
+    if-ne v15, v13, :cond_7
+
+    :cond_6
+    new-instance v15, Lblg;
+
+    invoke-direct {v15, v2, v6, v4}, Lblg;-><init>(ILadrs;I)V
+
+    invoke-interface {v7, v15}, Lbya;->x(Ljava/lang/Object;)V
+
+    :cond_7
+    check-cast v15, Ladrs;
+
+    invoke-static {v3, v12, v15, v7, v5}, Lcce;->h([Ljava/lang/Object;Lchb;Ladrs;Lbya;I)Ljava/lang/Object;
+
+    move-result-object v2
+
+    move-object v12, v2
+
+    check-cast v12, Lbay;"""
+
+    new_block = """    sget-object v3, Lbcd;->a:Lbcc;
+
+    invoke-interface {v7}, Lbya;->g()Ljava/lang/Object;
+
+    move-result-object v15
+
+    sget-object v13, Lbxz;->a:Ljava/lang/Object;
+
+    if-ne v15, v13, :cond_7
+
+    new-instance v15, Lbay;
+
+    const/4 v14, 0x0
+
+    invoke-direct {v15, v2, v14, v6}, Lbay;-><init>(IFLadrs;)V
+
+    invoke-interface {v7, v15}, Lbya;->x(Ljava/lang/Object;)V
+
+    :cond_7
+    move-object v12, v15
+
+    check-cast v12, Lbay;"""
+
+    if old_block in content:
+        content = content.replace(old_block, new_block, 1)
+        with open(qxj_path, "w", encoding="utf-8") as f:
+            f.write(content)
+        print("    [+] qxj.smali: replaced rememberSaveable with remember(Lqyb.a) for PagerState.")
+    elif "new-instance v15, Lbay;" in content:
+        print("    [+] qxj.smali: already patched.")
+    else:
+        print("    [!] Warning: target block in qxj.smali not found.")
+
+def patch_qwv_smali():
+    print("[*] Patching qwv.smali (Fixing Quick Access Looks slider position m() for all Looks)...")
+    qwv_path = os.path.join(APKTOOL_DIR, "smali", "qwv.smali")
+    if not os.path.exists(qwv_path):
+        print("    [!] Warning: qwv.smali not found.")
+        return
+    with open(qwv_path, "r", encoding="utf-8") as f:
+        content = f.read()
+
+    old_m = """    check-cast v0, Lqvj;
+
+    iget-boolean v1, v0, Lqvj;->e:Z
+
+    if-eqz v1, :cond_0
+
+    goto :goto_0
+
+    :cond_0
+    invoke-direct {p0}, Lqwv;->s()Ljava/util/List;"""
+
+    new_m = """    check-cast v0, Lqvj;
+
+    invoke-direct {p0}, Lqwv;->s()Ljava/util/List;"""
+
+    if old_m in content:
+        content = content.replace(old_m, new_m, 1)
+        with open(qwv_path, "w", encoding="utf-8") as f:
+            f.write(content)
+        print("    [+] qwv.smali: bypassed Lqvj.e short-circuit in m() so slider restores exact Look index.")
+    else:
+        print("    [+] qwv.smali: already patched.")
 
 def patch_qvj_smali():
     print("[*] Patching qvj.smali (Enabling Looks and Kola / UltraHDR GainMap on all Look instances)...")
@@ -4750,17 +4931,12 @@ def patch_rfx_smali():
     with open(rfx_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    target_d = """    check-cast p0, Lqvj;
-
-    return-object p0"""
-    replacement_d = """    check-cast p0, Lqvj;
-
-    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onLookObjectSelected(Lqvj;)V
-
-    return-object p0"""
-    if target_d in content:
-        content = content.replace(target_d, replacement_d, 1)
-        print("    [+] rfx.smali: Hooked method D with TomteInitHelper.onLookObjectSelected.")
+    # Compose may read the previous Look while the controller publishes a new one.
+    # Remove legacy write-backs and let qxg own Look selection.
+    content = content.replace(
+        "    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onLookObjectSelected(Lqvj;)V\n\n",
+        "",
+    )
 
     # Ensure any previous bad hook at :goto_4 in rfx.smali is cleanly removed
     bad_goto_4 = """    :goto_4
@@ -4908,103 +5084,99 @@ def patch_qui_smali():
     with open(qui_path, "w", encoding="utf-8") as f:
         f.write(content)
 
-def patch_wlo_smali():
-    print("[*] Patching wlo.smali (Viewfinder Real-Time Look Preview via GL Fragment Shader Injection)...")
-    wlo_path = os.path.join(APKTOOL_DIR, "smali", "wlo.smali")
-    if not os.path.exists(wlo_path):
-        return
-    with open(wlo_path, "r", encoding="utf-8") as f:
+def restore_stock_preview_helpers():
+    """Remove the legacy GLSL and CPU-write hooks from an already patched tree."""
+    smali_dir = os.path.join(APKTOOL_DIR, "smali")
+    wlo_path = os.path.join(smali_dir, "wlo.smali")
+    if os.path.exists(wlo_path):
+        with open(wlo_path, encoding="utf-8") as f:
+            content = f.read()
+        legacy = ("    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+                  "->getViewfinderFragmentShader()Ljava/lang/String;\n\n    move-result-object p1")
+        stock = r'    const-string p1, "#extension GL_OES_EGL_image_external : require\nprecision mediump float;\nuniform samplerExternalOES uImgTex;\nvarying vec2 texCoord;\nvoid main() {\n  gl_FragColor = texture2D(uImgTex, texCoord);\n}"'
+        if legacy in content:
+            with open(wlo_path, "w", encoding="utf-8") as f:
+                f.write(content.replace(legacy, stock, 1))
+
+    vhw_path = os.path.join(smali_dir, "vhw.smali")
+    if os.path.exists(vhw_path):
+        with open(vhw_path, encoding="utf-8") as f:
+            content = f.read()
+        legacy = ("    invoke-static {v2, v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+                  "->getPreviewBufferUsage(J)J\n\n    move-result-wide v2")
+        stock = ("    const-wide/16 v4, -0x1\n\n    cmp-long p0, v2, v4\n\n"
+                 "    if-eqz p0, :cond_2")
+        if legacy in content:
+            with open(vhw_path, "w", encoding="utf-8") as f:
+                f.write(content.replace(legacy, stock, 1))
+
+
+def patch_photo_viewfinder_config():
+    print("[*] Enabling the VFE route for Photo, Portrait and Night Sight...")
+    smali_path = os.path.join(APKTOOL_DIR, "smali", "mjt.smali")
+    with open(smali_path, encoding="utf-8") as f:
         content = f.read()
+    vfe_config = ("    invoke-static {v0, p0}, Lthd;->d(Ljava/util/Set;Lksf;)Lthd;\n\n"
+                  "    move-result-object p0")
+    for anchor in ("    :cond_0\n", "    if-eqz v1, :cond_2\n\n"):
+        bypass = anchor + "    sget-object p0, Lthd;->a:Lthd;"
+        replacement = anchor + vfe_config
+        if replacement in content:
+            continue
+        if bypass not in content:
+            raise ValueError(f"Unexpected VFE configuration in mjt.b() near {anchor.strip()}")
+        content = content.replace(bypass, replacement, 1)
+    with open(smali_path, "w", encoding="utf-8") as f:
+        f.write(content)
 
-    target = """    :cond_1
-    const-string p1, "#extension GL_OES_EGL_image_external : require\\nprecision mediump float;\\nuniform samplerExternalOES uImgTex;\\nvarying vec2 texCoord;\\nvoid main() {\\n  gl_FragColor = texture2D(uImgTex, texCoord);\\n}\""""
-
-    replacement = """    :cond_1
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getViewfinderFragmentShader()Ljava/lang/String;
-
-    move-result-object p1"""
-
-    if target in content:
-        content = content.replace(target, replacement, 1)
-        with open(wlo_path, "w", encoding="utf-8") as f:
-            f.write(content)
-        print("    [+] wlo.smali: Injected TomteInitHelper.getViewfinderFragmentShader into GLTextureCopier.")
-    elif "getViewfinderFragmentShader" in content:
-        print("    [+] wlo.smali: already patched with getViewfinderFragmentShader.")
-    else:
-        print("    [!] Warning: wlo.smali target not found.")
 
 def patch_surface_control_buffer_flinger():
-    print("[*] Patching SurfaceControlBufferFlinger.smali (Real-Time Viewfinder Looks Hook)...")
+    print("[*] Hooking GPU Look grading at the final viewfinder display...")
     smali_path = os.path.join(APKTOOL_DIR, "smali", "com", "google", "android", "apps", "camera", "viewfindereffects", "bufferflinger", "SurfaceControlBufferFlinger.smali")
-    if not os.path.exists(smali_path):
-        print(f"    [!] Error: {smali_path} not found!")
-        return
-    with open(smali_path, "r", encoding="utf-8") as f:
+    with open(smali_path, encoding="utf-8") as f:
         content = f.read()
-
-    hook_code = "    invoke-static/range {p1 .. p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V\n\n"
-    if "processHardwareBuffer" in content:
-        print("    [*] SurfaceControlBufferFlinger.smali already patched.")
+    helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    grade_method = f"{helper}->gradePreview(Landroid/hardware/HardwareBuffer;IJ)Landroid/hardware/HardwareBuffer;"
+    if grade_method in content:
         return
 
-    target = "    move-object/from16 v2, p3\n\n    monitor-enter p0\n\n    :try_start_0\n"
-    replacement = "    move-object/from16 v2, p3\n\n    monitor-enter p0\n\n    :try_start_0\n" + hook_code
-    if target in content:
-        content = content.replace(target, replacement, 1)
-        with open(smali_path, "w", encoding="utf-8") as f:
-            f.write(content)
-        print("    [+] Successfully hooked SurfaceControlBufferFlinger.d -> TomteInitHelper.processHardwareBuffer")
-    else:
-        print("    [!] Warning: Could not find target injection point in SurfaceControlBufferFlinger.smali")
+    legacy = (
+        f"    invoke-static/range {{p1 .. p1}}, {helper}->processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V\n\n",
+        f"    invoke-static {{v4, v14}}, {helper}->gradePreview(Landroid/hardware/HardwareBuffer;I)Landroid/hardware/HardwareBuffer;\n\n"
+        "    move-result-object v4\n\n",
+    )
+    for old_hook in legacy:
+        content = content.replace(old_hook, "", 1)
 
-def patch_tgt_smali():
-    # HardwareBuffer processing is cleanly handled at the final display output in SurfaceControlBufferFlinger.d
-    # To avoid double-grading frames, tgt.m is left clean.
-    pass
+    target = (
+        "    invoke-static/range {v2 .. v16}, Lcom/google/android/apps/camera/viewfindereffects/"
+        "bufferflinger/SurfaceControlBufferFlinger;->nativeDisplayBuffer(JLandroid/hardware/HardwareBuffer;IIIIIIIIIIJ)Z\n\n"
+        "    move-result v0"
+    )
+    grade = (
+        f"    invoke-static {{v4, v14, v2, v3}}, {grade_method}\n\n"
+        "    move-result-object v4\n\n"
+        "    if-nez v4, :submit_preview\n\n"
+        "    const/4 v0, 0x0\n\n"
+        "    goto :finish_preview\n\n"
+        "    :submit_preview\n"
+    )
+    release = (
+        "\n\n    move-object/from16 v1, p1\n\n"
+        f"    invoke-static {{v4, v1}}, {helper}->closeGradedPreview(Landroid/hardware/HardwareBuffer;Landroid/hardware/HardwareBuffer;)V"
+    )
+    try_end = (
+        "\n    :try_end_0\n"
+        "    .catchall {:try_start_0 .. :try_end_0} :catchall_0\n\n"
+    )
+    original = target + try_end + "    monitor-exit p0"
+    content = content.replace(target + release + try_end, target + try_end, 1)
+    if original not in content:
+        raise ValueError("Unexpected nativeDisplayBuffer call in SurfaceControlBufferFlinger.d()")
+    updated = grade + target + release + try_end + "    :finish_preview\n    monitor-exit p0"
+    with open(smali_path, "w", encoding="utf-8") as f:
+        f.write(content.replace(original, updated, 1))
 
-def patch_vhw_smali():
-    print("[*] Patching vhw.smali (Enabling CPU Write Usage for Viewfinder HardwareBuffer)...")
-    smali_path = os.path.join(APKTOOL_DIR, "smali", "vhw.smali")
-    if not os.path.exists(smali_path):
-        print(f"    [!] Error: {smali_path} not found!")
-        return
-    with open(smali_path, "r", encoding="utf-8") as f:
-        content = f.read()
-
-    if "getPreviewBufferUsage" in content:
-        print("    [*] vhw.smali already patched.")
-        return
-
-    target = """    iget-wide v2, p1, Lvlo;->e:J
-
-    const-wide/16 v4, -0x1
-
-    cmp-long p0, v2, v4
-
-    if-eqz p0, :cond_2
-
-    invoke-virtual {v1, v2, v3}, Landroid/media/ImageReader$Builder;->setUsage(J)Landroid/media/ImageReader$Builder;
-
-    :cond_2"""
-
-    replacement = """    iget-wide v2, p1, Lvlo;->e:J
-
-    invoke-static {v2, v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getPreviewBufferUsage(J)J
-
-    move-result-wide v2
-
-    invoke-virtual {v1, v2, v3}, Landroid/media/ImageReader$Builder;->setUsage(J)Landroid/media/ImageReader$Builder;
-
-    :cond_2"""
-
-    if target in content:
-        content = content.replace(target, replacement, 1)
-        with open(smali_path, "w", encoding="utf-8") as f:
-            f.write(content)
-        print("    [+] Successfully patched vhw.smali for CPU write buffer allocation")
-    else:
-        print("    [!] Warning: Could not find target usage block in vhw.smali")
 
 def patch_rvq_smali():
     print("[*] Patching rvq.smali (Force VFE Pipeline Enablement)...")
@@ -5215,6 +5387,84 @@ def patch_ndf_smali():
 
     with open(ndf_path, "w", encoding="utf-8") as f:
         f.write(content)
+
+    # Also hook rop.smali S(Lmwt;Lmur;)V for YuvImage / HardwareBuffer captures (e.g. Front Camera)
+    rop_path = os.path.join(APKTOOL_DIR, "smali", "rop.smali")
+    if os.path.exists(rop_path):
+        with open(rop_path, "r", encoding="utf-8") as f:
+            rop_content = f.read()
+        if "TomteInitHelper;->processYuvImage" not in rop_content:
+            rop_target = """    :cond_0
+    iget-object p0, p0, Lrop;->b:Ljava/lang/Object;
+
+    iget-object v3, p1, Lmwt;->u:Luec;"""
+            rop_repl = """    :cond_0
+    iget-object v0, p1, Lmwt;->a:Lcom/google/googlex/gcam/InterleavedImageU8;
+
+    if-nez v0, :cond_after_yuv_grade
+
+    iget-object v0, p1, Lmwt;->b:Lcom/google/googlex/gcam/YuvImage;
+
+    if-eqz v0, :cond_chk_hw_grade
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;)V
+
+    goto :goto_after_yuv_grade
+
+    :cond_chk_hw_grade
+    iget-object v0, p1, Lmwt;->c:Landroid/hardware/HardwareBuffer;
+
+    if-eqz v0, :cond_after_yuv_grade
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V
+
+    :goto_after_yuv_grade
+    :cond_after_yuv_grade
+    iget-object p0, p0, Lrop;->b:Ljava/lang/Object;
+
+    iget-object v3, p1, Lmwt;->u:Luec;"""
+            if rop_target in rop_content:
+                rop_content = rop_content.replace(rop_target, rop_repl, 1)
+                with open(rop_path, "w", encoding="utf-8") as f:
+                    f.write(rop_content)
+                print("    [+] rop.smali: TomteInitHelper.processYuvImage / processHardwareBuffer hooked for front camera & YUV captures.")
+
+def patch_capture_jpeg_edges():
+    print("[*] Hooking Edge Sharpness at the still JPEG encoders...")
+    helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    jpg = "Lcom/google/googlex/gcam/imageio/JpgHelper;"
+    rgb = "Lcom/google/googlex/gcam/InterleavedReadViewU8;"
+    yuv = "Lcom/google/googlex/gcam/YuvReadView;"
+    options = "Lcom/google/googlex/gcam/JpgEncodeOptions;"
+    locked = "Lcom/google/googlex/gcam/LockedHardwareBuffer;"
+    write_view = "Lcom/google/googlex/gcam/InterleavedWriteViewU8;"
+    rgb_encoder = f"    invoke-static/range {{v8 .. v16}}, {jpg}->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B"
+    yuv_encoder = f"    invoke-static/range {{v0 .. v6}}, {jpg}->b({yuv}{options}Lzzo;FFFI)Lyia;"
+    async_encoder = f"    invoke-static {{v0, v10, v7}}, {jpg}->a({rgb}{options}Lzzo;)Lyia;"
+    hooks = {
+        "smali/mut.smali": (
+            (rgb_encoder, f"    invoke-static {{v0}}, {helper}->processJpegRgbEdges({rgb})V\n\n{rgb_encoder}"),
+            (yuv_encoder, f"    invoke-static {{v0}}, {helper}->processJpegYuvEdges({yuv})V\n\n{yuv_encoder}"),
+        ),
+        "smali_classes2/mwx.smali": (
+            (async_encoder, f"    invoke-static {{v0, v10, v7, v2, v1}}, {helper}->encodeCaptureRgbJpeg({rgb}{options}Lzzo;{locked}{write_view})Lyia;"),
+        ),
+    }
+    for relative_path, replacements in hooks.items():
+        path = os.path.join(APKTOOL_DIR, relative_path)
+        with open(path, encoding="utf-8") as f:
+            original = f.read()
+        content = original
+        for target, replacement in replacements:
+            if replacement in content:
+                continue
+            if content.count(target) != 1:
+                raise ValueError(f"Unexpected still JPEG encoder in {relative_path}")
+            content = content.replace(target, replacement, 1)
+        if content != original:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(content)
+
 
 def patch_jex_smali():
     print("[*] Patching jex.smali (Bypass catshark check to provide selected Look to Lost.p, was ioy)...")
@@ -11636,9 +11886,23 @@ def inject_splits():
 
 def build_and_sign():
     os.makedirs(BUILD_DIR, exist_ok=True)
-    unsigned_apk = os.path.join(BUILD_DIR, "PixelCamera_unsigned.apk")
-    aligned_apk = os.path.join(BUILD_DIR, "PixelCamera_aligned.apk")
-    signed_apk = os.path.join(BUILD_DIR, "PixelCamera_signed.apk")
+    destination = os.path.join(BUILD_DIR, "PixelCamera_signed.apk")
+    with tempfile.TemporaryDirectory(prefix=".apk-build-", dir=BUILD_DIR) as staging_dir:
+        signed_apk = _build_signed_apk(staging_dir)
+        # A sidecar belongs to one APK and must not survive replacement by itself.
+        sidecar = destination + ".idsig"
+        if os.path.exists(sidecar):
+            os.unlink(sidecar)
+        os.replace(signed_apk, destination)
+        if os.path.exists(signed_apk + ".idsig"):
+            os.replace(signed_apk + ".idsig", sidecar)
+    print(f"    [+] Signed APK ready at {destination}")
+    return destination
+
+def _build_signed_apk(staging_dir):
+    unsigned_apk = os.path.join(staging_dir, "PixelCamera_unsigned.apk")
+    aligned_apk = os.path.join(staging_dir, "PixelCamera_aligned.apk")
+    signed_apk = os.path.join(staging_dir, "PixelCamera_signed.apk")
 
     print("[*] Recompiling APK with apktool...")
     apktool_cmd = ["java", "-jar", os.path.join(ROOT_DIR, "tools", "apktool.jar"), "b", APKTOOL_DIR, "-o", unsigned_apk]
@@ -11674,7 +11938,7 @@ def build_and_sign():
     if res.returncode != 0:
         print(f"[-] apksigner failed:\n{res.stdout}")
         sys.exit(1)
-    print(f"    [+] apksigner succeeded! Output: {signed_apk}")
+    print("    [+] apksigner succeeded.")
 
     # Post-build verification: ensure critical assets are stored uncompressed
     print("[*] Verifying asset compression in signed APK...")
@@ -11719,34 +11983,12 @@ def balance_dex_limits():
             shutil.move(f, os.path.join(target_dir, os.path.basename(f)))
         print(f"    [+] Moved {len(z_files)} z*.smali classes to smali_classes4 to respect dex limits.")
 
-def clean_build_artifacts():
-    print("[*] Cleaning up build artifacts and temporary files...")
-    # 1. Clean apktool cache
+def clear_apktool_build_cache():
+    # Reassemble all DEX files after the patcher moves classes between them.
     apktool_build = os.path.join(APKTOOL_DIR, "build")
     if os.path.exists(apktool_build):
         shutil.rmtree(apktool_build)
         print("    [+] Removed apktool build cache directory.")
-    
-    # 2. Clean build directory
-    if os.path.exists(BUILD_DIR):
-        for item in os.listdir(BUILD_DIR):
-            item_path = os.path.join(BUILD_DIR, item)
-            if os.path.isfile(item_path) or os.path.islink(item_path):
-                os.unlink(item_path)
-            elif os.path.isdir(item_path):
-                shutil.rmtree(item_path)
-        print("    [+] Cleaned output build/ directory.")
-
-    # 3. Clean root XML dump files
-    import glob
-    xml_dumps = glob.glob(os.path.join(ROOT_DIR, "*dump*.xml"))
-    for f in xml_dumps:
-        try:
-            os.remove(f)
-        except OSError:
-            pass
-    if xml_dumps:
-        print(f"    [+] Removed {len(xml_dumps)} temporary UI dump XML files.")
 
 def copy_to_desktop(signed_apk):
     print("[*] Copying single APK and single Morphe patch to Desktop...")
@@ -12152,9 +12394,9 @@ def patch_image_quality_preferences():
     <string name="pref_camera_raw_compression_entry_compressed_desc">Standard compressed DNG with reduced file size</string>
     <string name="pref_camera_sharpness_title">Edge Sharpness &amp; De-Ring</string>
     <string name="pref_camera_sharpness_entry_soft">Soft / Filmic (0.0x)</string>
-    <string name="pref_camera_sharpness_entry_soft_desc">Zero digital unsharp masking; eliminates harsh edge halos and ringing</string>
+    <string name="pref_camera_sharpness_entry_soft_desc">Reduces JPEG edge halos with the full correction</string>
     <string name="pref_camera_sharpness_entry_natural">Natural (0.5x)</string>
-    <string name="pref_camera_sharpness_entry_natural_desc">Subtle edge contrast with film-like organic rolloff</string>
+    <string name="pref_camera_sharpness_entry_natural_desc">Reduces JPEG edge halos with half the correction</string>
     <string name="pref_camera_sharpness_entry_standard">Standard (1.0x)</string>
     <string name="pref_camera_sharpness_entry_standard_desc">Default Google Camera edge sharpening</string>"""
             content = content.replace("<resources>", f"<resources>\n{extra_strings}")
@@ -12163,6 +12405,13 @@ def patch_image_quality_preferences():
             print("    [+] strings.xml: RAW compression and Sharpness strings added.")
         else:
             print("    [+] strings.xml: RAW compression strings already present.")
+            updated = content.replace('Zero digital unsharp masking; eliminates harsh edge halos and ringing', 'Reduces JPEG edge halos with the full correction').replace(
+                'Subtle edge contrast with film-like organic rolloff', 'Reduces JPEG edge halos with half the correction'
+            )
+            if updated != content:
+                content = updated
+                with open(strings_path, "w", encoding="utf-8") as f:
+                    f.write(content)
 
         if "pref_camera_raw_separate_folder_title" not in content:
             raw_folder_strings = """    <string name="pref_camera_raw_separate_folder_title">Save RAW to Separate Folder</string>
@@ -13538,7 +13787,7 @@ def patch_viewfinder_and_hires_fix():
     pass
 
 def main():
-    clean_build_artifacts()
+    clear_apktool_build_cache()
     patch_manifest()
     patch_app_name()
     patch_vku_smali()
@@ -13551,6 +13800,8 @@ def main():
     patch_qur_smali()
     patch_qus_smali()
     patch_qxg_smali()
+    patch_qxj_smali()
+    patch_qwv_smali()
     patch_qvj_smali()
     patch_ksf_smali()
     patch_rop_smali()
@@ -13558,13 +13809,13 @@ def main():
     patch_izk_smali()
     patch_msr_smali()
     patch_ndf_smali()
+    patch_capture_jpeg_edges()
     patch_jex_smali()
     patch_rfx_smali()
     patch_qui_smali()
-    patch_wlo_smali()
+    restore_stock_preview_helpers()
+    patch_photo_viewfinder_config()
     patch_surface_control_buffer_flinger()
-    patch_tgt_smali()
-    patch_vhw_smali()
     patch_rvq_smali()
     patch_rva_smali()
     patch_ozw_smali()

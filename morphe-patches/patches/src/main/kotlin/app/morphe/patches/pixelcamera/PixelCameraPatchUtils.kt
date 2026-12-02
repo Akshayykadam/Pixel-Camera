@@ -1092,9 +1092,9 @@ object PixelCameraPatchUtils {
     <string name="pref_camera_raw_compression_entry_compressed_desc">Standard compressed DNG with reduced file size</string>
     <string name="pref_camera_sharpness_title">Edge Sharpness &amp; De-Ring</string>
     <string name="pref_camera_sharpness_entry_soft">Soft / Filmic (0.0x)</string>
-    <string name="pref_camera_sharpness_entry_soft_desc">Zero digital unsharp masking; eliminates harsh edge halos and ringing</string>
+    <string name="pref_camera_sharpness_entry_soft_desc">Reduces JPEG edge halos with the full correction</string>
     <string name="pref_camera_sharpness_entry_natural">Natural (0.5x)</string>
-    <string name="pref_camera_sharpness_entry_natural_desc">Subtle edge contrast with film-like organic rolloff</string>
+    <string name="pref_camera_sharpness_entry_natural_desc">Reduces JPEG edge halos with half the correction</string>
     <string name="pref_camera_sharpness_entry_standard">Standard (1.0x)</string>
     <string name="pref_camera_sharpness_entry_standard_desc">Default Google Camera edge sharpening</string>
     <string name="pref_camera_raw_separate_folder_title">Save RAW to Separate Folder</string>

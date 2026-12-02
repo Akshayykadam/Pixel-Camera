@@ -1,6 +1,9 @@
 package app.morphe.patches.pixelcamera.looks
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstructions
 import app.morphe.patches.pixelcamera.PixelCameraPatchUtils
 import com.android.tools.smali.dexlib2.Opcode
@@ -10,6 +13,8 @@ import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
 import com.android.tools.smali.dexlib2.iface.instruction.FiveRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.FieldReference
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
 
 val cameraLooksPatch = bytecodePatch(
     name = "Camera Looks Backport",
@@ -108,6 +113,14 @@ val cameraLooksPatch = bytecodePatch(
                         }
                     } catch (_: Throwable) {}
                 }
+                // Initialize the renderer from the controller's selected Look.
+                val selection = impl.instructions.indexOfFirst {
+                    (it as? ReferenceInstruction)?.reference?.toString() ==
+                        "Lqxg;->d(Lqvj;Lqvj;Ltbp;)Lqxy;"
+                }
+                check(selection >= 0) { "Missing initial Look in qxg constructor" }
+                val notify = "invoke-static {p3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onLookObjectSelected(Lqvj;)V"
+                impl.addInstruction(selection, notify.toInstructions(method).single())
             }
 
             // 5b. Notify TomteInitHelper on Look Selection (b, c, g)
@@ -130,6 +143,67 @@ val cameraLooksPatch = bytecodePatch(
                     } catch (_: Throwable) {}
                 }
             }
+
+            // 5c. Preserve selected Look across camera restarts (neutralize qxg.i())
+            PixelCameraPatchUtils.replaceMethodBody(clazz, "i", "V", "return-void")
+        }
+
+        // 5d. Prevent Quick Control PagerState from restoring stale position 0 via rememberSaveable (qxj.smali)
+        mutableClassDefByOrNull("Lqxj;")?.let { clazz ->
+            clazz.methods.firstOrNull { it.name == "a" }?.let { method ->
+                val impl = method.implementation
+                if (impl != null) {
+                    val insns = impl.instructions.toList()
+                    val saveIdx = insns.indexOfFirst { insn ->
+                        val ref = (insn as? ReferenceInstruction)?.reference
+                        ref is MethodReference && ref.definingClass == "Lcce;" && ref.name == "h"
+                    }
+                    if (saveIdx > 0) {
+                        // Replace Lcce.h(...) call with direct Lbay(v2, 0f, v6) via remember (Lbya.g() / x())
+                        // In smali_classes2/qxj.smali, v2=initialPage, v6=pageCount, v7=Composer, result into v2
+                        val sgetIdx = insns.subList(0, saveIdx).indexOfLast { insn ->
+                            val ref = (insn as? ReferenceInstruction)?.reference
+                            ref is FieldReference && ref.definingClass == "Lbcd;" && ref.name == "a"
+                        }
+                        if (sgetIdx >= 0) {
+                            method.removeInstructions(sgetIdx + 1, saveIdx - sgetIdx + 1)
+                            method.addInstructionsWithLabels(
+                                sgetIdx + 1,
+                                """
+                                    invoke-interface {v7}, Lbya;->g()Ljava/lang/Object;
+                                    move-result-object v15
+                                    sget-object v13, Lbxz;->a:Ljava/lang/Object;
+                                    if-ne v15, v13, :cond_have_pager
+                                    new-instance v15, Lbay;
+                                    const/4 v14, 0x0
+                                    invoke-direct {v15, v2, v14, v6}, Lbay;-><init>(IFLadrs;)V
+                                    invoke-interface {v7, v15}, Lbya;->x(Ljava/lang/Object;)V
+                                    :cond_have_pager
+                                    move-object v2, v15
+                                """.trimIndent()
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 5e. Fix Quick Access Looks slider position (qwv.m()) when Lqvj.e is forced true
+        mutableClassDefByOrNull("Lqwv;")?.let { clazz ->
+            clazz.methods.firstOrNull { it.name == "m" }?.let { method ->
+                val impl = method.implementation
+                if (impl != null) {
+                    val insns = impl.instructions.toList()
+                    val eIdx = insns.indexOfFirst { insn ->
+                        val ref = (insn as? ReferenceInstruction)?.reference
+                        ref is FieldReference && ref.definingClass == "Lqvj;" && ref.name == "e"
+                    }
+                    if (eIdx >= 0 && eIdx + 2 < insns.size) {
+                        // Remove iget-boolean v1, v0, Lqvj;->e, if-eqz v1, and goto :goto_0
+                        method.removeInstructions(eIdx, 3)
+                    }
+                }
+            }
         }
 
         // ── Ensure Kola and Look Enabled Flags on Lqvj; ──────────────────────────────
@@ -150,17 +224,8 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
-        // ── 6. Sauce EXIF Metadata Fallback & Compose State Sync (rfx.smali) ──────────────
+        // ── 6. Sauce Look descriptions (rfx.smali) ──────────────
         mutableClassDefByOrNull("Lrfx;")?.let { clazz ->
-            val smaliD = """
-                invoke-interface {p0}, Lcbt;->fk()Ljava/lang/Object;
-                move-result-object p0
-                check-cast p0, Lqvj;
-                invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onLookObjectSelected(Lqvj;)V
-                return-object p0
-            """.trimIndent()
-            PixelCameraPatchUtils.replaceMethodBody(clazz, "D", "Lqvj;", smaliD)
-
             // Fix method M throwing UnsupportedOperationException for Dijon, Buffalo, and Flat
             // CRITICAL: We MUST jump to goto_c (ddn.d description resolution) rather than NOPping out throw.
             // NOPping causes fallthrough into :cond_1c where move-object v5, v3 fails Android ART dex verification
@@ -639,6 +704,38 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
+        // ── 17b. Hook rop.S(Lmwt;Lmur;)V for YuvImage / HardwareBuffer grading (Front Camera) ──
+        mutableClassDefByOrNull("Lrop;")?.let { clazz ->
+            clazz.methods.firstOrNull {
+                it.name == "S" &&
+                it.parameterTypes.size == 2 &&
+                it.parameterTypes[0] == "Lmwt;"
+            }?.let { method ->
+                val impl = method.implementation ?: return@let
+                val yuvHookSmali = """
+                    iget-object v0, p1, Lmwt;->a:Lcom/google/googlex/gcam/InterleavedImageU8;
+                    if-nez v0, :cond_after_yuv_grade
+                    iget-object v0, p1, Lmwt;->b:Lcom/google/googlex/gcam/YuvImage;
+                    if-eqz v0, :cond_chk_hw_grade
+                    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;)V
+                    goto :cond_after_yuv_grade
+                    :cond_chk_hw_grade
+                    iget-object v0, p1, Lmwt;->c:Landroid/hardware/HardwareBuffer;
+                    if-eqz v0, :cond_after_yuv_grade
+                    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V
+                    :cond_after_yuv_grade
+                    const/4 v0, 0x0
+                """.trimIndent()
+                try {
+                    val instructions = yuvHookSmali.toInstructions(method)
+                    var pos = 0
+                    for (ins in instructions) {
+                        impl.addInstruction(pos++, ins)
+                    }
+                } catch (_: Throwable) {}
+            }
+        }
+
         // ── 18. Hook sof.P(Ltbp;)V for Camera mode tracking in TomteInitHelper ────────
         mutableClassDefByOrNull("Lsof;")?.let { clazz ->
             clazz.methods.firstOrNull {
@@ -784,29 +881,90 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
-        // Keep the stock GL viewfinder shader. Camera Look preview and still capture are already
-        // rendered by the native Tomte pipeline; an extra fragment shader makes preview colors
-        // diverge from the saved photo and can apply the selected Look a second time.
-
-        // ── 25. Ensure CPU Write Usage on Viewfinder ImageReader (vhw.smali) ──
-        mutableClassDefByOrNull("Lvhw;")?.let { clazz ->
-            clazz.methods.firstOrNull { it.parameterTypes == listOf("Lvlo;") }?.let { method ->
-                val impl = method.implementation ?: return@let
-                val setUsageIdx = impl.instructions.indexOfFirst {
-                    (it as? ReferenceInstruction)?.reference?.toString()?.contains("ImageReader\$Builder;->setUsage") == true
-                }
-                if (setUsageIdx != -1) {
-                    val hookSmali = """
-                        invoke-static {v2, v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getPreviewBufferUsage(J)J
-                        move-result-wide v2
-                    """.trimIndent()
-                    try {
-                        val insList = hookSmali.toInstructions(method)
-                        impl.addInstruction(setUsageIdx, insList[0])
-                        impl.addInstruction(setUsageIdx + 1, insList[1])
-                    } catch (_: Throwable) {}
-                }
+        // Route Photo, Portrait and Night Sight through the VFE renderer even
+        // when the corresponding provider has no stock effects enabled.
+        mutableClassDefByOrNull("Lmjt;")?.let { clazz ->
+            val method = clazz.methods.single { it.name == "b" && it.returnType == "Lthd;" }
+            val impl = checkNotNull(method.implementation)
+            val bypasses = impl.instructions.mapIndexedNotNull { index, instruction ->
+                if ((instruction as? ReferenceInstruction)?.reference?.toString() == "Lthd;->a:Lthd;") index else null
             }
+            check(bypasses.size == 3) { "Unexpected VFE configuration in mjt.b()" }
+            for (index in bypasses.take(2).asReversed()) {
+                val config = """
+                    invoke-static {v0, p0}, Lthd;->d(Ljava/util/Set;Lksf;)Lthd;
+                    move-result-object p0
+                """.trimIndent().toInstructions(method)
+                impl.replaceInstruction(index, config[0])
+                impl.addInstruction(index + 1, config[1])
+            }
+        }
+
+        // Process finished RGB or YUV pixels immediately before the still JPEG encoder.
+        mutableClassDefByOrNull("Lmut;")?.let { clazz ->
+            val method = clazz.methods.single { it.name == "b" && it.parameterTypes.firstOrNull() == "Lmus;" }
+            val impl = checkNotNull(method.implementation)
+            val encoders = mapOf(
+                "Lcom/google/googlex/gcam/imageio/JpgHelper;->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B" to
+                    "processJpegRgbEdges(Lcom/google/googlex/gcam/InterleavedReadViewU8;)V",
+                "Lcom/google/googlex/gcam/imageio/JpgHelper;->b(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;FFFI)Lyia;" to
+                    "processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V"
+            )
+            val calls = impl.instructions.mapIndexedNotNull { index, instruction ->
+                val reference = (instruction as? ReferenceInstruction)?.reference?.toString()
+                encoders[reference]?.let { index to it }
+            }
+            check(calls.size == encoders.size) { "Unexpected capture JPEG encoders in mut.b()" }
+            for ((index, hook) in calls.asReversed()) {
+                val invoke = "invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->$hook"
+                impl.addInstruction(index, invoke.toInstructions(method).single())
+            }
+        }
+
+        // Preserve the async RGB finisher's read-only HardwareBuffer lock.
+        mutableClassDefByOrNull("Lmwx;")?.let { clazz ->
+            val method = clazz.methods.single { it.name == "run" }
+            val impl = checkNotNull(method.implementation)
+            val call = impl.instructions.indexOfFirst {
+                (it as? ReferenceInstruction)?.reference?.toString() ==
+                    "Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;"
+            }
+            check(call >= 0) { "Unexpected RGB encoder in mwx.run()" }
+            val invoke = """
+                invoke-static {v0, v10, v7, v2, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/InterleavedWriteViewU8;)Lyia;
+            """.trimIndent()
+            impl.replaceInstruction(call, invoke.toInstructions(method).single())
+        }
+
+        // Grade the composited viewfinder frame in a separate GPU buffer.
+        val flinger = "Lcom/google/android/apps/camera/viewfindereffects/bufferflinger/SurfaceControlBufferFlinger;"
+        mutableClassDefByOrNull(flinger)?.let { clazz ->
+            val method = clazz.methods.single { it.name == "d" && it.parameterTypes.firstOrNull() == "Landroid/hardware/HardwareBuffer;" }
+            val impl = checkNotNull(method.implementation)
+            val display = impl.instructions.indexOfFirst {
+                val ref = (it as? ReferenceInstruction)?.reference as? MethodReference
+                ref?.definingClass == flinger && ref.name == "nativeDisplayBuffer"
+            }
+            check(display >= 0 && impl.instructions[display + 1].opcode == Opcode.MOVE_RESULT)
+            val finish = impl.instructions.drop(display + 2).first { it.opcode == Opcode.MONITOR_EXIT }
+            val release = """
+                move-object/from16 v1, p1
+                invoke-static {v4, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->closeGradedPreview(Landroid/hardware/HardwareBuffer;Landroid/hardware/HardwareBuffer;)V
+            """.trimIndent().toInstructions(method)
+            release.forEachIndexed { offset, instruction -> impl.addInstruction(display + 2 + offset, instruction) }
+            method.addInstructionsWithLabels(
+                display,
+                """
+                    invoke-static {v4, v14, v2, v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->gradePreview(Landroid/hardware/HardwareBuffer;IJ)Landroid/hardware/HardwareBuffer;
+                    move-result-object v4
+                    if-nez v4, :submit_preview
+                    const/4 v0, 0x0
+                    goto :finish_preview
+                    :submit_preview
+                    nop
+                """.trimIndent(),
+                ExternalLabel("finish_preview", finish)
+            )
         }
 
         // ── 26-28. Timelapse (Cheetah) VFE presentation overrides removed ──
