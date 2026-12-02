@@ -10996,32 +10996,46 @@ def patch_dual_ev_ctrl_and_slider_sync():
 def patch_viewfinder_qac_exposure_and_shadows():
     print("[*] Patching Viewfinder QuickAccessControls (qrg, scy, pin, nia, oar, oal) for Exposure, Shadows & Look...")
 
-    # 1. Patch qrg.smali:
-    # a) Unsuppress qrg.i() (force return false so viewfinder controls are always enabled)
-    # b) In qrg.g(J)V, bypass empty slot check (goto :cond_3) so default controls are always displayed
-    # c) Configure qrg.m to [Lnzy.A (Look), Lnzy.c (White Balance)]
-    # d) Configure qrg.n and qrg.o to [Lnzy.j (Brightness), Lnzy.i (Shadows), Lnzy.m (Exposure)]
+    # Keep the stock visibility predicate, and use configurable slots in photo modes.
     qrg_path = os.path.join(APKTOOL_DIR, "smali_classes2", "qrg.smali")
     if os.path.exists(qrg_path):
         with open(qrg_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # Unsuppress QuickAccessControls in qrg.i: force return false (controls always visible)
-        import re as _re
-        i_match = _re.search(
-            r'(\.method public static final i\(ZLkne;ZZ\)Z\s*\n\s*\.locals \d+\s*\n)(.*?)(\.end method)',
-            content, _re.DOTALL
-        )
-        if i_match:
-            new_i_body = """.method public static final i(ZLkne;ZZ)Z
+        forced_visible = """.method public static final i(ZLkne;ZZ)Z
     .locals 0
 
     const/4 p0, 0x0
 
     return p0
 .end method"""
-            content = content[:i_match.start()] + new_i_body + content[i_match.end():]
-            print("    [+] qrg.smali: qrg.i() forced to always return false (viewfinder controls always visible).")
+        stock_visibility = """.method public static final i(ZLkne;ZZ)Z
+    .locals 0
+
+    if-nez p0, :cond_1
+
+    sget-object p0, Lkne;->b:Lkne;
+
+    if-eq p1, p0, :cond_1
+
+    if-nez p2, :cond_1
+
+    if-nez p3, :cond_0
+
+    goto :goto_0
+
+    :cond_0
+    const/4 p0, 0x0
+
+    return p0
+
+    :cond_1
+    :goto_0
+    const/4 p0, 0x1
+
+    return p0
+.end method"""
+        content = content.replace(forced_visible, stock_visibility)
 
         # Honor user quick access slot preferences from Settings UI
         target_qrg_goto = """    sget-object v3, Lkra;->b:Lkps;
@@ -11074,13 +11088,13 @@ def patch_viewfinder_qac_exposure_and_shadows():
             content = content.replace(target_qrg_orig, repl_qrg_honor)
             print("    [+] qrg.smali: enabled user slot preferences across all modes.")
 
-        # If user slots are ever empty, safely fall back to default lists
+        # Before setup initializes the slots, show defaults for unassigned sides.
         target_qrg_goto0 = """    invoke-static {v1}, Laamv;->bU([Ljava/lang/Object;)Ljava/util/List;
 
     move-result-object v1
 
     goto :goto_0"""
-        repl_qrg_goto0 = """    invoke-static {v1}, Laamv;->bU([Ljava/lang/Object;)Ljava/util/List;
+        legacy_fallback = """    invoke-static {v1}, Laamv;->bU([Ljava/lang/Object;)Ljava/util/List;
 
     move-result-object v1
 
@@ -11103,8 +11117,49 @@ def patch_viewfinder_qac_exposure_and_shadows():
 
     :cond_slots_done
     goto :goto_0"""
-        if target_qrg_goto0 in content:
-            content = content.replace(target_qrg_goto0, repl_qrg_goto0)
+        configured_fallback = """    invoke-static {v1}, Laamv;->bU([Ljava/lang/Object;)Ljava/util/List;
+
+    move-result-object v1
+
+    iget-object v5, p0, Lqrg;->D:Lrdo;
+
+    sget-object v6, Lrdj;->bH:Lrdx;
+
+    invoke-virtual {v5, v6}, Lrdo;->b(Lrdg;)Ljava/lang/Object;
+
+    move-result-object v5
+
+    check-cast v5, Ljava/lang/Boolean;
+
+    invoke-virtual {v5}, Ljava/lang/Boolean;->booleanValue()Z
+
+    move-result v5
+
+    if-nez v5, :cond_slots_done
+
+    invoke-interface {v1}, Ljava/util/List;->isEmpty()Z
+
+    move-result v5
+
+    if-eqz v5, :cond_chk_v2
+
+    sget-object v1, Lqrg;->n:Ljava/util/List;
+
+    :cond_chk_v2
+    invoke-interface {v2}, Ljava/util/List;->isEmpty()Z
+
+    move-result v5
+
+    if-eqz v5, :cond_slots_done
+
+    sget-object v2, Lqrg;->m:Ljava/util/List;
+
+    :cond_slots_done
+    goto :goto_0"""
+        if legacy_fallback in content:
+            content = content.replace(legacy_fallback, configured_fallback, 1)
+        elif configured_fallback not in content and target_qrg_goto0 in content:
+            content = content.replace(target_qrg_goto0, configured_fallback, 1)
 
         # In Video mode (:cond_3), show strictly 2 controls: White Balance on Left and Exposure on Right
         target_video_cond3 = """    :cond_3
@@ -11235,7 +11290,7 @@ def patch_viewfinder_qac_exposure_and_shadows():
                 f.write(content)
             print("    [+] nia.smali: White Balance (Lnzy.c) unblocked unconditionally.")
 
-    # 3. Patch scy.smali: Make viewfinder tap-to-focus unconditionally invoke qri.e() (show sliders)
+    # Restore the stock focus-to-shortcuts gate in previously patched builds.
     scy_path = os.path.join(APKTOOL_DIR, "smali", "scy.smali")
     if os.path.exists(scy_path):
         with open(scy_path, "r", encoding="utf-8") as f:
@@ -11257,11 +11312,10 @@ def patch_viewfinder_qac_exposure_and_shadows():
 
     iget-object p0, p0, Lsda;->h:Lryx;"""
 
-        if target_scy in content:
-            content = content.replace(target_scy, repl_scy)
+        if repl_scy in content:
+            content = content.replace(repl_scy, target_scy)
             with open(scy_path, "w", encoding="utf-8") as f:
                 f.write(content)
-            print("    [+] scy.smali: tap-to-focus unblocked to always show viewfinder sliders.")
 
     # 4. Patch pin.smali: Unblock poo(15) registration on pco.b so Camera2 HAL AE updates live
     pin_path = os.path.join(APKTOOL_DIR, "smali", "pin.smali")
@@ -12137,7 +12191,7 @@ def patch_looks_fine_tuning_and_grain():
         if gate_target in content:
             content = content.replace(gate_target, "    goto :cond_0")
 
-        # Hide Grain (v22) from bottom sheet by setting Lnzw.b(false), preserving v23 (TOMTE_SELECTION)
+        # Restore the per-Look Grain control in previously patched builds.
         grain_target = """    new-instance v0, Lnzw;
 
     invoke-direct {v0}, Ljava/lang/Object;-><init>()V
@@ -12154,9 +12208,9 @@ def patch_looks_fine_tuning_and_grain():
     invoke-virtual {v0, v3}, Lnzw;->b(Z)V
 
     sget-object v3, Lnzy;->z:Lnzy;"""
-        if grain_target in content:
-            content = content.replace(grain_target, grain_hidden)
-            print("    [+] qut.smali: Grain hidden from bottom sheet (b=false).")
+        if grain_hidden in content:
+            content = content.replace(grain_hidden, grain_target)
+            print("    [+] qut.smali: Restored the per-Look Grain control.")
         with open(qut_path, "w", encoding="utf-8") as f:
             f.write(content)
 

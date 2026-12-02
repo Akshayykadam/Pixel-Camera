@@ -24,16 +24,6 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
 
-static volatile int s_grain_enabled = 0;
-
-JNIEXPORT void JNICALL
-Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeSetGrainEnabled(
-    JNIEnv *env, jclass clazz, jboolean enabled) {
-    (void)env; (void)clazz;
-    s_grain_enabled = (enabled == JNI_TRUE) ? 1 : 0;
-    LOGI("ProPatcher: Film Grain state set to %s", s_grain_enabled ? "ENABLED" : "DISABLED");
-}
-
 JNIEXPORT jboolean JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeIsProPatcherLoaded(JNIEnv *env, jclass clazz) {
     (void)env; (void)clazz;
@@ -94,17 +84,8 @@ static uint8_t s_lut_u[13][256];
 static uint8_t s_lut_v[13][256];
 static int s_luts_initialized = 0;
 
-static int8_t s_noise_table[512];
-
 static void init_look_luts(void) {
     if (s_luts_initialized) return;
-
-    // Initialize 512-byte cyclic Gaussian/film noise pattern
-    uint32_t s = 0x19385721;
-    for (int i = 0; i < 512; i++) {
-        s ^= s << 13; s ^= s >> 17; s ^= s << 5;
-        s_noise_table[i] = (int8_t)((s & 0x1F) - 16); // [-16, 15]
-    }
 
     for (int id = 0; id < 13; id++) {
         const LookProfile* p = &s_look_profiles[id];
@@ -802,7 +783,6 @@ typedef struct {
     uint8_t tint_weight[256];
     uint8_t saturation_weight[256];
     int roll_off_active;
-    int grain_enabled;
 } CaptureGrade;
 
 static inline void lut_grade_raster(uint8_t* data, uint32_t width, uint32_t height, uint32_t channels, uint32_t stride,
@@ -812,10 +792,8 @@ static inline void lut_grade_raster(uint8_t* data, uint32_t width, uint32_t heig
     int s_r = (int)roundf(shift_v * 1.402f);
     int s_g = (int)roundf(-0.344136f * shift_u - 0.714136f * shift_v);
     int s_b = (int)roundf(shift_u * 1.772f);
-    int grain_on = grade->grain_enabled;
 
-    // Fast neutral bypass: if not monochrome, no grain, chroma is neutral, and no roll-off active
-    if (!is_monochrome && !grain_on && s_q8 == 256 && shift_u == 0.0f && shift_v == 0.0f && !grade->roll_off_active) {
+    if (!is_monochrome && s_q8 == 256 && shift_u == 0.0f && shift_v == 0.0f && !grade->roll_off_active) {
         return;
     }
 
@@ -840,47 +818,8 @@ static inline void lut_grade_raster(uint8_t* data, uint32_t width, uint32_t heig
 
     for (uint32_t y = 0; y < height; y++) {
         uint8_t* row = data + y * stride;
-        uint32_t y_offset = (y * 79) & 0xFF;
         uint32_t x = 0;
 
-        if (grain_on) {
-            // Scalar fallback with film grain if explicitly enabled
-            if (is_monochrome) {
-                for (; x < width; x++) {
-                    uint8_t* pix = row + x * channels;
-                    uint8_t gray = (uint8_t)((pix[0]*77 + pix[1]*150 + pix[2]*29) >> 8);
-                    if (grade->roll_off_active) gray = grade->luma[gray];
-                    int n = s_noise_table[(y_offset + x) & 0xFF];
-                    int mw = 255 - abs((int)gray * 2 - 255);
-                    uint8_t out = clamp_u8((int)gray + ((n * mw) >> 10));
-                    pix[0] = out; pix[1] = out; pix[2] = out;
-                }
-            } else {
-                for (; x < width; x++) {
-                    uint8_t* pix = row + x * channels;
-                    int r = pix[0], g = pix[1], b = pix[2];
-                    int luma = (r * 77 + g * 150 + b * 29) >> 8;
-                    int luma_target = grade->roll_off_active ? grade->luma[luma] : luma;
-                    int eff_sq8 = s_q8;
-                    if (eff_sq8 > 256) {
-                        eff_sq8 = 256 + (((s_q8 - 256) * (int)grade->saturation_weight[luma]) >> 8);
-                    }
-                    int r_sat = luma_target + (((r - luma) * eff_sq8) >> 8);
-                    int g_sat = luma_target + (((g - luma) * eff_sq8) >> 8);
-                    int b_sat = luma_target + (((b - luma) * eff_sq8) >> 8);
-                    int tw = grade->tint_weight[luma];
-                    int n = s_noise_table[(y_offset + x) & 0xFF];
-                    int mw = 255 - abs(luma * 2 - 255);
-                    int gr = (n * mw) >> 10;
-                    pix[0] = clamp_u8(r_sat + ((s_r * tw) >> 8) + gr);
-                    pix[1] = clamp_u8(g_sat + ((s_g * tw) >> 8) + gr);
-                    pix[2] = clamp_u8(b_sat + ((s_b * tw) >> 8) + gr);
-                }
-            }
-            continue;
-        }
-
-        // High-Speed 128-bit NEON Vector Pipeline (Zero Film Grain - Default 99.9% Captures)
         if (is_monochrome) {
             if (channels == 3) {
                 for (; x + 16 <= width; x += 16) {
@@ -1470,7 +1409,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
                            fabsf(s_ft_warmth) > 0.01f ||
                            fabsf(s_ft_sharpness - 1.0f) > 0.02f);
 
-    if (lookId == 0 && !has_fine_tuning && !s_grain_enabled) {
+    if (lookId == 0 && !has_fine_tuning) {
         pthread_mutex_unlock(&s_grade_lock);
         return;
     }
@@ -1492,7 +1431,6 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
     memcpy(grade.tint_weight, s_tint_weight, sizeof(grade.tint_weight));
     memcpy(grade.saturation_weight, s_sat_weight, sizeof(grade.saturation_weight));
     grade.roll_off_active = s_roll_off_active;
-    grade.grain_enabled = s_grain_enabled;
     pthread_mutex_unlock(&s_grade_lock);
 
     LOGI("ProPatcher: Grading Captured Photo: %dx%d (%d channels, stride=%d), Look=%d, Mono=%d, Sat=%.2f, U_shift=%.1f, V_shift=%.1f",
@@ -1606,14 +1544,96 @@ static void reduce_jpeg_ringing(uint8_t* data, int width, int height, int channe
     free(rows);
 }
 
+static inline int16x8_t jpeg_grain_delta(uint32x4_t* state, uint8x8_t luma, int channels, int strength) {
+    uint32x4_t random = *state;
+    random = veorq_u32(random, vshlq_n_u32(random, 13));
+    random = veorq_u32(random, vshrq_n_u32(random, 17));
+    *state = veorq_u32(random, vshlq_n_u32(random, 5));
+
+    // The difference of two uniform samples gives symmetric, triangular noise.
+    uint8x16_t bytes = vreinterpretq_u8_u32(*state);
+    int16x8_t noise = vreinterpretq_s16_u16(vsubl_u8(vget_low_u8(bytes), vget_high_u8(bytes)));
+    uint8x8_t distance = channels == 1
+        ? vmin_u8(vqsub_u8(luma, vdup_n_u8(16)), vqsub_u8(vdup_n_u8(235), luma))
+        : vmin_u8(luma, vmvn_u8(luma));
+    // Taper the amount to zero near black and white.
+    uint16x8_t tone_strength = vrshrq_n_u16(vmull_u8(distance, vdup_n_u8((uint8_t)(strength * 2))), 8);
+    uint16x8_t magnitude = vreinterpretq_u16_s16(vabsq_s16(noise));
+    int16x8_t amount = vreinterpretq_s16_u16(vrshrq_n_u16(vmulq_u16(magnitude, tone_strength), 8));
+    return vbslq_s16(vcltq_s16(noise, vdupq_n_s16(0)), vnegq_s16(amount), amount);
+}
+
+static inline void grain_jpeg_pixels(uint8_t* pixels, int channels, int strength, uint32x4_t* state) {
+    if (channels == 1) {
+        uint8x8_t luma = vld1_u8(pixels);
+        int16x8_t delta = jpeg_grain_delta(state, luma, channels, strength);
+        vst1_u8(pixels, vqmovun_s16(vaddq_s16(delta, vreinterpretq_s16_u16(vmovl_u8(luma)))));
+        return;
+    }
+
+    uint8x8x4_t rgb;
+    if (channels == 3) {
+        uint8x8x3_t packed = vld3_u8(pixels);
+        rgb = (uint8x8x4_t){{packed.val[0], packed.val[1], packed.val[2], vdup_n_u8(0)}};
+    } else {
+        rgb = vld4_u8(pixels);
+    }
+    uint8x8_t luma = rgb_luma8(rgb.val[0], rgb.val[1], rgb.val[2]);
+    int16x8_t delta = jpeg_grain_delta(state, luma, channels, strength);
+    uint8x8_t low = vmin_u8(rgb.val[0], vmin_u8(rgb.val[1], rgb.val[2]));
+    uint8x8_t high = vmax_u8(rgb.val[0], vmax_u8(rgb.val[1], rgb.val[2]));
+    // Limit both signs equally so clipping cannot shift the average color.
+    int16x8_t room = vreinterpretq_s16_u16(vmovl_u8(vmin_u8(low, vmvn_u8(high))));
+    delta = vmaxq_s16(vnegq_s16(room), vminq_s16(delta, room));
+    for (int c = 0; c < 3; c++) {
+        rgb.val[c] = vqmovun_s16(vaddq_s16(delta, vreinterpretq_s16_u16(vmovl_u8(rgb.val[c]))));
+    }
+    if (channels == 3) {
+        uint8x8x3_t packed = {{rgb.val[0], rgb.val[1], rgb.val[2]}};
+        vst3_u8(pixels, packed);
+    } else {
+        vst4_u8(pixels, rgb);
+    }
+}
+
+static void add_jpeg_grain(uint8_t* data, int width, int height, int channels, int stride, int strength) {
+    uint32_t seed[4];
+    arc4random_buf(seed, sizeof(seed));
+    uint32x4_t state = vorrq_u32(vld1q_u32(seed), vdupq_n_u32(1));
+
+    for (int y = 0; y < height; y++) {
+        uint8_t* row = data + (size_t)y * stride;
+        int x = 0;
+        for (; x <= width - 8; x += 8) {
+            grain_jpeg_pixels(row + (size_t)x * channels, channels, strength, &state);
+        }
+        if (x < width) {
+            uint8_t tail[8 * 4] = {0};
+            uint8_t* pixels = row + (size_t)x * channels;
+            size_t size = (size_t)(width - x) * channels;
+            memcpy(tail, pixels, size);
+            grain_jpeg_pixels(tail, channels, strength, &state);
+            memcpy(pixels, tail, size);
+        }
+    }
+}
+
 JNIEXPORT void JNICALL
-Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeReduceJpegRinging(
-    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride, jfloat sharpness) {
+Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishJpeg(
+    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride,
+    jfloat sharpness, jfloat grain) {
     (void)env; (void)clazz;
-    if (!ptr || width < 3 || height < 3 || stride <= 0 ||
+    if (!ptr || width <= 0 || height <= 0 || stride <= 0 ||
         (channels != 1 && channels != 3 && channels != 4) || width > stride / channels) return;
-    int strength = sharpness == 0.0f ? 2 : sharpness == 0.5f ? 1 : 0;
-    if (strength) reduce_jpeg_ringing((uint8_t*)(uintptr_t)ptr, width, height, channels, stride, strength);
+    uint8_t* pixels = (uint8_t*)(uintptr_t)ptr;
+    int edge_strength = sharpness == 0.0f ? 2 : sharpness == 0.5f ? 1 : 0;
+    if (edge_strength && width >= 3 && height >= 3) {
+        reduce_jpeg_ringing(pixels, width, height, channels, stride, edge_strength);
+    }
+    int grain_strength = grain >= 2.5f ? 20 : grain >= 1.5f ? 12 : grain >= 0.5f ? 6 : 0;
+    if (grain_strength) {
+        add_jpeg_grain(pixels, width, height, channels, stride, grain_strength);
+    }
 }
 
 // -----------------------------------------------------------------------------

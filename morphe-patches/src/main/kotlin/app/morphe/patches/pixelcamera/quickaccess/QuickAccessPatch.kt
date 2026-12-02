@@ -566,28 +566,6 @@ val quickAccessPatch = bytecodePatch(
             PixelCameraPatchUtils.replaceMethodBody(clazz, "n", "V", smaliN)
         }
 
-        // ── 7. Hook rdo.b(rdg) → Intercept quick access preferences via TomteInitHelper ──
-        mutableClassDefByOrNull("Lrdo;")?.let { clazz ->
-            val smaliB = """
-                invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->interceptPref(Lrdo;Lrdg;)Ljava/lang/Object;
-                move-result-object v0
-                if-eqz v0, :cond_0
-                return-object v0
-                :cond_0
-                invoke-virtual {p0, p1}, Lrdo;->c(Lrdg;)Ljava/lang/Object;
-                move-result-object v0
-                if-eqz v0, :cond_1
-                return-object v0
-                :cond_1
-                iget-object p1, p1, Lrdg;->b:Lrdf;
-                iget-object p0, p0, Lrdo;->f:Lksf;
-                invoke-interface {p1, p0}, Lrdf;->a(Lksf;)Ljava/lang/Object;
-                move-result-object p0
-                return-object p0
-            """.trimIndent()
-            PixelCameraPatchUtils.replaceMethodBody(clazz, "b", "Ljava/lang/Object;", smaliB)
-        }
-
         // ── 8. Hook ltg.i(lsx) → Attach and configure sliders based on mode (dual or single) ──
         mutableClassDefByOrNull("Lltg;")?.let { clazz ->
             val smaliI = """
@@ -765,11 +743,6 @@ val quickAccessPatch = bytecodePatch(
                     }
                 }
             }
-        }
-
-        // ── 10. Hook qrg.i()Z → Always return false (viewfinder controls persist) ────
-        mutableClassDefByOrNull("Lqrg;")?.let { clazz ->
-            PixelCameraPatchUtils.forceReturnFalse(clazz, "i")
         }
 
         // ── 11. Hook FocusIndicatorView.s(Z)V → Synchronize AF lock state with AE lock in Video mode ──
