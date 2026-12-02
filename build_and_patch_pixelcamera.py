@@ -1222,6 +1222,28 @@ def patch_ksf_smali():
 
     :{next_label}
 """
+            add_me_device_checks = {}
+            for label, devices in (
+                # Pixel 8, 8 Pro, and 8a use the backported capture path.
+                ("backport", ("shiba", "husky", "akita")),
+                # Pixel 6 and 7 series.
+                ("disable_flag", ("oriole", "raven", "bluejay", "panther", "cheetah", "lynx")),
+                # Pixel 9 through 11 use their native capture path.
+                ("enable", (
+                    "tokay", "caiman", "komodo", "comet", "tegu",
+                    "frankel", "blazer", "mustang", "rango", "stallion",
+                    "cubs", "grizzly", "kodiak", "yogi",
+                )),
+            ):
+                add_me_device_checks[label] = "".join(
+                    f"""    const-string v1, "{device}"
+    invoke-virtual {{v1, v2}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :cond_add_me_{label}
+
+"""
+                    for device in devices
+                )
             new_x = f""".method public final x(Lkps;)Z
     .locals 3
 
@@ -1231,6 +1253,41 @@ def patch_ksf_smali():
 
     if-eqz v0, :cond_check_orig_x
 
+    sget-object v2, Landroid/os/Build;->DEVICE:Ljava/lang/String;
+
+{add_me_device_checks["backport"]}    const-string v1, "camera.cottage_enabled"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :cond_add_me_defaults
+
+{add_me_device_checks["disable_flag"]}{add_me_device_checks["enable"]}    goto :cond_add_me_defaults
+
+    :cond_add_me_backport
+    const-string v1, "camera.cottage_enabled"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :cond_add_me_enable
+
+    const-string v1, "camera.cottage_use_tpu"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :cond_add_me_disable_flag
+
+    # On Pixel 8 devices, use ARCore's tracking status for capture readiness.
+    const-string v1, "camera.cottage_arcore_reliability_check"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :cond_add_me_defaults
+
+    :cond_add_me_disable_flag
+    const/4 v0, 0x0
+    return v0
+
+    :cond_add_me_enable
+    const/4 v0, 0x1
+    return v0
+
+    :cond_add_me_defaults
     const-string v1, "camera.lasagna"
 
     invoke-virtual {{v0, v1}}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
@@ -13258,7 +13315,7 @@ def patch_fzf_smali():
 def patch_shutter_readiness():
     print("[*] Patching shutter readiness and unblocking capture deadlocks...")
 
-    # 1. kja.smali: Never add sss.i (PHOTO_MODE_NOT_READY_FOR_CAPTURE) or sss.h (COTTAGE_NOT_READY_FOR_CAPTURE) into disabled reasons map
+    # 1. Preserve Add Me's tracking gate while bypassing the photo readiness lock.
     kja_path = os.path.join(APKTOOL_DIR, "smali", "kja.smali")
     if os.path.exists(kja_path):
         with open(kja_path, "r", encoding="utf-8") as f:
@@ -13274,13 +13331,8 @@ def patch_shutter_readiness():
         repl = """    :cond_1
     sget-object v2, Lsss;->i:Lsss;
 
-    if-eq p2, v2, :cond_skip_put
-
-    sget-object v2, Lsss;->h:Lsss;
-
     if-ne p2, v2, :cond_put
 
-    :cond_skip_put
     invoke-interface {v3, p2}, Ljava/util/Map;->remove(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object v2
@@ -13297,13 +13349,18 @@ def patch_shutter_readiness():
     check-cast v2, Lkir;
 
     :goto_0"""
-        if target in content:
-            content = content.replace(target, repl)
+        legacy = """    if-eq p2, v2, :cond_skip_put
+
+    sget-object v2, Lsss;->h:Lsss;
+
+    if-ne p2, v2, :cond_put
+
+    :cond_skip_put"""
+        updated = content.replace(target, repl).replace(legacy, "    if-ne p2, v2, :cond_put")
+        if updated != content:
             with open(kja_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] kja.smali: Guarded active disable reasons map against sss.i and sss.h.")
-        elif "cond_skip_put" in content:
-            print("    [+] kja.smali: Guard already present.")
+                f.write(updated)
+            print("    [+] kja.smali: Guarded the photo readiness lock.")
 
     # 2. ssw.smali: Guard legacy ShutterButton controller ab and ac methods
     ssw_path = os.path.join(APKTOOL_DIR, "smali_classes2", "ssw.smali")
@@ -13319,13 +13376,8 @@ def patch_shutter_readiness():
 
     sget-object v0, Lsss;->i:Lsss;
 
-    if-eq p2, v0, :cond_skip_dis_ab
-
-    sget-object v0, Lsss;->h:Lsss;
-
     if-ne p2, v0, :cond_norm_dis_ab
 
-    :cond_skip_dis_ab
     const/4 p1, 0x1
 
     :cond_norm_dis_ab
@@ -13340,30 +13392,26 @@ def patch_shutter_readiness():
 
     sget-object v0, Lsss;->i:Lsss;
 
-    if-eq p3, v0, :cond_skip_dis_ac
-
-    sget-object v0, Lsss;->h:Lsss;
-
     if-ne p3, v0, :cond_norm_dis_ac
 
-    :cond_skip_dis_ac
     const/4 p1, 0x1
 
     :cond_norm_dis_ac
     const/4 p3, 0x1"""
-        modified = False
-        if target_ab in content:
-            content = content.replace(target_ab, repl_ab)
-            modified = True
-        if target_ac in content:
-            content = content.replace(target_ac, repl_ac)
-            modified = True
-        if modified:
+        updated = content.replace(target_ab, repl_ab).replace(target_ac, repl_ac)
+        for method, reason in (("ab", "p2"), ("ac", "p3")):
+            legacy = f"""    if-eq {reason}, v0, :cond_skip_dis_{method}
+
+    sget-object v0, Lsss;->h:Lsss;
+
+    if-ne {reason}, v0, :cond_norm_dis_{method}
+
+    :cond_skip_dis_{method}"""
+            updated = updated.replace(legacy, f"    if-ne {reason}, v0, :cond_norm_dis_{method}")
+        if updated != content:
             with open(ssw_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] ssw.smali: ab() and ac() guarded against readiness disabling.")
-        elif "cond_skip_dis_ab" in content:
-            print("    [+] ssw.smali: ab() and ac() guards already present.")
+                f.write(updated)
+            print("    [+] ssw.smali: Guarded the legacy photo readiness lock.")
 
     # 3. pkh.smali: Allow up to 10 shots in flight without blocking readiness
     pkh_path = os.path.join(APKTOOL_DIR, "smali", "pkh.smali")
