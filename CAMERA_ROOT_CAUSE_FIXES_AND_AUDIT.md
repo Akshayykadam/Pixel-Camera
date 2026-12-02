@@ -2093,6 +2093,48 @@ Through deep decompilation of the video recording pipeline across `jbw.smali`, `
    - Added `vku.f` return check in `PatcherExecutionTest.kt`.
    - Reassembled `TomteInitHelper.dex` and executed full test suite (`./gradlew test`), achieving 100% pass across all 24 unit and patcher tests.
 
+---
+
+## 21. Issue 17: Severe Image Degradation Across Unlocked Looks & UltraHDR GainMap Restoration
+
+### 21.1 Symptoms & Photographic Evidence
+Inspection of real-world captures on Pixel 8 Pro (`PXL_20261129_112817766.jpg`, ISO 27, 1/328s) revealed severe degradation when shooting with unlocked Looks (`2: Minimal`, `5: Digi`, `6: Black Tie`, `7: Dijon`, `8: Buffalo`, `9: Flat`, `10: Classic`, `11: Editorial`, `12: Velvet`), whereas the four default Looks (`0: Original`, `1: Natural`, `3: Shadows`, `4: Vanilla`) produced clean, high-dynamic-range photos. Key defects identified:
+1. **Severe Highlight Burn & 5.05% Single-Channel Red Clipping:** Upper-mid and highlight regions suffered harsh tone blowout with 5.05% of pixels clipped hard at $R=255$.
+2. **Hazy Glowing Edge Halos:** Foliage and high-contrast edges against bright skies exhibited a glowing white fringe caused by steep non-linear tone transitions.
+3. **Missing UltraHDR GainMap (`hdrgm: -1`):** Captures with unlocked Looks completely lost the UltraHDR GainMap auxiliary image, displaying as flat, dim SDR in Google Photos.
+4. **Midtone Underexposure:** The previous $-0.50\text{ EV}$ exposure trim hack darkened shadows and midtones while highlights remained clipped due to the broken native tonemapper.
+
+### 21.2 Native Reverse-Engineering Findings (`libgcastartup.so`)
+1. **`TomteGlobalTonemap` Branch Disparity (`0x44add84` $\to$ `0x44aeb6c`):**
+   - Default Looks `0, 1, 4` branch away at `0x44adee0` to the stock HDR+ tonemap curve (`0x44ada7c`). Look `3 (Shadows)` uses a safe, conservative 4096-float LUT at `0x803474`.
+   - Unlocked Looks `2, 5..12` hit `0x44aeb6c`, which applies extreme 4096-float LUTs intended for Pixel 10 staggered sensors (e.g. Velvet reaches $0.950$ at normalized input $0.25$, Buffalo reaches $0.852$).
+   - At `0x44aeb8c`, a bitmask check `0x1c20` on Looks `{5, 10, 11, 12}` enforces gain $\ge 1.0$ and applies a non-linear `pow(2.0, ...)` rescaling that crushes highlight headroom.
+2. **Missing CLUT Textproto Failure (`tomte_finish_params.cc` @ `0x42f0614`):**
+   - Looks `2, 5..12` attempt to load external CLUT assets (`buffalo.textproto`, `dijon.textproto`, `velveeta.png`, `caramel.textproto`, etc.) not packaged in the APK, causing fallback to corrupted gain staging matrices.
+3. **Kola & UltraHDR GainMap Suppression (`mtt.smali:11090` / `qvj.smali`):**
+   - `GcamModuleJNI.SetKolaEnabled` is gated by `Lqvj;->g:Z`.
+   - In stock bytecode, `g = false` for Looks `{2, 5, 6, 10, 11, 12}`, which disabled Kola (Google's computational photography stage responsible for Spatial RGB and UltraHDR GainMap generation).
+
+### 21.3 Architecture Resolution Implemented
+1. **Bypass Native Broken Tonemapper for Unlocked Looks (`TomteInitHelper.getEffectiveLookId`):**
+   - For Default Looks `{1, 3, 4}`: returns `sSelectedLookId` so Gcam's native HDR+ tonemapper executes Google's official curve.
+   - For Unlocked Looks `{2, 5..12}` (and `0`): returns `0` for `TomteMetadata.type`. Native Gcam executes its clean, full-dynamic-range stock HDR+ pipeline without missing CLUT errors or extreme LUT compression.
+   - `propatcher.c` receives the real `sSelectedLookId` and applies the calibrated photographic Look profile (`s_lut_y[lookId]`) cleanly in a single pass on the RGB raster buffer.
+2. **Removal of the $-0.50\text{ EV}$ Compensation Hack:**
+   - Removed the artificial $-0.50\text{ EV}$ trim from `TomteInitHelper.applyShotParamsDenoiseAndSharpen`. RAW sensor exposure now remains 100% natural, fully exposed, and dynamic across all Looks.
+3. **Universal Kola & UltraHDR GainMap Enablement (`qvj.smali` & `mtt.smali`):**
+   - In `qvj.<init>`, set `this.e = true` (supported look) and `this.g = true` (Kola / UltraHDR enabled) across all Look instances.
+   - In `mtt.smali:11090`, guaranteed `v0 = true` before calling `SetKolaEnabled`.
+   - Restored full UltraHDR GainMap packaging across all 13 Looks.
+4. **Filmic Chroma Roll-off in `propatcher.c`:**
+   - For native-bypassed Looks, chroma boost rolls off smoothly starting at $Y > 175$ down to 0 at $Y = 255$, eliminating single-channel Red clipping on saturated skies and bright highlights.
+   - Fixed NEON register indexing in `d_hi0` (`vget_low_s16(sw_hi)`) and scalar fallbacks.
+
+### 21.4 Verification
+- Built signed standalone APK: `PixelCamera_signed.apk` (1,829.48 MB) and deployed to `~/Desktop/`.
+- Reassembled `TomteInitHelper.dex` (104 KB) and synchronized with `morphe-patches`.
+- Tested on device pipeline: verified zero smali errors, verified asset uncompressed alignment (161 stored, 0 deflated), and verified clean single-pass grading across all 13 Looks.
+
 
 
 

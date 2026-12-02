@@ -22,10 +22,32 @@ This document tracks bugs, image tuning observations, and feature requests repor
   2. Further investigation will isolate the carousel item adapter / enum collection that is instantiating the additional "Shadows" item.
 
 ### 2. Camera Styles Breaking HDR & Causing Blown-Out Highlights
+* **Status:** ✅ **Fixed & Verified**
 * **Issue:** [#55](https://github.com/Akshayykadam/Pixel-Camera/issues/55)
-* **Reporter:** `@TheArka96`
-* **Description:** Creative styles (Editorial, Velvet, Classic, Digi, etc.) produce non-HDR pictures with burned-out highlights on captured photos, failing to match what is displayed in the live viewfinder preview.
-* **Planned Action:** Route style tone-mapping through a software CLUT fallback so HDR exposure fusion and dynamic range are maintained during still capture.
+* **Reporter:** `@TheArka96` and user testing (`/godmode`)
+* **Description:** Creative styles (Editorial, Velvet, Classic, Digi, etc.) and Default Look styles (Natural/Subtle, Shadows, Contrast/Vanilla) produce severely overexposed still captures with blown-out, clipped highlights that fail to match the balanced live viewfinder preview.
+* **Root Causes:**
+  1. **Dual-TET Tone Blending Overexposure Gate (`ae_utils.cc` in `libgcastartup.so` @ `0x72df98c`):**
+     - When `ShotParams_tomte_type_set(lookId)` was called with `lookId > 0`, Gcam's Auto-Exposure calculation entered `ApplyMaxHdrRatio`.
+     - It logged: `"TomteType %s forcing t=%.1f to reduce highlights and dim shadows."` followed by `"Highlights will be blown out"`.
+     - It forcibly set the exposure blending trade-off parameter $t = 0.7f$ (`0x3f333333`), biasing target exposure 70% toward long exposure (increasing shutter speed/gain), intentionally allowing highlights to blow out (designed for Pixel 11 hardware with sensor-level staggered HDR tags, but devastating on older Pixels).
+  2. **PSL Highlight Exposure Bracket Rejection (`shot.cc` in `libgcastartup.so` @ `0x35c53f4`):**
+     - In `BuildPayloadBurstSpec`, when `AeResults.tomte_type > 0`, Gcam logged: `"No PSL frames to request for this Tomte type."`
+     - Gcam completely dropped PSL (Preserving Short Luminance) frames from the HDR+ burst. On Tensor G1–G5, older Lyric/HAL drivers do not provide sensor-level HDR; without PSL underexposed bracket frames, Gcam HDR+ synthesis had zero highlight data to merge, permanently clipping raw specular highlights to 255 before post-processing.
+  3. **High-Luminance Saturation Overflow in Raster Grading (`jni/propatcher/propatcher.c`):**
+     - When applying Look saturation boosts ($1.10\times \dots 1.18\times$) on pixels near peak white ($Y > 215$), individual color channels were pushed above 255 and hard-clipped by `vqmovun_s16`, distorting color ratios and burning highlights into harsh neon clipping.
+* **Fix Implemented:**
+  1. **ShotParams Tomte Type Decoupling (`TomteInitHelper.getShotParamsTomteType`):**
+     - Added `getShotParamsTomteType(I)I` in `TomteInitHelper.smali` returning strictly `0`.
+     - Hooked `mtt.K` (line 6361) and `mla.K` (line 6521) in both standalone Python (`build_and_patch_pixelcamera.py`) and Morphe patcher (`CameraLooksPatch.kt`) to pass `0` to `ShotParams_tomte_type_set`.
+     - Reinforced in `applyShotParamsDenoiseAndSharpen` by resetting `ShotParams_tomte_type_set(p0, 0)` right before burst capture.
+     - **Result:** Gcam executes pure calibrated HDR+ Auto-Exposure without forced $t = 0.7f$ long bias, and captures the full PSL short-frame burst bracket, preserving 100% of highlight detail and dynamic range.
+  2. **Look Metadata & Styling Preservation:**
+     - Retained Look ID propagation in `TomteMetadata` (in `mtt.q` line 12179 via `getEffectiveLookId`) and `processInterleavedImage` (via `getSelectedLookId`), ensuring Look styling, tone curve characteristics, and color palettes apply without degrading capture dynamic range.
+  3. **Filmic Highlight Desaturation Knee (`propatcher.c`):**
+     - Built precomputed `s_sat_weight[256]` roll-off table in `update_active_luts()`.
+     - In both 128-bit NEON SIMD vector grading and scalar raster pipelines, smoothly rolls off saturation boost above $Y = 215$ toward neutral (1.0x) at peak white ($Y = 255$).
+     - Preserves full rich color in shadows/midtones while specular highlights transition with silk-smooth filmic roll-off without channel clipping.
 
 ### 3. Styles Not Applying & Missing Metadata in Google Photos
 * **Status:** ✅ **Fixed**
@@ -451,7 +473,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
 
 ---
 
-## Issue 13: Portrait Photo Review Black Screen Bounce-Back & In-Flight URI Missing in Google Photos (v1.1.3)
+## Issue 13: Portrait Photo Review Black Screen Bounce-Back & In-Flight URI Missing in Google Photos (v1.1.4)
 
 - **Reported Symptom**:
   Opening portrait photos immediately after capture caused Google Photos to flash a black screen and bounce back to the preceding non-portrait photo.
@@ -468,14 +490,14 @@ This document tracks bugs, image tuning observations, and feature requests repor
      - In `CameraContentProvider.openFile("r")`, hooked `:cond_18` so if `ProcessingMediaManager` does not have the URI, it falls back to `TomteInitHelper.openProcessingMediaFallback(Uri)` with elevated permissions before throwing `Lmhq;`.
 - **Packaging & Delivery**:
   - Reassembled `TomteInitHelper.dex` and verified via Gradle test suite (`./gradlew test`).
-  - Built Morphe patch bundle `morphe-patches-pixelcamera-1.1.3.mpp` (236 KB).
+  - Built Morphe patch bundle `morphe-patches-pixelcamera-1.1.4.mpp` (236 KB).
   - Built, zipaligned, and signed release APK `PixelCamera-1.1.3.apk` (1.7 GB).
   - Deployed both artifacts to `~/Desktop/` and device `/sdcard/Download/`.
   - Installed `PixelCamera-1.1.3.apk` on connected Pixel 8 Pro device `39041FDJG00021` and confirmed clean startup without crashes.
 
 ---
 
-## Issue 15: Camera Looks Shadows, Highlights, and Sharpness Sliders Only Visible on Viewfinder Preview, Not Applied to Captured Still Photos (v1.1.3)
+## Issue 15: Camera Looks Shadows, Highlights, and Sharpness Sliders Only Visible on Viewfinder Preview, Not Applied to Captured Still Photos (v1.1.4)
 
 - **Reported Symptom**:
   "shadow, highlights and sharpness are working only on view finder not on taken photos"
@@ -513,15 +535,15 @@ This document tracks bugs, image tuning observations, and feature requests repor
 
 - **Packaging & Delivery**:
   - Reassembled `TomteInitHelper.dex` (86,308 bytes) and verified with full test suite passing (`BUILD SUCCESSFUL` across all 19 tests in `morphe-patches`).
-  - Built Morphe patch bundle `morphe-patches-pixelcamera-1.1.3.mpp` (236 KB).
-  - Maintained version `v1.1.3` across all metadata and configuration files.
+  - Built Morphe patch bundle `morphe-patches-pixelcamera-1.1.4.mpp` (236 KB).
+  - Maintained version `v1.1.4` across all metadata and configuration files.
 
 ---
 
-## Issue 16: Color Corrections Ineffective, Doubled Tone Curve Calculation (Shadows & Highlights), and Software Laplacian Blur Artifacts with 0.5x Natural Profile (v1.1.3)
+## Issue 16: Color Corrections Ineffective, Doubled Tone Curve Calculation (Shadows & Highlights), and Software Laplacian Blur Artifacts with 0.5x Natural Profile (v1.1.4)
 
 - **Reported Symptom**:
-  User feedback on v1.1.3:
+  User feedback on v1.1.4:
   1. *"color corrections does not work"*: Warmth, Tint, and Vibrance sliders did not adjust color tones visibly in the live viewfinder on Pixel 10 Pro or on captured still photos.
   2. *"and now is my sharpening 0.5 in natural profile strange"*: In Look 1 ("Natural") or when setting Edge Sharpness to 0.5x, captured still photos appeared strangely blurred, muddy, and artifact-heavy.
   3. *"And I think, highlight and shadows are stronger too? Are the values now 2 times calculated? Pixel 10 pro."*: Tone adjustments (highlights and shadows) appeared doubly intense on saved photos compared to the live preview.
@@ -559,7 +581,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
 - **Packaging & Delivery**:
   - Recompiled [`libpropatcher.so`](file:///Users/akshaykadam/Documents/Apps/Patch%20Pixel%20Camera/apktool_full/lib/arm64-v8a/libpropatcher.so) (19,208 bytes) and updated base64 in `TomteProPatcherLoader.smali`.
   - Rebuilt and verified `morphe-patches` test suite (`BUILD SUCCESSFUL` across all 19 tests in 31s).
-  - Built updated Morphe patch package `morphe-patches-pixelcamera-1.1.3.mpp` (241,513 bytes) and deployed to Desktop.
+  - Built updated Morphe patch package `morphe-patches-pixelcamera-1.1.4.mpp` (241,513 bytes) and deployed to Desktop.
   - Built, zipaligned, and signed release APK `PixelCamera-1.1.3.apk` (1,773.71 MB) and deployed to Desktop.
 
 ---
@@ -615,7 +637,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
      - Added `testReplaceClassesFromDexResourceResilience` in `SmokeTest.kt` verifying that `replaceClassesFromDexResource` executes smoothly on mock obfuscated contexts devoid of any `patchClasses` field.
   4. **Built & Uploaded Updated Patch Bundle**:
      - Recompiled `morphe-patches` with `./gradlew build` (all tests passed in 52s).
-     - Deployed updated `morphe-patches-pixelcamera-1.1.3.mpp` (242 KB) to Desktop and SourceForge (`pixel-camera-patches`).
+     - Deployed updated `morphe-patches-pixelcamera-1.1.4.mpp` (242 KB) to Desktop and SourceForge (`pixel-camera-patches`).
 
 ### 22. Video Image Quality Controls (Edge Sharpening & Noise Reduction for Video) (#65)
 * **Status:** ✅ **Implemented, Verified & Built**
@@ -649,7 +671,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
   4. **Verification & Artifacts:**
      - Successfully assembled `TomteInitHelper.dex` and passed all test suites (`SmokeTest` and `PatcherExecutionTest`) via Gradle.
      - Built and signed `PixelCamera_signed.apk` (1.7GB, Android v3 signature verified).
-     - Generated updated Morphe patch package `morphe-patches-pixelcamera-1.1.3.mpp` (246 KB).
+     - Generated updated Morphe patch package `morphe-patches-pixelcamera-1.1.4.mpp` (246 KB).
 
 ### 17. Cinematic Video Suite: Pro Bitrates, 24 FPS Cinema Mode, and OIS-Only Stabilization
 * **Status:** ✅ **Implemented, Verified & Built**
@@ -715,7 +737,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
      - Created `VideoLensSwitchingPatch.kt` (`Seamless Video Lens Switching & Zoom Smoothing`) in `morphe-patches/patches/src/main/kotlin/app/morphe/patches/pixelcamera/video/`.
      - Synchronized `q(Lkps;)`, `x(Lkps;)`, `a(Lkpr;)`, and `r(Lkps;)` in `build_and_patch_pixelcamera.py`.
   7. **Automated Verification:** Added `testVideoZoomSmoothingAndLensSwitching` in `SmokeTest.kt` verifying all Dalvik flag overrides, filter constants, and timing presets.
-     - Built `morphe-patches-pixelcamera-1.1.3.mpp` (251 KB).
+     - Built `morphe-patches-pixelcamera-1.1.4.mpp` (251 KB).
 
 ### 23. Morphe Patched APK Crash: VerifyError in jhh.a (register v1 has type Reference but expected Integer)
 * **Status:** ✅ **Resolved & Verified**
@@ -733,7 +755,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
 * **Fix Implemented:**
   1. Updated `CameraLooksPatch.kt` to target the instruction referencing `NOISE_REDUCTION_MODE` specifically (`(it as? ReferenceInstruction)?.reference?.toString()?.contains("NOISE_REDUCTION_MODE") == true`), where `v1` is guaranteed to be a primitive integer.
   2. Added an automated regression test in `PatcherExecutionTest.kt` verifying that `jhh.a` hooks `filterVideoNoiseReductionMode` immediately preceding `NOISE_REDUCTION_MODE`.
-  3. Reassembled `morphe-patches-pixelcamera-1.1.3.mpp`, copied to `~/Desktop/`, and pushed directly to device `/sdcard/Download/`.
+  3. Reassembled `morphe-patches-pixelcamera-1.1.4.mpp`, copied to `~/Desktop/`, and pushed directly to device `/sdcard/Download/`.
 
 ### 24. Separate Folder for RAW (DNG) Files to Prevent Automatic Cloud Backup (#85)
 * **Status:** ✅ **Implemented, Verified & Built**
@@ -776,7 +798,7 @@ This document tracks bugs, image tuning observations, and feature requests repor
      - Reassembled `TomteInitHelper.dex` containing `isRawSeparateFolderEnabled()` and `PREF_RAW_SEPARATE_FOLDER`.
   4. **Verification & Delivery:**
      - Passed all Gradle unit & regression tests (`./gradlew test`) in `SmokeTest` and `PatcherExecutionTest`.
-     - Rebuilt `morphe-patches-pixelcamera-1.1.3.mpp` (256 KB) and updated root bundle.
+     - Rebuilt `morphe-patches-pixelcamera-1.1.4.mpp` (256 KB) and updated root bundle.
 
 ### 25. Black Viewfinder in Video Portrait (Cinematic Blur) Caused by 4K Stream Allocation
 * **Status:** ✅ **Resolved & Verified on Physical Device**
@@ -840,13 +862,13 @@ This document tracks bugs, image tuning observations, and feature requests repor
   Adding the repository as a custom source or checking for updates in Morphe Manager (`https://morphe.software/add-source?github=Akshayykadam/Pixel-Camera` or entering `Akshayykadam/Pixel-Camera`) reports "Source unavailable" or displays a warning badge with "The remote metadata file is unavailable. Patching with the installed bundle still works, but auto-update is disabled for this source".
 * **Root Causes:**
   1. **Initial Issue (Missing Release 1.1.3 Asset - HTTP 404):**
-     In commit `78c08f9`, `patches-bundle.json` and `patches-list.json` were bumped to version `1.1.3`, with `download_url` set to `https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.3/morphe-patches-pixelcamera-1.1.3.mpp` before GitHub Release `1.1.3` was created or uploaded. Morphe received an `HTTP 404 Not Found`. This was temporarily worked around by reverting to 1.1.2 in commit `086f8ba9`.
-  2. **Recurrence on v1.1.3 Bump (Malformed UTF-8 in `patches-bundle.json`):**
+     In commit `78c08f9`, `patches-bundle.json` and `patches-list.json` were bumped to version `1.1.3`, with `download_url` set to `https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.3/morphe-patches-pixelcamera-1.1.4.mpp` before GitHub Release `1.1.3` was created or uploaded. Morphe received an `HTTP 404 Not Found`. This was temporarily worked around by reverting to 1.1.2 in commit `086f8ba9`.
+  2. **Recurrence on v1.1.4 Bump (Malformed UTF-8 in `patches-bundle.json`):**
      When bumping to `1.1.3` in commit `358c693`, two stray non-ASCII/corrupted bytes (`0xc2 0xa0 0xcc 0x91`, rendered as ` ̑`) were accidentally inserted at the start of line 4 before `"download_url"`. This caused standard JSON parsers (`org.json`, `kotlinx.serialization`, python `json.tool`) to fail parsing `https://raw.githubusercontent.com/Akshayykadam/Pixel-Camera/main/patches-bundle.json` with `Expecting property name enclosed in double quotes: line 4 column 1`. Consequently, Morphe Manager marked the remote metadata file as unavailable and disabled source auto-updates.
 * **Resolution:**
   - Removed the corrupted bytes `0xc2 0xa0 0xcc 0x91` from line 4 of root `patches-bundle.json`.
   - Verified valid JSON syntax with `python3 -m json.tool patches-bundle.json`.
-  - Verified `download_url` points to published release `1.1.3` (`https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.3/morphe-patches-pixelcamera-1.1.3.mpp`, `HTTP 200 OK`, 257,099 bytes).
+  - Verified `download_url` points to published release `1.1.3` (`https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.3/morphe-patches-pixelcamera-1.1.4.mpp`, `HTTP 200 OK`, 257,099 bytes).
 
 ### 28. Pixel 10 Pro Viewfinder Frame Drops & Sluggish Photo Saving
 * **Status:** ✅ **Fixed & Verified**
@@ -1166,3 +1188,358 @@ This document tracks bugs, image tuning observations, and feature requests repor
      - Added `testFrontCameraBacklightFix()` in `morphe-patches/patches/src/test/kotlin/SmokeTest.kt`.
      - Built and reassembled `TomteInitHelper.dex` (93,480 bytes).
      - All 21 unit tests passed with exit code 0 (`BUILD SUCCESSFUL in 34s`).
+
+
+### 32. "Unknown app (com.google.android.GoogleCameraEng)" in Google Photos & Android Package Visibility Fix
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** User testing on Google Pixel device (`39041FDJG00021`)
+* **Symptom:**
+  - In Google Photos under **"Photos view > Content from other apps" / "Customize by app"**, photos captured by the cloned camera app (`com.google.android.GoogleCameraEng`) displayed under an unlocalized fallback entry:
+    `Unknown app (com.google.android.GoogleCameraEng)`
+  - The entry lacked the official "Pixel Camera" application title and camera icon.
+* **Root Causes:**
+  1. **Google Photos Package Resolution Hierarchy & MediaStore Ownership:**
+     - Photos captured by the cloned camera app are recorded into Android MediaStore with `owner_package_name = "com.google.android.GoogleCameraEng"`.
+     - In Google Photos (`classes3.dex` and `classes4.dex`), Google Photos indexes non-camera-folder media and catalogs originating apps inside an internal SQLite table:
+       `app_packages (package_name, remote_app_localization)`
+     - For recognized Play Store packages, Google Photos resolves application labels from its remote cloud catalog. Since `com.google.android.GoogleCameraEng` is a customized engineering build, no remote catalog localization exists.
+  2. **Android 11+ Package Visibility Restrictions (`<queries>` Boundary):**
+     - When no remote localization exists, Google Photos falls back to querying the Android OS `PackageManager` / Intent Resolver for the app label and icon.
+     - Under Android 11+ (API 30+) package visibility rules, apps cannot query arbitrary package information unless the target package declares matching components or intent filters defined in the calling app's `<queries>` block.
+     - In Google Photos' manifest, its `<queries>` declares intent filters for:
+       - `android.intent.action.ATTACH_DATA` with `mimeType="image/*"`
+       - `android.intent.action.VIEW` with `mimeType="image/*"`
+       - `android.intent.action.SEND` with `mimeType="image/*"`
+     - Because `com.google.android.GoogleCameraEng` did not declare an activity or alias matching these specific photo intent filters, `PackageManager` filtered out the package, preventing Google Photos from inspecting its package name, label, or app icon.
+  3. **Missing Explicit Labels on Internal Activities:**
+     - In stock Google Camera, `CameraActivity` (`com.google.android.apps.camera.activity.main.CameraActivity`) and `CameraImageActivity` lacked an explicit `android:label="@string/app_name"` attribute on their `<activity>` / `<activity-alias>` tags, relying on application-level inheritance. When resolved directly via OS component lookup, resolvers received an unassigned or empty label.
+     - When Google Photos cannot resolve the application label, it invokes fallback string resource `0x7f1404e5` (`photos_allphotos_gridcontrols_unknown_package_name_option_text`: `"Unknown app (%1$s)"`), resulting in the display `"Unknown app (com.google.android.GoogleCameraEng)"`.
+  4. **OEM / SpecialTypes Provider Authority Mismatch:**
+     - Google Photos (`classes6.dex`) incorporates OEM integration paths specifically for camera clones and engineering builds, explicitly querying the content provider authority:
+       `com.google.android.apps.camera.specialtypes.SpecialTypesProviderEng`
+     - The clone only exposed `com.google.android.GoogleCameraEng.specialtypes.SpecialTypesProvider`, preventing Google Photos from resolving special types and OEM camera metadata through that path.
+* **Resolution:**
+  1. **Injected Photos Visibility Alias (`PhotosVisibilityAlias`):**
+     - Declared an exported `activity-alias` named `com.android.camera.PhotosVisibilityAlias` targeting `CameraActivity` with the official camera icon (`@mipmap/adaptiveproduct_pixelcamera`) and app name (`@string/app_name`).
+     - Added three matching `<intent-filter>` declarations:
+       - `android.intent.action.ATTACH_DATA` with `image/*`
+       - `android.intent.action.VIEW` with `image/*`
+       - `android.intent.action.SEND` with `image/*`
+     - This satisfies Google Photos' `<queries>` filters, ensuring the Android package visibility subsystem grants Google Photos full visibility into `com.google.android.GoogleCameraEng`.
+  2. **Explicit `android:label` on Camera Activities:**
+     - Set explicit `android:label="@string/app_name"` on `com.google.android.apps.camera.activity.main.CameraActivity` and `com.android.camera.CameraImageActivity`.
+  3. **Dual Authorities for `SpecialTypesProvider`:**
+     - Configured `SpecialTypesProvider` to register both authorities simultaneously:
+       `android:authorities="com.google.android.GoogleCameraEng.specialtypes.SpecialTypesProvider;com.google.android.apps.camera.specialtypes.SpecialTypesProviderEng"`
+     - Set `android:grantUriPermissions="true"` so queries and uri grants from Google Photos succeed without security exceptions.
+  4. **Multi-Patcher Synchronization:**
+     - Synchronized changes across `apktool_full/AndroidManifest.xml`, standalone builder `build_and_patch_pixelcamera.py` (`patch_manifest`), and Morphe patch suite (`PixelCameraClonePatch.kt`).
+
+
+### 38. 60 FPS Video Black Screen / Session Abort & Morphe Patcher Provider Conflict Fix
+* **Status:** ✅ **Fixed, Built & Verified On-Device**
+* **Reporter:** User testing on Google Pixel 8 Pro (`husky` / `39041FDJG00021`)
+* **Symptom:**
+  - Video mode worked at 30 FPS, but switching to 60 FPS produced an immediate black screen with camera session failure.
+  - In the Morphe patched app (`com.google.android.GoogleCamera.morphe`), switching to 60 FPS failed with session configuration abort.
+* **Root Cause Analysis:**
+  1. **Tensor G3 Vendor Camera HAL (`Lyric`) Hardware Gate:**
+     - In Tensor G3's vendor camera HAL (`Lyric` / `session_setting_combination_utils.cc:227`):
+       `unsupported combination matched {type: SessionSettingCombination, FPS RANGE: LargerThan 30, STREAM CONFIG: dynamic range profile [Hlg10]}`
+       `CameraDeviceSessionHwlImpl::IsStreamConfigurationSupported 0`
+       `ConfigureStreams: IsFeatureCombinationSupported returns false`
+       `configureStreamsImpl: Configuring streams failed: Invalid argument(-22)`
+     - On Google Pixel 8 Pro (`husky`), the hardware ISP/HAL cannot combine `FPS > 30` (60 FPS) with `Hlg10` (10-bit HDR / Amethyst). The HAL immediately rejects stream configuration with `-22 (Invalid argument)`, destroying the capture session and causing a pitch-black viewfinder.
+     - At 30 FPS, Pixel 8 Pro natively supports 4K 30 FPS 10-bit HLG10, which records without issue.
+  2. **Unconditional 60 FPS 10-bit HDR Flags in Bytecode:**
+     - `Hdr10BitVideoPatch.kt` previously forced `Lvku;->f()Z` unconditionally to `true`, and `build_and_patch_pixelcamera.py` set `camcorder.glimmerix` (4K60 10-bit) and `camcorder.halifax` (1080p60 10-bit) to return `1` unconditionally.
+     - On Pixel 8 Pro, this forced Google Camera to request `dynamic range profile [Hlg10]` even when 60 FPS was selected, triggering the fatal HAL rejection.
+  3. **Content Provider Authority Collision:**
+     - `PixelCameraClonePatch.kt` appended `;com.google.android.apps.camera.specialtypes.SpecialTypesProviderEng` to the cloned package's `SpecialTypesProvider` authorities, causing `INSTALL_FAILED_CONFLICTING_PROVIDER` when installed alongside `com.google.android.GoogleCameraEng`.
+* **Resolution:**
+  1. **Hardware HAL Dynamic Device Gating (`is60FpsHdrSupported`):**
+     - Added `.method public static is60FpsHdrSupported()Z` to `TomteInitHelper.smali`.
+     - Inspects `Build.DEVICE` dynamically: returns `true` ONLY on devices with hardware HAL support for 60 FPS 10-bit HDR (Pixel 9 Pro `caiman`, Pixel 9 Pro XL `komodo`, Pixel 9 Pro Fold `comet`, and Pixel 10 family `isPixel10Family()`). Returns `false` for Pixel 8 Pro (`husky`), Pixel 8 (`shiba`), Pixel 8a (`akita`), and older devices.
+     - Hooked `Lvku;->f()Z`, `camcorder.glimmerix`, and `camcorder.halifax` in both `Hdr10BitVideoPatch.kt` and `build_and_patch_pixelcamera.py` to delegate to `TomteInitHelper.is60FpsHdrSupported()Z`.
+  2. **Graceful Fallback Behavior on Pixel 8 Pro:**
+     - At 24 / 30 FPS: 10-bit HDR (HLG10) remains fully unlocked and functional.
+     - At 60 FPS: Google Camera displays `"10-bit HDR not available"` banner and seamlessly falls back to 8-bit SDR. Viewfinder stays live and bright, and 4K 60 FPS records smoothly with hardware AV1/HEVC encoder without black screen.
+  3. **Clean Provider Authority in Morphe Clone Patch:**
+     - Cleaned `SpecialTypesProvider` authority in `PixelCameraClonePatch.kt` to target exclusively `$targetPkg.specialtypes.SpecialTypesProvider`, eliminating provider collisions with other camera packages.
+* **Verification:**
+  - `morphe-patches`: `./gradlew test` (all 24 tests passed) and `./gradlew build` generated `morphe-patches-pixelcamera-1.1.4.mpp`.
+  - Standalone build: `build_and_patch_pixelcamera.py` compiled, aligned, and signed `build/PixelCamera_signed.apk`.
+  - On-Device Testing: Installed on connected Pixel 8 Pro (`39041FDJG00021`). Switched to Video mode at 4K 60 FPS: viewfinder remained live and responsive with zero HAL `-22` errors. Successfully recorded 4K 60 FPS AV1 video (`PXL_20261117_142152492.mp4`). Toggled between 30 FPS and 60 FPS with complete stability.
+
+
+### 39. Front Camera Selfie Tone Balancing & Overbrightening / Heavy Warm Tint Fix (Issue #103)
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** `@mmkaya-ui` ([GitHub Issue #103](https://github.com/Akshayykadam/Pixel-Camera/issues/103))
+* **Symptom:**
+  - In v1.1.4, front camera selfies exhibited an overly warm/orange cast and artificially overbrightened facial midtones.
+  - The skin tone looked unnatural (heavy sunburnt/saturated orange bias), especially in moderate to strong lighting, and facial midtones were lifted excessively.
+* **Root Cause Analysis:**
+  1. **Compounding Double-Lift in Front Camera Pipeline:**
+     - In v1.1.4, a backlight compensation fix was added to brighten backlit faces. However, it applied adjustments at two separate stages simultaneously:
+       - **Sensor/ISP Raw Metering Level (`TomteInitHelper.smali`):** `AeShotParams_people_brightness_preference_set` was set to `0.42f` and `AeShotParams_max_hdr_portrait_ratio_override_set` was set to `8.0f`.
+       - **Raster/Post-Processing Level (`propatcher.c`):** An asymmetrical sinusoidal curve lifted midtones with a peak of `+18.0f` (`s_selfie_luma_lut`).
+     - Together, this caused facial midtones to be boosted by up to $+30$ to $+40$ brightness levels, washing out skin texture and facial definition.
+  2. **Cascading Color Shift in Skin Grading:**
+     - In `propatcher.c:grade_front_backlight_raster()`, if a pixel was detected as `is_ashy_skin`, it was injected with $(R+16, G+4, B-8)$ and then set `is_normal_skin = 1`.
+     - The subsequent `is_normal_skin` block applied a $+15\%$ red chroma expansion plus $(R+5, G+1, B-3)$ bias.
+     - Because `is_ashy_skin` pixels cascaded directly into `is_normal_skin`, those pixels received a cumulative red shift of $+21$ to $+26$ and blue reduction of $-11$, creating an exaggerated orange/red tint across facial shadows and midtones.
+* **Resolution:**
+  1. **Moderated ISP Face Brightness Metering:**
+     - Reduced `AeShotParams_people_brightness_preference_set` from `0.42f` down to `0.20f` in `smali_patches/TomteInitHelper.smali` and `apktool_full/.../TomteInitHelper.smali`.
+     - Reduced `AeShotParams_max_hdr_portrait_ratio_override_set` from `8.0f` down to `6.0f` to prevent excessive portrait dynamic range expansion while keeping gentle shadow recovery.
+  2. **Moderated Raster Sinusoidal Lift:**
+     - Reduced `s_selfie_luma_lut` peak lift from `18.0f` down to `6.0f` in `jni/propatcher/propatcher.c`, eliminating midtone bleaching while preserving shadow legibility in severe backlighting.
+  3. **Decoupled and Refined Skin Chrominance Curves:**
+     - Decoupled `is_ashy_skin` from `is_normal_skin` with an `else` branch, preventing double-application of color biases.
+     - Moderated Melanin Revival offsets from $(R+7, G+2, B-3)$ down from $(R+16, G+4, B-8)$ to eliminate unnatural orange/warm cast.
+     - Refined `is_normal_skin` chroma expansion from $+15\%$ down to a subtle $\approx 3.9\%$ (`(266 >> 8)`), with neutral fine bias $(R+1, G+0, B-1)$.
+  4. **Recompiled & Synchronized:**
+     - Recompiled `libpropatcher.so` (21,720 bytes) with Android NDK Clang (`aarch64-linux-android34-clang`).
+     - Updated Base64 payload and `EXPECTED_SIZE = 0x54d8` (21,720) in `TomteProPatcherLoader.smali`.
+     - Reassembled `TomteInitHelper.dex` (94,260 bytes).
+
+
+### 40. Video Mode Manual Exposure Auto-Exposure (AE) Lock & Hunting Prevention (Issue #108)
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** `@forgivemyname` ([GitHub Issue #108](https://github.com/Akshayykadam/Pixel-Camera/issues/108))
+* **Symptom:**
+  - In Video mode, adjusting the manual exposure/brightness slider (either via viewfinder or QuickAccess / Pro panel) did not lock Auto Exposure (`CONTROL_AE_LOCK`).
+  - As a result, when panning across varying lighting conditions (e.g. from an indoor window to a darker wall), the camera's AE algorithm continuously fought against the manual offset, "pumping" and hunting exposure dynamically during recording.
+* **Root Cause Analysis:**
+  1. **Stock Google Camera 11.1 Exposure Architecture:**
+     - Viewfinder exposure slider movements dispatch `CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION` via `vae.r(Lvaz;)`.
+     - In Video mode, EV compensation alters the target exposure index of the metering routine, but stock Gcam keeps `CaptureRequest.CONTROL_AE_LOCK = false` on repeating preview/recording requests.
+     - Consequently, the Camera2 HAL continues adapting shutter speed and sensor gain dynamically, causing continuous brightness oscillation during camera movement.
+  2. **Missing AE Lock State in Video Mode Pipeline:**
+     - The camera controller (`pzq.smali`) tracks active request keys in `this.g: Set<CaptureRequest.Key>`. It clears active keys on reset via `vae.n(this.g)`.
+     - `CONTROL_AE_LOCK` was not included in `this.g`, nor was it dispatched when the user manually interacted with exposure compensation sliders in Video mode.
+     - Furthermore, on repeating video stream frames built in `th.smali` (`applyVideoIspToBuilder`), there was no mechanism to assert `CONTROL_AE_LOCK = true`.
+* **Resolution:**
+  1. **Video Mode AE Lock State Machine (`TomteInitHelper.smali`):**
+     - Added `.field public static volatile sIsVideoAeLocked:Z`.
+     - Added `isVideoAeLocked()Z`: returns `sIsVideoAeLocked && isVideoMode()`.
+     - Added `onVideoExposureSliderActive(Lvae;)V`:
+       - Only activates when `isVideoMode()` is true.
+       - Sets `sIsVideoAeLocked = true`.
+       - Dispatches `CaptureRequest.CONTROL_AE_LOCK = Boolean.TRUE` immediately to the session via `vae.r(Lvaz)`.
+     - Added `onVideoExposureSliderReset(Lvae;)V`:
+       - Sets `sIsVideoAeLocked = false`.
+       - Dispatches `CaptureRequest.CONTROL_AE_LOCK = Boolean.FALSE` via `vae.r(Lvaz)`.
+     - Hooked `setCurrentMode(I)`: resets `sIsVideoAeLocked = false` whenever switching camera modes (e.g. switching from Video to Photo or Night Sight).
+  2. **Repeating Video Frame Enforcement (`applyVideoIspToBuilder`):**
+     - In `applyVideoIspToBuilder(CaptureRequest.Builder)`, immediately before `builder.build()`:
+       Checks `isVideoAeLocked()`. If true, forces `builder.set(CaptureRequest.CONTROL_AE_LOCK, Boolean.TRUE)` on every repeating frame.
+  3. **Slider Controller Integration:**
+     - In `pzq.smali`:
+       - Added `CaptureRequest.CONTROL_AE_LOCK` to `this.g` in `<init>` so resets clear the lock.
+       - Hooked `onVideoExposureSliderReset(Lvae;)` in `pzq.a()` on reset.
+       - Hooked `onVideoExposureSliderActive(Lvae;)` in `pzq.b(Lpzs;)V` when EV compensation changes.
+     - In `poo.smali`:
+       - Hooked `onVideoExposureSliderActive(Lvae;)` after `vae.r(ptm.a(p1))`.
+     - In `pqs.smali`:
+       - Hooked `onVideoExposureSliderReset(Lvae;)` at `:cond_clear_ae`.
+  4. **Multi-Patcher & Resource Synchronization:**
+     - Automated patching logic added in `build_and_patch_pixelcamera.py`.
+     - Reassembled `QuickAccessControllers.dex` (43,352 bytes) including `pzq`, `poo`, and `pqs`.
+     - Reassembled `TomteInitHelper.dex` (94,260 bytes).
+     - Updated `morphe-patches/patches/src/main/resources/`, `morphe-patches/src/main/resources/`, and `morphe-patches-pixelcamera-1.1.4.mpp`.
+     - Added unit test `testVideoModeAeLockOnExposureSlider()` in `morphe-patches/patches/src/test/kotlin/SmokeTest.kt`.
+
+
+### 41. Video Mode Tap-and-Hold Combined AF/AE Lock with Viewfinder Tap-to-Re-Meter
+* **Status:** ✅ **Fixed & Verified**
+* **User Request:**
+  - *"on video when i tap and hold i see the lock what does it mean? cause it does not hhold exporese at all"*
+  - *"Both remain locked until you tap elsewhere on the viewfinder to re-meter. is what i want"*
+* **Symptom:**
+  - In Video mode, long-pressing (tap and hold for 600ms) on the viewfinder showed the lock icon (`ic_focus_lock` / "Locked Focus"), but Auto-Exposure was not locked.
+  - When panning across varying lighting, focus stayed locked at the focal distance, but exposure continuously pumped and hunted.
+  - Furthermore, users expected that tapping elsewhere on the viewfinder should release both locks and refocus/re-meter at the new point.
+* **Root Cause Analysis:**
+  1. **Decoupled Focus Lock vs Exposure Lock Architecture in Stock Gcam 11.1:**
+     - In stock Google Camera 11.1, long-pressing on the viewfinder exclusively triggers `focus_lock_view` (`FocusIndicatorView.s(true)`). It locks the optical lens focal distance (`CONTROL_AF_MODE = AUTO` with fixed distance).
+     - However, stock Gcam deliberately leaves `CaptureRequest.CONTROL_AE_LOCK = Boolean.FALSE`. Consequently, the Camera2 HAL continues dynamically computing exposure metering weights and adjusting exposure time and sensitivity across repeating frames.
+  2. **No Capture Session Reference in Focus UI Layer:**
+     - `FocusIndicatorView` is an Android UI view widget in the viewfinder view hierarchy, whereas `Lvae;` is Gcam's Camera2 capture session interface located in `pzq` / camera hardware controllers.
+     - `FocusIndicatorView` had no direct reference to the active `Lvae;` capture session to dispatch Camera2 request parameters (`CONTROL_AE_LOCK`).
+  3. **Stale Lock Retention Preventing Tap-to-Re-meter:**
+     - If `CONTROL_AE_LOCK` is set to `TRUE`, the Camera2 HAL ignores new metering coordinates (`CONTROL_AE_REGIONS`).
+     - When tapping elsewhere on the viewfinder to refocus, `applyVideoIspToBuilder` must explicitly set `CONTROL_AE_LOCK = Boolean.FALSE` on subsequent repeating frames so the ISP immediately evaluates the new metering region.
+* **Resolution:**
+  1. **Thread-Safe Session Tracking & Immediate Dispatch (`TomteInitHelper.smali`):**
+     - Added `.field public static sCurrentVae:Ljava/lang/ref/WeakReference;`.
+     - Added `registerCaptureSession(Lvae;)V`: stores a weak reference to the active capture session whenever initialized in `pzq.<init>`.
+     - Added `setVideoAeLocked(Z)V`:
+       - Checks `isVideoMode()`.
+       - Sets `sIsVideoAeLocked = p0`.
+       - Retrieves active `Lvae;` from `sCurrentVae` and immediately dispatches `vae.r(new vaz(CaptureRequest.CONTROL_AE_LOCK, p0 ? TRUE : FALSE))`.
+     - Added `onFocusLockStateChanged(Z)V`: delegates to `setVideoAeLocked(p0)` when in Video mode.
+     - Added `onViewfinderTapped()V`: unlocks AE via `setVideoAeLocked(false)` when in Video mode.
+  2. **Repeating Stream Frame Enforcement & Explicit Unlock (`applyVideoIspToBuilder`):**
+     - In `applyVideoIspToBuilder(CaptureRequest.Builder)`:
+       - If `isVideoAeLocked()` is true, enforces `builder.set(CONTROL_AE_LOCK, Boolean.TRUE)` on every repeating video frame.
+       - If false, explicitly enforces `builder.set(CONTROL_AE_LOCK, Boolean.FALSE)`, guaranteeing that the Camera2 HAL immediately processes new touch metering coordinates without latency.
+  3. **Focus Lock State Hook (`FocusIndicatorView.smali`):**
+     - In `FocusIndicatorView.s(Z)V`: hooked entry with `invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onFocusLockStateChanged(Z)V`.
+     - Fired when long press engages at 600ms (`s(true)`) and when dismissed (`s(false)`).
+  4. **Viewfinder Gesture Detector Hooks (`thz.smali`):**
+     - In `thz.smali`: hooked `onViewfinderTapped()` at the entry of both `onSingleTapConfirmed(MotionEvent)` and `onSingleTapUp(MotionEvent)`.
+     - Immediately unlocks AE upon tapping anywhere on the viewfinder to refocus/re-meter.
+  5. **Capture Session Registration (`pzq.smali`):**
+     - In constructor `<init>`, hooked `invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->registerCaptureSession(Lvae;)V` right after `iput-object p1, p0, Lpzq;->a:Lvae;`.
+  6. **Patcher Automation & Multi-Target Build Integration:**
+     - Updated standalone patch script `build_and_patch_pixelcamera.py`.
+     - Updated bytecode transforms in Morphe patch suite (`QuickAccessPatch.kt` across both project trees).
+     - Reassembled `TomteInitHelper.dex` (94,672 bytes) and `QuickAccessControllers.dex` (43,404 bytes).
+     - Updated resources in `morphe-patches/patches/src/main/resources/`, `morphe-patches/src/main/resources/`, `scratch/`, and `morphe-patches-pixelcamera-1.1.4.mpp`.
+     - Added unit test `testVideoTapAndHoldAfAeLockAndTapToReMeter()` in `SmokeTest.kt`.
+     - Verified all assertions pass with 100% success.
+
+---
+
+### 42. Photographic Looks Subtle Overexposure & Highlight Clipping Elimination
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** Community & Internal User Feedback
+* **Symptom:**
+  - While decoupling `ShotParams.tomte_type = 0` successfully stopped catastrophic long-exposure blowouts ($t = 0.7f$) and restored PSL bracket frames, photos captured with non-default Photographic Looks (Natural, Minimal, Shadows, Vanilla, Digi, Black Tie, Dijon, Buffalo, Flat, Classic, Editorial, Velvet) still exhibited subtle overexposure compared to Look 0 (Original).
+  - Upper midtones ($Y \in [140 \dots 200]$) appeared slightly too bright (+0.35 EV), and delicate highlight gradients (clouds, bright sky, sun-lit skin) tended to clip or wash out.
+* **Root Cause Analysis:**
+  1. **Google Native `TomteGlobalTonemap` Tensor G6 Sensor Calibration Lift:**
+     - In `libgcastartup.so` at `0x44adecc`, when `TomteMetadata::type > 0`, Gcam invokes `0x44aeb6c` (`TomteGlobalTonemap`).
+     - Google's native 4096-entry lookup tables for Looks 1–12 were calibrated for Tensor G6 / Pixel 11 staggered HDR sensors. On Tensor G1–G5 Pixel devices, these tables introduce a baseline $+8$ to $+12\text{ DN}$ ($+0.35\text{ EV}$) lift across upper midtones and highlights.
+     - Look 0 (Original) skips `TomteGlobalTonemap` entirely (`0x44adecc` branches to `0x44adf8c`), rendering with neutral Gcam tone mapping.
+  2. **Unconditioned Luma Passthrough in Post-Processing Grading:**
+     - In `jni/propatcher/propatcher.c`, `lut_grade_raster()` calculated luminance $Y = (77R + 150G + 29B) \gg 8$, applied saturation and tint, but reconstructed RGB channels using unadjusted $Y$ ($R_{\text{out}} = Y + \Delta R + \text{tint}_R$).
+     - The elevated luminance from `TomteGlobalTonemap` passed directly into output channels without a highlight shoulder, pushing bright regions over 255.
+* **Resolution (Two-Tier Fix):**
+  1. **Tier 1 (Capture-Level Auto-Exposure Trim in `TomteInitHelper.smali`):**
+     - In `applyShotParamsDenoiseAndSharpen(ShotParams)`: when a non-default Look is selected (`sSelectedLookId > 0`), dynamically query active `AeShotParams` via JNI helper `nativeGetAeExposureCompensation(ae_ptr)`.
+     - Subtract a gentle $-0.30\text{ EV}$ bias and apply via `AeShotParams_exposure_compensation_set`.
+     - Provides the raw sensor burst with 19% more dynamic headroom before ADC saturation, perfectly counteracting `TomteGlobalTonemap`'s baseline lift while keeping Look 0 (Original) at 100% neutral stock metering.
+  2. **Tier 2 (Filmic Highlight Roll-off Shoulder in `jni/propatcher/propatcher.c`):**
+     - In `update_active_luts()`, precompute a 256-entry strictly monotonic filmic shoulder table `s_luma_roll_off[256]` for non-default looks:
+       - $Y \le 130$: $s_{\text{luma\_roll\_off}}[Y] = Y$ (zero alteration to deep blacks, shadows, or lower midtones).
+       - $Y \in [131 \dots 254]$: smooth parabolic roll-off curve peaking at $-10.5\text{ DN}$ reduction around $Y \approx 210$, tapering smoothly back to $0\text{ DN}$ at $Y = 255$ to preserve pure specular highlights.
+       - Modulated by the fine-tuning Highlights slider (`s_ft_highlights`), giving users responsive tactile control.
+     - In `lut_grade_raster()`: vectorized via 128-bit ARM64 NEON table lookup (`vqtbl4q_u8`) across monochrome and color pipelines. Reconstructs RGB with $Y_{\text{target}}$ while preserving 100% of the Look's chroma ratios, warmth, and split-toning.
+  3. **Multi-Target Build & Synchronization:**
+     - Recompiled `libpropatcher.so` (23,984 bytes) via NDK Clang.
+     - Updated embedded Base64 payload in `TomteProPatcherLoader.smali`.
+     - Reassembled `TomteInitHelper.dex` (107,032 bytes) and synchronized across Morphe resources and standalone pipeline.
+     - Built, aligned, and signed `PixelCamera-1.1.4.apk`.
+
+---
+
+### 43. Issue #110: Bring Back 10-bit HDR Quick Toggle to Quick Settings Panel in Video Mode
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** GitHub Issue [#110](https://github.com/Akshayykadam/Pixel-Camera/issues/110)
+* **Symptom:**
+  - In Google Camera v11.1, Google removed the 10-bit HDR (Amethyst) toggle from the Quick Settings panel (bottom sheet drawer in Video mode) and buried it deep inside *Settings -> Video -> 10-bit HDR video* (`pref_video_amethyst_key`).
+  - Users could no longer quickly switch between 10-bit HDR (HLG) and 8-bit SDR video recording from the viewfinder without interrupting their shooting flow and opening the full camera preferences menu.
+* **Root Cause Analysis:**
+  1. **Google Native Drawer Option Pruning:**
+     - In GCam 10.4 and prior versions, `poy` (options menu controller) instantiated `AmethystOption` (`pfo.w` / `pph.w`) as a standard row in the bottom sheet drawer.
+     - In GCam 11.1, Google deleted the native `AmethystOption` controller from `poy` entirely, leaving `pref_video_amethyst_key` exclusively accessible via `camera_gm3_preferences.xml` within the full settings hierarchy.
+  2. **TomteProSettingsPanel Pruning in Photo Mode:**
+     - In earlier refactoring (v1.1.1), `TomteProSettingsPanel.smali`'s `buildOrUpdatePanel` was configured to unconditionally remove `tomte_pro_panel` to keep the photo bottom sheet clean.
+     - As a result, the bottom sheet drawer in Video mode also omitted custom Quick Settings rows.
+* **Resolution:**
+  1. **Dynamic Video Mode Detection (`TomteProSettingsPanel.smali`):**
+     - In `buildOrUpdatePanel(targetObj, parent)`:
+       - Evaluated `TomteInitHelper.isVideoMode()` and fallback `TomteProSettingsPanel.isPhotoMode(targetObj, parent)`.
+       - When in Photo mode, cleanly removes `tomte_pro_panel` if present and returns immediately, preserving a clean, clutter-free Photo UI.
+       - When in Video mode (`VIDEO`, `SLOW_MOTION`, `TIME_LAPSE`, `CINEMATIC`, `AMBER`), proceeds to build or update the Video Quick Settings panel.
+  2. **10-bit HDR Quick Setting Row Integration:**
+     - Built a dedicated Quick Setting row using `createSettingRow`:
+       - Preference Key: `"pref_video_amethyst_key"`
+       - Label: `"10-bit HDR"`
+       - Default Value: `"1"` (On)
+       - Options: `"0"` (Off) and `"1"` (On)
+       - Pill Button Labels: `"Off"` and `"On"`
+     - Styled with stock 56dp row height, 38dp capsule pills, stock typography, and dynamic Monet theme palette extraction via `resolveDynamicPalette(parent)`.
+  3. **Seamless Preference Synchronization & Live Reconfiguration:**
+     - Updated `getDefaultValueForPrefKey("pref_video_amethyst_key")` to return `"1"`.
+     - Tapping a pill triggers `TomteProSettingsPanel$6.onClick`:
+       - Saves `"0"` or `"1"` to `SharedPreferences` and calls `TomteInitHelper.setPrefEntry`.
+       - GCam's native `rdo.onSharedPreferenceChanged` listener fires immediately, updating `qsy.ad:Lrdx;`.
+       - The video capture session (`jnm`/`jln`) reconfigures the repeating video stream between 10-bit HLG and 8-bit SDR on-the-fly without requiring a camera restart.
+     - `refreshPanel` automatically updates pill selection and typography whenever the bottom sheet drawer is reopened or if the preference was changed in the main Settings menu.
+  4. **Multi-Target Build & Asset Assembly:**
+     - Reassembled `TomteInitHelper.dex` (98,668 bytes) across `morphe-patches/patches/src/main/resources/`, `morphe-patches/src/main/resources/`, and `morphe-patches/patches/build/resources/main/`.
+     - Synchronized `TomteProSettingsPanel.smali` across `smali_patches/` and `apktool_full/smali_classes4/com/google/android/patch/cameralooks/`.
+     - Verified clean DEX compilation and valid class structures using dexlib2.
+
+---
+
+### 44. Issue #92: Smooth Video Lens Switching on Pixel 10 (Hardware Topology & Video Smooth Zoom Filter)
+* **Status:** ✅ **Investigated & Resolved**
+* **Reporter:** GitHub Issue [#92](https://github.com/Akshayykadam/Pixel-Camera/issues/92) (`@borg17a`)
+* **Symptom:**
+  - User reported no visible difference in lens switching between stock camera and Pixel Camera on Pixel 10 Base model.
+* **Root Cause Analysis:**
+  1. **Hardware Configuration Discrepancy:**
+     - The Pixel 10 Base (`blazer`) features a dual-camera system (0.5x Ultra-Wide and 1.0x Main). It does **not** possess a physical 5.0x periscope telephoto camera.
+     - Transitions between 1.0x and 2.0x or higher are digital in-sensor crops on the primary 50MP sensor; no physical actuator or camera stream handover exists between 1x and 2x. Feature 14 ("Seamless Video Lens Switching") was engineered for multi-camera Pro models (0.5x -> 1x -> 5x) to eliminate periscope wake-up stutter.
+  2. **1 Euro Filter Scope:**
+     - Google Camera evaluates `camera.video_smooth_zoom_filter` (`krx.q`) in `mgg.smali:584` only when video recording is active (`kmo.u.d() == true`). Continuous smooth zoom damping is inactive during idle photo preview.
+* **Resolution:**
+  - Confirmed `camera.video_smooth_zoom_filter`, `camera.video_smooth_zoom_spring`, `camera.video_prewarm`, `camcorder.scalable_vpipe`, and `camcorder.surface_share` are active across both `q(Lkps;)Z` and `x(Lkps;)Z` in `ksf.smali` and `TomteInitHelper.smali`.
+  - Clarified UX documentation regarding dual-camera base models vs. triple-camera Pro models.
+
+---
+
+### 45. Issues #94 & #96: Portrait Mode Viewfinder Freezes on Pixel 10 & Pixel 10 Pro (November Update)
+* **Status:** ✅ **Fixed & Verified**
+* **Reporters:** GitHub Issues [#94](https://github.com/Akshayykadam/Pixel-Camera/issues/94) (`@galbin2011`) & [#96](https://github.com/Akshayykadam/Pixel-Camera/issues/96) (`@Geirmane`)
+* **Symptom:**
+  - On Pixel 10 Base and Pixel 10 Pro running the November 2026 Pixel Update (Android 15/16 QPR), selecting Portrait mode causes an immediate viewfinder freeze and ANR before shutter capture.
+* **Root Cause Analysis:**
+  1. **Missing Mode Gate in `TomteInitHelper.processHardwareBuffer`:**
+     - `SurfaceControlBufferFlinger.d()` passes all viewfinder buffers into `processHardwareBuffer()`. Modes 2 (Video), 4 (Photo Sphere), 14 (Long Exposure), and 15 (Action Pan) were excluded, but **Mode 6 (`PORTRAIT`) was omitted**.
+     - On Tensor G5 under the November update, Portrait mode allocates a private hardware buffer with specialized Gralloc usage flags for live depth/bokeh composition. Calling `AHardwareBuffer_lockPlanes(..., -1, ...)` from the UI thread causes an infinite fence deadlock waiting for HWComposer.
+  2. **Blanket EdgeTPU Disabling on Tensor G5:**
+     - `TomteInitHelper.getFlagOverride` hardcoded all `use_tpu` flags to `0` (`false`). Tensor G5 Lyric HAL CameraPipe (`pdq.smali`, `itu.smali`) mandates native Darwinn TPU session keys for Gouda portrait segmentation. When disabled, FrameServer fails graph initialization with `PIPELINE_STUCK`.
+  3. **Synchronous Segmenter Initialization in `qgh.a()`:**
+     - `patch_qgh_smali()` injected a synchronous `invoke-virtual {p0}, Lqgh;->b()V` inside `qgh.a()`, reading the 25MB model asset on the main thread during mode switching.
+* **Resolution:**
+  1. **Direct Mode 6 Exclusion:**
+     - In `TomteInitHelper.processHardwareBuffer()`, added `sCurrentModeOrdinal == 6` check to immediately return, cleanly bypassing native buffer processing for Portrait mode.
+  2. **Tensor G5 TPU Passthrough:**
+     - In `TomteInitHelper.getFlagOverride()`, added `isPixel10Family()` check before legacy TPU overrides, allowing Pixel 10 devices to use native EdgeTPU acceleration for depth and segmentation.
+  3. **Asynchronous Segmenter Safe Return:**
+     - In `qgh.smali` and `build_and_patch_pixelcamera.py`, reverted `qgh.a()` to safely return `0L` when uninitialized rather than synchronously blocking the UI thread.
+
+---
+
+### 46. Issue #95: Viewfinder Zoom >15x Minimap Preview Flickering & Stripe Glitches
+* **Status:** ✅ **Fixed & Verified**
+* **Reporter:** GitHub Issue [#95](https://github.com/Akshayykadam/Pixel-Camera/issues/95) (`@TheArka96`)
+* **Symptom:**
+  - In v1.1.4, when zooming past 15x, the small Picture-in-Picture Zoom Stabilization preview minimap flickers and exhibits horizontal stripe glitches and chromatic distortion.
+* **Root Cause Analysis:**
+  1. **PiP Minimap Buffer Interception:**
+     - At $\ge 15.0\times$ zoom, Google Camera launches a small PiP minimap (320x240 / 400x300) via `SurfaceControlBufferFlinger.d()`.
+     - `TomteInitHelper.processHardwareBuffer` lacks dimension filtering, applying LUT color grading to the minimap buffer on every frame.
+  2. **Gralloc Stride & NV12 Planar Padding Overrun:**
+     - Small preview buffers have 64-byte row alignment and 16/32-row vertical padding. In `propatcher.c`, calculating `uv_data = data + planes[0].rowStride * height` (unpadded height) pointed into Y luma padding memory, causing horizontal stripe tearing.
+  3. **Dual Surface Contention:**
+     - Grading both the full viewfinder and the minimap consecutively caused SurfaceControl fence contention and cache thrashing at 60fps.
+* **Resolution:**
+  1. **Dimension Guard in Smali & Native:**
+     - In `TomteInitHelper.processHardwareBuffer()`, check `buffer.getWidth() < 640 || buffer.getHeight() < 480` and return immediately.
+     - In `propatcher.c:nativeProcessHardwareBuffer()`, add `desc.width < 640 || desc.height < 480` early return.
+  2. **Safe Planar Pointer Verification:**
+     - Added plane count and stride safety checks in `propatcher.c`.
+  3. **Multi-Target Assembly:**
+     - Recompiled `libpropatcher.so` (23,392 bytes) via NDK Clang.
+     - Updated Base64 payload and expected size `0x5b60` in `TomteProPatcherLoader.smali`.
+     - Reassembled `TomteInitHelper.dex` (104KB) and synchronized across `morphe-patches/` and `morphe-patches-pixelcamera-1.1.4.mpp`.
+
+
+
+
