@@ -9393,6 +9393,25 @@ def patch_pro_controls_live():
         else:
             print("    [+] qbb.smali (Shutter Speed): already patched")
 
+    # Show the shutter Auto reset as soon as the user sets a manual duration.
+    qkv_path = os.path.join(APKTOOL_DIR, "smali", "qkv.smali")
+    if os.path.exists(qkv_path):
+        with open(qkv_path, "r", encoding="utf-8") as f:
+            c = f.read()
+        target = """    iput-object p1, v1, Lnzt;->g:Lj$/util/Optional;
+
+    invoke-interface {v0, v1}, Lusf;->a(Ljava/lang/Object;)V
+
+    iget-object p0, p0, Lqkv;->h:Lusf;"""
+        replacement = target.replace(
+            "    iget-object p0, p0, Lqkv;->h:Lusf;",
+            "    const/4 v0, 0x0\n\n    invoke-virtual {p0, v0}, Lqkv;->A(Z)V\n\n"
+            "    iget-object p0, p0, Lqkv;->h:Lusf;",
+        )
+        if target in c:
+            with open(qkv_path, "w", encoding="utf-8") as f:
+                f.write(c.replace(target, replacement, 1))
+
     # 4. nrn.smali (Manual Focus): Remove dragging suppression
     nrn_path = os.path.join(APKTOOL_DIR, "smali", "nrn.smali")
     if os.path.exists(nrn_path):
@@ -10996,46 +11015,21 @@ def patch_dual_ev_ctrl_and_slider_sync():
 def patch_viewfinder_qac_exposure_and_shadows():
     print("[*] Patching Viewfinder QuickAccessControls (qrg, scy, pin, nia, oar, oal) for Exposure, Shadows & Look...")
 
-    # Keep the stock visibility predicate, and use configurable slots in photo modes.
+    # Honor the master switch with the patched photo and video modes.
     qrg_path = os.path.join(APKTOOL_DIR, "smali_classes2", "qrg.smali")
     if os.path.exists(qrg_path):
         with open(qrg_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        forced_visible = """.method public static final i(ZLkne;ZZ)Z
+        visibility = """.method public static final i(ZLkne;ZZ)Z
     .locals 0
 
-    const/4 p0, 0x0
+    xor-int/lit8 p0, p3, 0x1
 
     return p0
 .end method"""
-        stock_visibility = """.method public static final i(ZLkne;ZZ)Z
-    .locals 0
-
-    if-nez p0, :cond_1
-
-    sget-object p0, Lkne;->b:Lkne;
-
-    if-eq p1, p0, :cond_1
-
-    if-nez p2, :cond_1
-
-    if-nez p3, :cond_0
-
-    goto :goto_0
-
-    :cond_0
-    const/4 p0, 0x0
-
-    return p0
-
-    :cond_1
-    :goto_0
-    const/4 p0, 0x1
-
-    return p0
-.end method"""
-        content = content.replace(forced_visible, stock_visibility)
+        content = re.sub(r"\.method public static final i\(ZLkne;ZZ\)Z\n.*?\.end method",
+                         visibility, content, count=1, flags=re.DOTALL)
 
         # Honor user quick access slot preferences from Settings UI
         target_qrg_goto = """    sget-object v3, Lkra;->b:Lkps;
@@ -11202,9 +11196,9 @@ def patch_viewfinder_qac_exposure_and_shadows():
             print("    [+] qrg.smali: Video mode 2 controls already configured.")
 
         # Replace <clinit> fallback: Row 1 = [LOOK, WB] (2 items), Row 2 = [EXPOSURE, SHADOWS] (2 items)
-        clinit_match = _re.search(
+        clinit_match = re.search(
             r'(\.method static constructor <clinit>\(\)V\s*\n\s*\.locals \d+\s*\n)(.*?)(\.end method)',
-            content, _re.DOTALL
+            content, re.DOTALL
         )
         if clinit_match:
             new_clinit = """.method static constructor <clinit>()V
@@ -11290,7 +11284,7 @@ def patch_viewfinder_qac_exposure_and_shadows():
                 f.write(content)
             print("    [+] nia.smali: White Balance (Lnzy.c) unblocked unconditionally.")
 
-    # Restore the stock focus-to-shortcuts gate in previously patched builds.
+    # Route focus events to qrg, which reads the master switch itself.
     scy_path = os.path.join(APKTOOL_DIR, "smali", "scy.smali")
     if os.path.exists(scy_path):
         with open(scy_path, "r", encoding="utf-8") as f:
@@ -11312,8 +11306,8 @@ def patch_viewfinder_qac_exposure_and_shadows():
 
     iget-object p0, p0, Lsda;->h:Lryx;"""
 
-        if repl_scy in content:
-            content = content.replace(repl_scy, target_scy)
+        if target_scy in content:
+            content = content.replace(target_scy, repl_scy)
             with open(scy_path, "w", encoding="utf-8") as f:
                 f.write(content)
 

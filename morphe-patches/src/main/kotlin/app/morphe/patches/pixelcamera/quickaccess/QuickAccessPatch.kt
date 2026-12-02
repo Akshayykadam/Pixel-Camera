@@ -745,6 +745,30 @@ val quickAccessPatch = bytecodePatch(
             }
         }
 
+        // The patched controller still follows the saved Quick access switch.
+        mutableClassDefByOrNull("Lqrg;")?.let { clazz ->
+            PixelCameraPatchUtils.replaceMethodBody(clazz, "i", "Z", """
+                xor-int/lit8 p0, p3, 0x1
+                return p0
+            """.trimIndent())
+        }
+
+        // Forward focus events to the controller so its master switch owns visibility.
+        mutableClassDefByOrNull("Lscy;")?.let { clazz ->
+            val method = clazz.methods.firstOrNull { it.name == "b" && it.parameterTypes.isEmpty() }
+            val impl = method?.implementation ?: return@let
+            val instructions = impl.instructions
+            val guard = (2 until instructions.lastIndex).firstOrNull { i ->
+                val booleanValue = (instructions[i - 2] as? ReferenceInstruction)?.reference
+                val controller = (instructions[i + 1] as? ReferenceInstruction)?.reference
+                booleanValue?.toString() == "Ljava/lang/Boolean;->booleanValue()Z" &&
+                    instructions[i - 1].opcode == Opcode.MOVE_RESULT &&
+                    instructions[i].opcode == Opcode.IF_EQZ &&
+                    controller?.toString() == "Lsda;->h:Lryx;"
+            }
+            if (guard != null) impl.replaceInstruction(guard, BuilderInstruction10x(Opcode.NOP))
+        }
+
         // ── 11. Hook FocusIndicatorView.s(Z)V → Synchronize AF lock state with AE lock in Video mode ──
         mutableClassDefByOrNull("Lcom/google/android/apps/camera/focusindicator/FocusIndicatorView;")?.let { clazz ->
             clazz.methods.firstOrNull { it.name == "s" && it.parameterTypes == listOf("Z") }?.let { method ->

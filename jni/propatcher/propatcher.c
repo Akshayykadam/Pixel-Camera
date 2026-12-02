@@ -214,7 +214,7 @@ static void update_active_luts(int lookId) {
         if (x < 0.60f) {
             float ts = x / 0.60f;
             float ws = 4.0f * ts * (1.0f - ts); // Parabolic bell [0 at x=0, 1.0 at x=0.30, 0 at x=0.60]
-            delta_s = s_ft_shadows * 0.28f * ws;
+            delta_s = s_ft_shadows * 0.20f * ws * fminf(y_base / 0.25f, 1.0f);
         }
 
         // 3. Highlights photographic bell curve:
@@ -223,13 +223,14 @@ static void update_active_luts(int lookId) {
         if (x > 0.40f) {
             float th = (x - 0.40f) / 0.60f;
             float wh = 4.0f * th * (1.0f - th); // Parabolic bell [0 at x=0.40, 1.0 at x=0.70, 0 at x=1.0]
-            delta_h = -s_ft_highlights * 0.28f * wh;
+            delta_h = s_ft_highlights * 0.20f * wh * fminf((1.0f - y_base) / 0.25f, 1.0f);
         }
 
         float y_out = y_base + delta_s + delta_h;
         if (y_out < 0.0f) y_out = 0.0f;
         if (y_out > 1.0f) y_out = 1.0f;
-        s_active_lut_y[i] = clamp_u8((int)roundf(y_out * 255.0f));
+        uint8_t mapped = clamp_u8((int)roundf(y_out * 255.0f));
+        s_active_lut_y[i] = i > 0 && mapped < s_active_lut_y[i - 1] ? s_active_lut_y[i - 1] : mapped;
     }
 
     // Build Luminance-Weighted Split-Toning weights:
@@ -308,15 +309,12 @@ static void update_active_luts(int lookId) {
     }
 
     // 6. Still-Capture Luma Curve Mapping
-    // - For bypassed Looks (2, 5..12): apply the Look's calibrated base tone curve
-    //   (s_lut_y[lookId]) cleanly without double-grading fine-tuning sliders (which
-    //   TomteMetadata already applies in 16-bit HDR+ RAW).
+    // The software Looks and Original use the same editable tone curve as preview.
     // - For Default non-zero Looks (1, 3, 4): preserve calibrated highlight roll-off.
-    if (bypassed) {
-        s_roll_off_active = 1;
-        for (int i = 0; i < 256; i++) {
-            s_luma_roll_off[i] = s_lut_y[lookId][i];
-        }
+    if (bypassed || lookId == 0) {
+        const int has_tone_adjustment = s_ft_contrast != 0.0f || s_ft_shadows != 0.0f || s_ft_highlights != 0.0f;
+        s_roll_off_active = bypassed || has_tone_adjustment;
+        memcpy(s_luma_roll_off, has_tone_adjustment ? s_active_lut_y : s_lut_y[lookId], sizeof(s_luma_roll_off));
     } else if (lookId > 0) {
         s_roll_off_active = 1;
         float peak_pull = 18.0f - (s_ft_highlights * 10.0f);
@@ -335,11 +333,6 @@ static void update_active_luts(int lookId) {
                 int val = (int)roundf((float)i - pull);
                 s_luma_roll_off[i] = clamp_u8(val);
             }
-        }
-    } else {
-        s_roll_off_active = 0;
-        for (int i = 0; i < 256; i++) {
-            s_luma_roll_off[i] = (uint8_t)i;
         }
     }
 
@@ -771,13 +764,8 @@ static inline void neon_grade_uv_nv12(uint8_t* uv_data, uint32_t width, uint32_t
     }
 }
 
-// Photographic color grading for RGB (3 channels) or RGBA (4 channels) frames with:
-// 1. Uniform Saturation Scaling (prevents high-frequency thresholding noise/grain)
-// 2. Luminance-Weighted Split-Toning (deep blacks & clean specular whites)
-// 3. Optional Film Grain Synthesis
-// Note: Base Look tone curves and fine-tuning (Contrast, Shadows, Highlights, Sharpness)
-// are applied natively in 16-bit linear RAW space by Gcam's neural HDR+ ISP via TomteMetadata.
-// Here we apply fine-tuning chroma shifts (Vibrance, Warmth, Tint) without double-grading tone curves.
+// Apply the capture tone curve, saturation, and luminance-weighted color
+// shifts to the RGB or RGBA raster. JPEG finishing handles edges and grain.
 typedef struct {
     uint8_t luma[256];
     uint8_t tint_weight[256];
@@ -1468,12 +1456,14 @@ static void read_edge_luma(uint8_t* luma, const uint8_t* row, int width, int cha
     }
 }
 
-// Attenuate the existing HDR+ edge enhancement by moving luma toward a small
-// blur near an edge. Bound the correction so it does not flatten real detail.
+// Move luma toward the local blur for softer edges, or away from it for sharper
+// edges. Bound the correction and only process regions with a visible edge.
 // All three RGB channels receive the same delta, with shared clipping limits.
-static void reduce_jpeg_ringing(uint8_t* data, int width, int height, int channels, int stride, int strength) {
+static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels, int stride, int strength) {
     uint8_t* rows = malloc((size_t)width * 3);
     if (!rows) return;
+    const uint8x8_t scale = vdup_n_u8((uint8_t)abs(strength));
+    const uint8x8_t sharpen = vdup_n_u8(strength < 0 ? 255 : 0);
     uint8_t* above = rows;
     uint8_t* center = above + width;
     uint8_t* below = center + width;
@@ -1494,9 +1484,9 @@ static void reduce_jpeg_ringing(uint8_t* data, int width, int height, int channe
             uint8x8_t edge = vmax_u8(vabd_u8(left, right), vabd_u8(top, bottom));
             uint8x8_t active = vcge_u8(edge, vdup_n_u8(14));
             uint8x8_t amount = vmin_u8(vabd_u8(blur, mid), vdup_n_u8(16));
-            amount = vshr_n_u8(vmul_u8(amount, vdup_n_u8((uint8_t)strength)), 1);
+            amount = vshrn_n_u16(vmull_u8(amount, scale), 7);
             amount = vand_u8(amount, active);
-            uint8x8_t brighten = vcgt_u8(blur, mid);
+            uint8x8_t brighten = veor_u8(vcgt_u8(blur, mid), sharpen);
             uint8_t* pixels = row + (size_t)x * channels;
             if (channels == 1) {
                 vst1_u8(pixels, vbsl_u8(brighten, vqadd_u8(mid, amount), vqsub_u8(mid, amount)));
@@ -1527,7 +1517,8 @@ static void reduce_jpeg_ringing(uint8_t* data, int width, int height, int channe
             int delta = ((center[x - 1] + center[x + 1] + above[x] + below[x] + 2) >> 2) - center[x];
             int amount = abs(delta);
             if (amount > 16) amount = 16;
-            amount = amount * strength / 2;
+            amount = amount * abs(strength) / 128;
+            if (strength < 0) delta = -delta;
             uint8_t* p = row + (size_t)x * channels;
             const int color_channels = channels == 1 ? 1 : 3;
             for (int c = 0; c < color_channels; c++) {
@@ -1626,9 +1617,9 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishJpeg(
     if (!ptr || width <= 0 || height <= 0 || stride <= 0 ||
         (channels != 1 && channels != 3 && channels != 4) || width > stride / channels) return;
     uint8_t* pixels = (uint8_t*)(uintptr_t)ptr;
-    int edge_strength = sharpness == 0.0f ? 2 : sharpness == 0.5f ? 1 : 0;
+    int edge_strength = (int)roundf((1.0f - fminf(fmaxf(sharpness, 0.0f), 1.5f)) * 128.0f);
     if (edge_strength && width >= 3 && height >= 3) {
-        reduce_jpeg_ringing(pixels, width, height, channels, stride, edge_strength);
+        adjust_jpeg_edges(pixels, width, height, channels, stride, edge_strength);
     }
     int grain_strength = grain >= 2.5f ? 20 : grain >= 1.5f ? 12 : grain >= 0.5f ? 6 : 0;
     if (grain_strength) {

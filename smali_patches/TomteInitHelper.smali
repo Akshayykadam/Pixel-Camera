@@ -48,7 +48,9 @@
 
 .field public static sFineTuneWarmth:F
 
-.field public static sFineTuneSharpness:F
+.field public static volatile sFineTuneSharpness:F
+
+.field private static sDefaultFineTuneSharpness:F
 
 .field public static volatile sFineTuneGrain:F
 
@@ -119,6 +121,8 @@
     const/high16 v0, 0x3f800000    # 1.0f
 
     sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+
+    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sDefaultFineTuneSharpness:F
 
     const/4 v0, 0x0
 
@@ -955,7 +959,7 @@
     return-void
 .end method
 
-.method public static resetFineTuning()V
+.method private static clearFineTuning(I)F
     .locals 2
 
     const/4 v0, 0x0
@@ -972,49 +976,6 @@
 
     sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneWarmth:F
 
-    const/high16 v1, 0x3f800000    # 1.0f
-
-    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
-
-    return-void
-.end method
-
-.method public static loadFineTuningForLook(I)V
-    .locals 5
-
-    const/4 v4, 0x0
-
-    # Match the stock Grain default for Classic, Editorial, and Velvet.
-    const/16 v0, 0xa
-    if-lt p0, v0, :try_start_load
-    const/16 v0, 0xc
-    if-gt p0, v0, :try_start_load
-
-    const/high16 v4, 0x3f800000    # Weak
-
-    :try_start_load
-    const/4 v0, 0x0
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneContrast:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneShadows:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneHighlights:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneVibrance:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneTint:F
-
-    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneWarmth:F
-
-    const/high16 v1, 0x3f800000    # 1.0f
-
-    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
-
     const/4 v1, 0x0
 
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomTone:Z
@@ -1023,7 +984,49 @@
 
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomDetail:Z
 
-    if-lez p0, :cond_loaded
+    if-ltz p0, :original
+    const/16 v0, 0xc
+    if-le p0, v0, :lookup
+
+    :original
+    const/4 p0, 0x0
+
+    :lookup
+    invoke-static {p0}, Lqtk;->g(I)Lqvj;
+    move-result-object p0
+
+    invoke-static {p0}, Lrfx;->B(Lqvj;)F
+    move-result v1
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sDefaultFineTuneSharpness:F
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+
+    invoke-static {p0}, Lrfx;->A(Lqvj;)F
+    move-result v0
+    return v0
+.end method
+
+.method public static resetFineTuning()V
+    .locals 1
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+    move-result v0
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->clearFineTuning(I)F
+    move-result v0
+    sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
+    return-void
+.end method
+
+.method public static loadFineTuningForLook(I)V
+    .locals 5
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->clearFineTuning(I)F
+    move-result v4
+
+    :try_start_load
+    if-ltz p0, :cond_loaded
 
     new-instance v1, Ljava/lang/StringBuilder;
 
@@ -4885,10 +4888,25 @@
     return v0
 .end method
 
+.method private static getCaptureSharpnessFactor()F
+    .locals 3
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSharpnessFactor()F
+    move-result v0
+
+    sget v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sDefaultFineTuneSharpness:F
+    sub-float/2addr v1, v2
+    add-float/2addr v0, v1
+
+    return v0
+.end method
+
 .method public static processJpegRgbEdges(Lcom/google/googlex/gcam/InterleavedReadViewU8;)V
     .locals 2
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSharpnessFactor()F
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
     move-result v0
 
     sget v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
@@ -4903,7 +4921,7 @@
 
     const/high16 v0, 0x3f800000    # 1.0f
     cmpl-float v0, p1, v0
-    if-ltz v0, :process
+    if-nez v0, :process
 
     const/4 v0, 0x0
     cmpl-float v0, p2, v0
@@ -4954,12 +4972,12 @@
 .method public static processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V
     .locals 11
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSharpnessFactor()F
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
     move-result v6
     const/high16 v0, 0x3f800000    # 1.0f
     cmpl-float v0, v6, v0
     sget v7, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
-    if-ltz v0, :process
+    if-nez v0, :process
 
     const/4 v0, 0x0
     cmpl-float v0, v7, v0
@@ -5024,12 +5042,12 @@
 .method public static encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/InterleavedWriteViewU8;)Lyia;
     .locals 7
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSharpnessFactor()F
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
     move-result v0
     const/high16 v1, 0x3f800000    # 1.0f
     cmpl-float v1, v0, v1
     sget v6, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
-    if-ltz v1, :process
+    if-nez v1, :process
 
     const/4 v1, 0x0
     cmpl-float v1, v6, v1
