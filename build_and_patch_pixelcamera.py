@@ -12469,42 +12469,52 @@ def patch_image_quality_preferences():
                 f.write(content)
             print("    [+] strings.xml: RAW separate folder strings added.")
 
-        if "pref_video_sharpness_title" not in content:
-            video_strings = """    <string name="pref_category_advanced_video_title">Advanced video settings</string>
+        video_strings = """    <string name="pref_category_advanced_video_title">Advanced video settings</string>
     <string name="pref_video_sharpness_title">Video edge sharpness</string>
     <string name="pref_video_sharpness_entry_stock">Stock</string>
-    <string name="pref_video_sharpness_entry_stock_desc">Stock ISP edge enhancement</string>
-    <string name="pref_video_sharpness_entry_reduced">Reduced</string>
-    <string name="pref_video_sharpness_entry_reduced_desc">Reduced edge enhancement (Fast) for natural acutance</string>
-    <string name="pref_video_sharpness_entry_off">Off (Cinematic)</string>
-    <string name="pref_video_sharpness_entry_off_desc">Disables hardware edge sharpening to eliminate white halos</string>
+    <string name="pref_video_sharpness_entry_stock_desc">Uses the camera default for edge enhancement</string>
+    <string name="pref_video_sharpness_entry_reduced">Fast</string>
+    <string name="pref_video_sharpness_entry_reduced_desc">Requests the Camera2 Fast edge mode</string>
+    <string name="pref_video_sharpness_entry_off">Off</string>
+    <string name="pref_video_sharpness_entry_off_desc">Requests Camera2 edge enhancement Off</string>
     <string name="pref_video_noise_reduction_title">Video noise reduction</string>
     <string name="pref_video_noise_reduction_entry_stock">Stock</string>
-    <string name="pref_video_noise_reduction_entry_stock_desc">Standard spatial and temporal noise filtering</string>
-    <string name="pref_video_noise_reduction_entry_minimal">Minimal</string>
-    <string name="pref_video_noise_reduction_entry_minimal_desc">Minimal filtering (Fast) preserving fine texture</string>
-    <string name="pref_video_noise_reduction_entry_off">Off (Sensor Grain)</string>
-    <string name="pref_video_noise_reduction_entry_off_desc">Disables hardware noise reduction for organic sensor texture</string>
+    <string name="pref_video_noise_reduction_entry_stock_desc">Uses the camera default for noise reduction</string>
+    <string name="pref_video_noise_reduction_entry_minimal">Fast</string>
+    <string name="pref_video_noise_reduction_entry_minimal_desc">Requests the Camera2 Fast noise reduction mode</string>
+    <string name="pref_video_noise_reduction_entry_off">Off</string>
+    <string name="pref_video_noise_reduction_entry_off_desc">Requests Camera2 noise reduction Off</string>
     <string name="pref_video_bitrate_title">Video bitrate &amp; encoding</string>
     <string name="pref_video_bitrate_entry_stock">Stock (Standard)</string>
-    <string name="pref_video_bitrate_entry_stock_desc">Standard Google Camera bitrate (~45-55 Mbps for 4K)</string>
-    <string name="pref_video_bitrate_entry_high">High (100 Mbps Pro)</string>
-    <string name="pref_video_bitrate_entry_high_desc">100 Mbps at 4K60 / 70 Mbps at 4K30; clamped QP 12-24 for reduced compression artifacts</string>
-    <string name="pref_video_bitrate_entry_ultra">Ultra (150 Mbps Cinema)</string>
-    <string name="pref_video_bitrate_entry_ultra_desc">150 Mbps at 4K60 / 110 Mbps at 4K30; clamped QP 10-20 for maximum mastering bit depth</string>
+    <string name="pref_video_bitrate_entry_stock_desc">Uses the camera default video bitrate</string>
+    <string name="pref_video_bitrate_entry_high">High</string>
+    <string name="pref_video_bitrate_entry_high_desc">Targets 100 Mbps at 4K60 and 70 Mbps at 4K30, within encoder limits. Requests I-frame QP 12–24 when supported.</string>
+    <string name="pref_video_bitrate_entry_ultra">Ultra</string>
+    <string name="pref_video_bitrate_entry_ultra_desc">Targets 150 Mbps at 4K60 and 110 Mbps at 4K30, within encoder limits. Requests I-frame QP 10–20 when supported.</string>
     <string name="pref_video_stabilization_mode_title">Video stabilization mode</string>
-    <string name="pref_video_stabilization_mode_entry_standard">Standard (OIS + EIS)</string>
-    <string name="pref_video_stabilization_mode_entry_standard_desc">Full electronic and optical stabilization with dynamic cropping</string>
-    <string name="pref_video_stabilization_mode_entry_ois_only">OIS Only (Cinema Wide, 0% Crop)</string>
-    <string name="pref_video_stabilization_mode_entry_ois_only_desc">Hardware optical stabilization only; disables electronic warping and crop for maximum wide field of view</string>
-    <string name="pref_video_stabilization_mode_entry_off">Off (Gimbal / Tripod)</string>
-    <string name="pref_video_stabilization_mode_entry_off_desc">Disables both OIS and EIS; ideal for motorized gimbals and tripod shots</string>"""
+    <string name="pref_video_stabilization_mode_entry_standard">Camera default</string>
+    <string name="pref_video_stabilization_mode_entry_standard_desc">Uses the stabilization selected by the camera app</string>
+    <string name="pref_video_stabilization_mode_entry_ois_only">Optical only</string>
+    <string name="pref_video_stabilization_mode_entry_ois_only_desc">Requests optical stabilization where supported and turns off Camera2 video stabilization</string>
+    <string name="pref_video_stabilization_mode_entry_off">Off</string>
+    <string name="pref_video_stabilization_mode_entry_off_desc">Requests optical and Camera2 video stabilization Off</string>"""
+        if "pref_video_sharpness_title" not in content:
             content = content.replace("<resources>", f"<resources>\n{video_strings}")
             with open(strings_path, "w", encoding="utf-8") as f:
                 f.write(content)
             print("    [+] strings.xml: Video Sharpness, Noise Reduction, Bitrate, and Stabilization strings added.")
         else:
-            print("    [+] strings.xml: Video Sharpness strings already present.")
+            updated = content
+            for name, value in re.findall(r'<string name="([^"]+)">([^<]*)</string>', video_strings):
+                updated = re.sub(
+                    rf'(<string name="{re.escape(name)}">)[^<]*(</string>)',
+                    lambda match: match[1] + value + match[2],
+                    updated,
+                )
+            if updated != content:
+                content = updated
+                with open(strings_path, "w", encoding="utf-8") as f:
+                    f.write(content)
 
         if "pref_category_advanced_settings_title" not in content:
             cat_string = """    <string name="pref_category_advanced_settings_title">Advanced settings</string>"""
@@ -13093,36 +13103,52 @@ def patch_image_quality_preferences():
                 f.write(content)
             print("    [+] jhh.smali: dynamic noise reduction hooked with TomteInitHelper.filterVideoNoiseReductionMode().")
 
-    # 14. Patch uuy.smali (MediaFormat bitrate & QP clamp -> filterVideoBitrate)
+    # Use the complete format and selected codec to configure advanced bitrate.
     uuy_path = os.path.join(APKTOOL_DIR, "smali_classes2", "uuy.smali")
     if os.path.exists(uuy_path):
         with open(uuy_path, "r", encoding="utf-8") as f:
             content = f.read()
-        uuy_target = """    invoke-virtual {p1}, Lute;->b()I
+
+        legacy = """    invoke-static {v10, v9}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->filterVideoBitrate(ILandroid/media/MediaFormat;)I
 
     move-result v10
 
-    const-string v11, "bitrate"
+"""
+        content = content.replace(legacy, "")
+        configure = "    invoke-virtual {v10, v9, v7, v7, v5}, Landroid/media/MediaCodec;->configure(Landroid/media/MediaFormat;Landroid/view/Surface;Landroid/media/MediaCrypto;I)V"
+        apply_preferences = "    invoke-static {v9, v10}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyVideoEncodingPreferences(Landroid/media/MediaFormat;Landroid/media/MediaCodec;)V"
+        if apply_preferences not in content:
+            if content.count(configure) != 1:
+                raise ValueError("Unexpected video encoder configure call")
+            content = content.replace(configure, f"{apply_preferences}\n\n{configure}", 1)
 
-    invoke-virtual {v9, v11, v10}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V"""
-        uuy_repl = """    invoke-virtual {p1}, Lute;->b()I
+        old_base = """    invoke-virtual {p1}, Lute;->b()I
 
-    move-result v10
+    move-result v0
 
-    invoke-static {v10, v9}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->filterVideoBitrate(ILandroid/media/MediaFormat;)I
+    iput v0, p0, Luuy;->q:I"""
+        new_base = """    const-string v0, "bitrate"
 
-    move-result v10
+    invoke-virtual {v9, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
 
-    const-string v11, "bitrate"
+    move-result v0
 
-    invoke-virtual {v9, v11, v10}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V"""
-        if "filterVideoBitrate" in content:
-            print("    [+] uuy.smali: already hooked with filterVideoBitrate.")
-        elif uuy_target in content:
-            content = content.replace(uuy_target, uuy_repl)
-            with open(uuy_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] uuy.smali: bitrate creation hooked with TomteInitHelper.filterVideoBitrate().")
+    iput v0, p0, Luuy;->q:I"""
+        if new_base not in content:
+            if content.count(old_base) != 1:
+                raise ValueError("Unexpected runtime video bitrate base")
+            content = content.replace(old_base, new_base, 1)
+
+        range_store = "    iput-object v7, p0, Luuy;->r:Landroid/util/Range;"
+        get_range = """    invoke-static {v7, v9, v10}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoEncodingBitrateRange(Landroid/util/Range;Landroid/media/MediaFormat;Landroid/media/MediaCodec;)Landroid/util/Range;
+
+    move-result-object v7"""
+        if get_range not in content:
+            if content.count(range_store) != 1:
+                raise ValueError("Unexpected runtime video bitrate range")
+            content = content.replace(range_store, f"{get_range}\n\n{range_store}", 1)
+        with open(uuy_path, "w", encoding="utf-8") as f:
+            f.write(content)
 
 
 def patch_fzf_smali():

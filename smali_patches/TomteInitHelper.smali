@@ -4048,230 +4048,247 @@
     return v0
 .end method
 
-.method public static filterVideoBitrate(ILandroid/media/MediaFormat;)I
-    .locals 4
+.method private static getVideoEncodingPreset()I
+    .locals 2
 
-    if-gtz p0, :cond_chk_pref
-
-    return p0
-
-    :cond_chk_pref
-    :try_start_fvb
     const-string v0, "pref_video_bitrate_key"
-
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getPrefEntry(Ljava/lang/String;)Ljava/lang/Object;
-
     move-result-object v0
+    if-eqz v0, :stock
 
-    if-nez v0, :cond_chk_val
-
-    return p0
-
-    :cond_chk_val
     invoke-virtual {v0}, Ljava/lang/Object;->toString()Ljava/lang/String;
-
     move-result-object v0
 
     const-string v1, "high"
-
     invoke-virtual {v1, v0}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
-
     move-result v1
-
-    if-nez v1, :cond_high_bitrate
+    if-nez v1, :high
 
     const-string v1, "1"
-
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
     move-result v1
+    if-nez v1, :high
 
-    if-eqz v1, :cond_chk_ultra
-
-    :cond_high_bitrate
-    if-eqz p1, :cond_high_mult
-
-    :try_start_high_fmt
-    const-string v0, "video-qp-max"
-
-    const/16 v1, 0x18
-
-    invoke-virtual {p1, v0, v1}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
-
-    const-string v0, "video-qp-min"
-
-    const/16 v1, 0xc
-
-    invoke-virtual {p1, v0, v1}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
-
-    const-string v0, "width"
-
-    invoke-virtual {p1, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
-    move-result v0
-
-    const-string v1, "height"
-
-    invoke-virtual {p1, v1}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
-    move-result v1
-
-    mul-int/2addr v0, v1
-
-    const v1, 0x700000
-
-    if-lt v0, v1, :cond_high_1080
-
-    const-string v0, "frame-rate"
-
-    invoke-virtual {p1, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
-    move-result v0
-
-    const/16 v1, 0x30
-
-    if-ge v0, v1, :cond_high_4k60
-
-    const v1, 0x344c200
-
-    if-le p0, v1, :cond_high_4k30
-
-    :cond_high_4k60
-    const p0, 0x5f5e100
-
-    return p0
-
-    :cond_high_4k30
-    const p0, 0x42c1d80
-
-    return p0
-
-    :cond_high_1080
-    const v1, 0x1c0000
-
-    if-lt v0, v1, :cond_high_mult
-
-    const p0, 0x2160ec0
-
-    return p0
-    :try_end_high_fmt
-    .catch Ljava/lang/Throwable; {:try_start_high_fmt .. :try_end_high_fmt} :catch_high_fmt
-
-    :catch_high_fmt
-    :cond_high_mult
-    shr-int/lit8 v0, p0, 0x1
-
-    shr-int/lit8 v1, p0, 0x3
-
-    add-int/2addr p0, v0
-
-    add-int/2addr p0, v1
-
-    return p0
-
-    :cond_chk_ultra
     const-string v1, "ultra"
-
     invoke-virtual {v1, v0}, Ljava/lang/String;->equalsIgnoreCase(Ljava/lang/String;)Z
-
     move-result v1
-
-    if-nez v1, :cond_ultra_bitrate
+    if-nez v1, :ultra
 
     const-string v1, "2"
-
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_ret_orig
-
-    :cond_ultra_bitrate
-    if-eqz p1, :cond_ultra_mult
-
-    :try_start_ultra_fmt
-    const-string v0, "video-qp-max"
-
-    const/16 v1, 0x14
-
-    invoke-virtual {p1, v0, v1}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
-
-    const-string v0, "video-qp-min"
-
-    const/16 v1, 0xa
-
-    invoke-virtual {p1, v0, v1}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
-
-    const-string v0, "width"
-
-    invoke-virtual {p1, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
-    move-result v0
-
-    const-string v1, "height"
-
-    invoke-virtual {p1, v1}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
     move-result v1
+    if-eqz v1, :stock
 
-    mul-int/2addr v0, v1
-
-    const v1, 0x700000
-
-    if-lt v0, v1, :cond_ultra_1080
-
-    const-string v0, "frame-rate"
-
-    invoke-virtual {p1, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
-
-    move-result v0
-
-    const/16 v1, 0x30
-
-    if-ge v0, v1, :cond_ultra_4k60
-
-    const v1, 0x344c200
-
-    if-le p0, v1, :cond_ultra_4k30
-
-    :cond_ultra_4k60
-    const p0, 0x8f0d180
-
-    return p0
-
-    :cond_ultra_4k30
-    const p0, 0x68de980
-
-    return p0
-
-    :cond_ultra_1080
-    const v1, 0x1c0000
-
-    if-lt v0, v1, :cond_ultra_mult
-
-    const p0, 0x2faf080
-
-    return p0
-    :try_end_ultra_fmt
-    .catch Ljava/lang/Throwable; {:try_start_ultra_fmt .. :try_end_ultra_fmt} :catch_ultra_fmt
-
-    :catch_ultra_fmt
-    :cond_ultra_mult
-    shl-int/lit8 v0, p0, 0x1
-
-    shr-int/lit8 v1, p0, 0x3
-
-    add-int/2addr v0, v1
-
+    :ultra
+    const/4 v0, 0x2
     return v0
 
-    :cond_ret_orig
-    return p0
-    :try_end_fvb
-    .catch Ljava/lang/Throwable; {:try_start_fvb .. :try_end_fvb} :catch_fvb
+    :high
+    const/4 v0, 0x1
+    return v0
 
-    :catch_fvb
-    return p0
+    :stock
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method public static getVideoEncodingBitrateRange(Landroid/util/Range;Landroid/media/MediaFormat;Landroid/media/MediaCodec;)Landroid/util/Range;
+    .locals 3
+
+    # Pixel 8 Pro advertises 40 Mbps for this codec, but its 4K encoder accepts 150 Mbps.
+    :try_start_range
+    if-eqz p0, :default_range
+    sget-object v0, Landroid/os/Build;->DEVICE:Ljava/lang/String;
+    const-string v1, "husky"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :default_range
+
+    invoke-virtual {p2}, Landroid/media/MediaCodec;->getName()Ljava/lang/String;
+    move-result-object v0
+    const-string v1, "c2.google.av1.encoder"
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :default_range
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoEncodingPreset()I
+    move-result v0
+    if-eqz v0, :default_range
+
+    const-string v0, "width"
+    invoke-virtual {p1, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v0
+    const-string v1, "height"
+    invoke-virtual {p1, v1}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v1
+    mul-int/2addr v0, v1
+    const v1, 0x7e9000    # 3840 * 2160
+    if-ne v0, v1, :default_range
+
+    const v0, 0x8f0d180    # 150 Mbps
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v0
+    invoke-virtual {p0}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+    move-result-object v1
+    invoke-virtual {p0, v1, v0}, Landroid/util/Range;->extend(Ljava/lang/Comparable;Ljava/lang/Comparable;)Landroid/util/Range;
+    move-result-object p0
+    :try_end_range
+    .catch Ljava/lang/RuntimeException; {:try_start_range .. :try_end_range} :default_range
+
+    :default_range
+    return-object p0
+.end method
+
+.method public static applyVideoEncodingPreferences(Landroid/media/MediaFormat;Landroid/media/MediaCodec;)V
+    .locals 8
+
+    :try_start_encoding
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoEncodingPreset()I
+    move-result v0
+    if-eqz v0, :done
+    const/4 v1, 0x1
+    if-eq v0, v1, :high
+
+    const v0, 0x68e7780    # 110 Mbps at 4K30
+    const v1, 0x8f0d180    # 150 Mbps at 4K60
+    const v2, 0x2faf080    # 50 Mbps at 1080p
+    const/high16 v3, 0x40080000    # 2.125x below 1080p
+    const/16 v4, 0xa
+    const/16 v5, 0x14
+    goto :read_format
+
+    :high
+    const v0, 0x42c1d80    # 70 Mbps at 4K30
+    const v1, 0x5f5e100    # 100 Mbps at 4K60
+    const v2, 0x2160ec0    # 35 Mbps at 1080p
+    const/high16 v3, 0x3fd00000    # 1.625x below 1080p
+    const/16 v4, 0xc
+    const/16 v5, 0x18
+
+    :read_format
+    const-string v6, "width"
+    invoke-virtual {p0, v6}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v6
+
+    const-string v7, "height"
+    invoke-virtual {p0, v7}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v7
+
+    mul-int/2addr v6, v7
+    const v7, 0x700000
+    if-lt v6, v7, :below_4k
+
+    const-string v6, "frame-rate"
+    invoke-virtual {p0, v6}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v6
+    const/16 v7, 0x30
+    if-lt v6, v7, :apply
+
+    move v0, v1
+    goto :apply
+
+    :below_4k
+    move v0, v2
+    const v7, 0x1c0000
+    if-ge v6, v7, :apply
+
+    const-string v6, "bitrate"
+    invoke-virtual {p0, v6}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+    move-result v0
+    int-to-float v0, v0
+    mul-float/2addr v0, v3
+    float-to-int v0, v0
+
+    :apply
+    const-string v1, "mime"
+    invoke-virtual {p0, v1}, Landroid/media/MediaFormat;->getString(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v1
+
+    invoke-virtual {p1}, Landroid/media/MediaCodec;->getCodecInfo()Landroid/media/MediaCodecInfo;
+    move-result-object v2
+    invoke-virtual {v2, v1}, Landroid/media/MediaCodecInfo;->getCapabilitiesForType(Ljava/lang/String;)Landroid/media/MediaCodecInfo$CodecCapabilities;
+    move-result-object v2
+    invoke-virtual {v2}, Landroid/media/MediaCodecInfo$CodecCapabilities;->getVideoCapabilities()Landroid/media/MediaCodecInfo$VideoCapabilities;
+    move-result-object v2
+    if-eqz v2, :done
+
+    invoke-virtual {v2}, Landroid/media/MediaCodecInfo$VideoCapabilities;->getBitrateRange()Landroid/util/Range;
+    move-result-object v2
+    invoke-static {v2, p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoEncodingBitrateRange(Landroid/util/Range;Landroid/media/MediaFormat;Landroid/media/MediaCodec;)Landroid/util/Range;
+    move-result-object v2
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+    move-result-object v0
+    invoke-virtual {v2, v0}, Landroid/util/Range;->clamp(Ljava/lang/Comparable;)Ljava/lang/Comparable;
+    move-result-object v0
+    check-cast v0, Ljava/lang/Integer;
+    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+    move-result v0
+
+    const-string v1, "bitrate"
+    invoke-virtual {p0, v1, v0}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
+
+    const-string v1, "video-qp-min"
+    invoke-virtual {p0, v1, v4}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
+
+    const-string v1, "video-qp-max"
+    invoke-virtual {p0, v1, v5}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
+
+    invoke-static {p0, p1, v4, v5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyVideoVendorQpBounds(Landroid/media/MediaFormat;Landroid/media/MediaCodec;II)V
+
+    :done
+    :try_end_encoding
+    .catch Ljava/lang/RuntimeException; {:try_start_encoding .. :try_end_encoding} :done
+
+    return-void
+.end method
+
+.method private static applyVideoVendorQpBounds(Landroid/media/MediaFormat;Landroid/media/MediaCodec;II)V
+    .locals 6
+
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v1, 0x1f
+    if-lt v0, v1, :done
+
+    invoke-virtual {p1}, Landroid/media/MediaCodec;->getSupportedVendorParameters()Ljava/util/List;
+    move-result-object p1
+    const-string v0, "vendor.sec-ext-enc-qp-range.I-minQP"
+    invoke-interface {p1, v0}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+    move-result v1
+    if-eqz v1, :done
+
+    # Match Android's standard QP mapping for I, P and B pictures.
+    const-string v1, "vendor.sec-ext-enc-qp-range.P-minQP"
+    const-string v2, "vendor.sec-ext-enc-qp-range.B-minQP"
+    const-string v3, "vendor.sec-ext-enc-qp-range.I-maxQP"
+    const-string v4, "vendor.sec-ext-enc-qp-range.P-maxQP"
+    const-string v5, "vendor.sec-ext-enc-qp-range.B-maxQP"
+    filled-new-array/range {v0 .. v5}, [Ljava/lang/String;
+    move-result-object v0
+
+    const/4 v1, 0x0
+    const/4 v2, 0x3
+    const/4 v3, 0x6
+    :bounds
+    aget-object v4, v0, v1
+    invoke-interface {p1, v4}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+    move-result v5
+    if-eqz v5, :next_bound
+    if-ge v1, v2, :max_bound
+    invoke-virtual {p0, v4, p2}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
+    goto :next_bound
+
+    :max_bound
+    sub-int v5, v1, v2
+    mul-int/2addr v5, v2
+    add-int/2addr v5, p3
+    invoke-virtual {p0, v4, v5}, Landroid/media/MediaFormat;->setInteger(Ljava/lang/String;I)V
+
+    :next_bound
+    add-int/lit8 v1, v1, 0x1
+    if-lt v1, v3, :bounds
+
+    :done
+    return-void
 .end method
 
 .method public static isVideoMode()Z
@@ -4536,7 +4553,7 @@
 
     move-result v0
 
-    if-lez v0, :cond_done
+    if-lez v0, :cond_chk_aelock
 
     const/4 v1, 0x1
 
@@ -4562,7 +4579,7 @@
 
     invoke-virtual {p0, v0, v1}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
 
-    goto :cond_done
+    goto :cond_chk_aelock
 
     :cond_stab_all_off
     sget-object v0, Landroid/hardware/camera2/CaptureRequest;->CONTROL_VIDEO_STABILIZATION_MODE:Landroid/hardware/camera2/CaptureRequest$Key;

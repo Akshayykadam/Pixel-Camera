@@ -1172,24 +1172,44 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
-        // ── 35. Hook Luuy;-><init> before setInteger("bitrate") to apply Pro Video Bitrate and QP clamp ──
+        // Apply the selected bitrate after frame rate and stock QP are set.
         mutableClassDefByOrNull("Luuy;")?.let { clazz ->
             clazz.methods.firstOrNull { it.name == "<init>" && it.parameterTypes.size >= 10 }?.let { method ->
                 val impl = method.implementation ?: return@let
-                val bitrateIdx = impl.instructions.indexOfFirst {
-                    (it as? ReferenceInstruction)?.reference?.toString()?.contains("bitrate") == true
+                val configure = impl.instructions.indexOfFirst { instruction ->
+                    (instruction as? ReferenceInstruction)?.reference?.toString()?.startsWith(
+                        "Landroid/media/MediaCodec;->configure(Landroid/media/MediaFormat;",
+                    ) == true
                 }
-                if (bitrateIdx != -1) {
-                    try {
-                        val insList = """
-                            invoke-static {v10, v9}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->filterVideoBitrate(ILandroid/media/MediaFormat;)I
-                            move-result v10
-                        """.trimIndent().toInstructions(method)
-                        for ((offset, ins) in insList.withIndex()) {
-                            impl.addInstruction(bitrateIdx + offset, ins)
-                        }
-                    } catch (_: Throwable) {}
+                val runtimeBase = impl.instructions.indexOfFirst { instruction ->
+                    (instruction as? ReferenceInstruction)?.reference?.toString() == "Luuy;->q:I" &&
+                        instruction.opcode == Opcode.IPUT
                 }
+                val runtimeRange = impl.instructions.indexOfFirst { instruction ->
+                    (instruction as? ReferenceInstruction)?.reference?.toString() == "Luuy;->r:Landroid/util/Range;" &&
+                        instruction.opcode == Opcode.IPUT_OBJECT
+                }
+                if (configure == -1 || runtimeBase < 2 || runtimeRange == -1) return@let
+
+                val getRange = """
+                    invoke-static {v7, v9, v10}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoEncodingBitrateRange(Landroid/util/Range;Landroid/media/MediaFormat;Landroid/media/MediaCodec;)Landroid/util/Range;
+                    move-result-object v7
+                """.trimIndent().toInstructions(method)
+                for ((offset, instruction) in getRange.withIndex()) {
+                    impl.addInstruction(runtimeRange + offset, instruction)
+                }
+
+                val readBitrate = """
+                    const-string v0, "bitrate"
+                    invoke-virtual {v9, v0}, Landroid/media/MediaFormat;->getInteger(Ljava/lang/String;)I
+                    move-result v0
+                """.trimIndent().toInstructions(method)
+                impl.replaceInstruction(runtimeBase - 2, readBitrate[0])
+                impl.replaceInstruction(runtimeBase - 1, readBitrate[1])
+                impl.addInstruction(runtimeBase, readBitrate[2])
+
+                val apply = "invoke-static {v9, v10}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyVideoEncodingPreferences(Landroid/media/MediaFormat;Landroid/media/MediaCodec;)V"
+                impl.addInstruction(configure, apply.toInstructions(method).first())
             }
         }
     }
