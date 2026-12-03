@@ -926,82 +926,12 @@ val cameraLooksPatch = bytecodePatch(
         // Forcing VFE presentation in rva.m causes a fatal crash (xum.E on null this.as).
         // Camera Looks operates in photo/capture modes and does not touch Timelapse.
 
-        // ── 29. Hook qwh.smali to connect Tone & Color Fine-Tuning sliders to TomteInitHelper & pco ──
+        // ── 29. Sync Looks fine-tuning without routing its tone sliders to Dual EV ──
         mutableClassDefByOrNull("Lqwh;")?.let { clazz ->
-            // 29a. Hook qwh.l(IFZ)V for Tone fine tuning (Contrast, Shadows, Highlights) and pco dispatch
             clazz.methods.firstOrNull { it.name == "l" && it.parameterTypes == listOf("I", "F", "Z") }?.let { method ->
                 val impl = method.implementation ?: return@let
-                val hookSmali = """
-                    invoke-static {p1, p2}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updateToneFineTuning(IF)V
-
-                    const/4 v0, 0x1
-
-                    if-ne p1, v0, :cond_check_hl
-
-                    const/high16 v0, 0x3f800000
-
-                    add-float v1, p2, v0
-
-                    const/high16 v0, 0x3f000000
-
-                    mul-float/2addr v1, v0
-
-                    const/4 v0, 0x0
-
-                    cmpg-float v2, v1, v0
-
-                    if-gez v2, :cond_clamp_s_min
-
-                    move v1, v0
-
-                    :cond_clamp_s_min
-                    const/high16 v0, 0x3f800000
-
-                    cmpl-float v2, v1, v0
-
-                    if-lez v2, :cond_clamp_s_max
-
-                    move v1, v0
-
-                    :cond_clamp_s_max
-                    invoke-static {v1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-                    move-result-object v0
-
-                    iget-object v1, p0, Lqwh;->g:Lpco;
-
-                    iget-object v2, v1, Lpco;->d:Lusf;
-
-                    invoke-interface {v2, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-                    goto :cond_qwh_hook_done
-
-                    :cond_check_hl
-                    const/4 v0, 0x2
-
-                    if-ne p1, v0, :cond_qwh_hook_done
-
-                    invoke-static {p2}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-                    move-result-object v0
-
-                    iget-object v1, p0, Lqwh;->g:Lpco;
-
-                    iget-object v1, v1, Lpco;->e:Lusf;
-
-                    invoke-interface {v1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-                    :cond_qwh_hook_done
-                """.trimIndent()
-                try {
-                    val instructions = hookSmali.toInstructions(method)
-                    var insertPos = 0
-                    for (ins in instructions) {
-                        impl.addInstruction(insertPos++, ins)
-                    }
-                } catch (t: Throwable) {
-                    println("Failed to hook qwh.l: ${'$'}{t.message}")
-                }
+                val sync = "invoke-static {p1, p2}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updateToneFineTuning(IF)V"
+                impl.addInstruction(0, sync.toInstructions(method).single())
             }
 
             // 29b. Hook qwh.i(IFZ)V for Color fine tuning (Vibrance, Tint, Warmth)

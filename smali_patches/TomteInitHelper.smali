@@ -1627,6 +1627,25 @@
 .method public static applyEffectiveToneVector([F)[F
     .registers 4
 
+    # Software Looks and Original apply their tone curve to the finished
+    # image. Keep the Gcam tone vector neutral for those Looks.
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+
+    move-result v0
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+
+    move-result v0
+
+    if-nez v0, :cond_native_tone
+
+    const/4 v0, 0x3
+
+    new-array v0, v0, [F
+
+    return-object v0
+
+    :cond_native_tone
     if-nez p0, :cond_check_tone_len
 
     const/4 v0, 0x3
