@@ -977,13 +977,13 @@ class SmokeTest {
             assertTrue(found, "getFlagOverride must check flag: $flag")
         }
 
-        // 2. Verify interceptFlagA has duration (380) and preset (8)
+        // 2. Verify interceptFlagA has duration (700) and preset (8)
         val flagAMethod = tomteCls.methods.firstOrNull { it.name == "interceptFlagA" }
         assertTrue(flagAMethod != null, "interceptFlagA method must exist")
         val aIns = flagAMethod!!.implementation?.instructions?.toList() ?: emptyList()
 
         var foundDurationString = false
-        var durationHas380 = false
+        var durationHas700 = false
         var foundPresetString = false
         var presetHas8 = false
 
@@ -993,8 +993,8 @@ class SmokeTest {
                 foundDurationString = true
                 for (j in i until (i + 15).coerceAtMost(aIns.size)) {
                     val narrow = aIns[j] as? com.android.tools.smali.dexlib2.iface.instruction.NarrowLiteralInstruction
-                    if (narrow != null && narrow.narrowLiteral == 380) {
-                        durationHas380 = true
+                    if (narrow != null && narrow.narrowLiteral == 700) {
+                        durationHas700 = true
                     }
                 }
             }
@@ -1009,7 +1009,7 @@ class SmokeTest {
             }
         }
         assertTrue(foundDurationString, "interceptFlagA must check camera.video_zoom_animation_duration")
-        assertTrue(durationHas380, "camera.video_zoom_animation_duration must return 380 ms")
+        assertTrue(durationHas700, "camera.video_zoom_animation_duration must return 700 ms")
         assertTrue(foundPresetString, "interceptFlagA must check camera.zoom_curve_control_preset")
         assertTrue(presetHas8, "camera.zoom_curve_control_preset must return 8 (fast_out_slow_in)")
 

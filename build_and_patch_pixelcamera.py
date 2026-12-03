@@ -1082,11 +1082,11 @@ def patch_ksf_smali():
             for idx, flag in enumerate(flags_x):
                 next_label = f"cond_check_creator_x_{idx+1}" if idx+1 < len(flags_x) else "cond_check_orig_x"
                 stock_video_check = """
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isPixel10Family()Z
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoSessionFlagOverride(Ljava/lang/String;)I
 
     move-result v1
 
-    if-nez v1, :cond_check_orig_x
+    if-ltz v1, :cond_check_orig_x
 """ if flag in video_session_flags else ""
                 chain_x += f"""    const-string v1, "{flag}"
 
@@ -1815,7 +1815,7 @@ def patch_ksf_smali():
 
     if-eqz v1, :cond_check_zoom_curve_preset
 
-    const/16 v0, 0x17c
+    const/16 v0, 0x2bc    # 700 ms for a gentler recorded zoom ramp
 
     invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
 
@@ -1851,7 +1851,7 @@ def patch_ksf_smali():
     :cond_check_orig_a
     """
             content = content[:a_start] + new_a + content[map_idx_a:]
-            print("    [+] klm.smali: a(Lkpr;) patched for video zoom animation duration (380ms) and curve preset (8).")
+            print("    [+] klm.smali: a(Lkpr;) patched for video zoom animation duration (700ms) and curve preset (8).")
 
     # 4. Replace missing Lasagna models in klm.smali
     content = content.replace("4af512f87afd43af81a4bbd160034804/4af512f87afd43af81a4bbd160034804.uncompressed", "")
@@ -7856,6 +7856,61 @@ def patch_kgs_smali():
         f.write(content)
     print("    [+] kgs.smali: 10x button added for Pixel 9 Pro Fold across all modes.")
 
+def patch_fixed_video_frame_rate():
+    path = os.path.join(APKTOOL_DIR, "smali_classes2", "jbw.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    hook = "Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolveFixed60FpsRange"
+    if hook in source:
+        return
+    target = """    new-instance v4, Ljfm;
+
+    invoke-virtual {v3}, Lusv;->b()Landroid/util/Range;
+
+    move-result-object v5
+
+    invoke-direct {v4, v5, v1, v2}, Ljfm;-><init>(Landroid/util/Range;Lyia;Z)V"""
+    updated = f"""    invoke-virtual {{v3}}, Lusv;->b()Landroid/util/Range;
+
+    move-result-object v5
+
+    move-object/from16 v4, v39
+
+    invoke-static {{v3, v5, v4}}, {hook}(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+
+    move-result-object v5
+
+    new-instance v4, Ljfm;
+
+    invoke-direct {{v4, v5, v1, v2}}, Ljfm;-><init>(Landroid/util/Range;Lyia;Z)V"""
+    if source.count(target) != 1:
+        raise ValueError("Unexpected fixed video frame-rate configuration in jbw.smali")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source.replace(target, updated, 1))
+
+
+def patch_video_zoom_animation():
+    path = os.path.join(APKTOOL_DIR, "smali", "kmn.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    hook = "Lcom/google/android/patch/cameralooks/TomteVideoZoom;->configure"
+    if hook in source:
+        return
+    target = """    :goto_3
+    int-to-long v6, p1
+
+    invoke-virtual {v5, v6, v7}, Landroid/animation/ValueAnimator;->setDuration(J)Landroid/animation/ValueAnimator;"""
+    if source.count(target) != 1:
+        raise ValueError("Unexpected video zoom animator in kmn.smali")
+    replacement = target.replace(
+        "    int-to-long v6, p1",
+        f"    invoke-static {{v2, v5, v0, v3, p1}}, {hook}(Lkmo;Landroid/animation/ValueAnimator;FFI)I"
+        "\n\n    move-result p1\n\n    int-to-long v6, p1",
+    )
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source.replace(target, replacement, 1))
+
+
 def patch_zoom_controllers():
     print("[*] Patching 10x Quick Zoom button controllers (knq, knk, kmd, kmo)...")
 
@@ -12303,124 +12358,82 @@ def patch_photo_timestamp_preferences():
             target.write(content.replace(dependency, f"{dependency}\n{hook}\n", 1))
 
 
-def patch_image_quality_preferences():
-    import re
-    print("[*] Patching In-App JPEG Quality & Spatial Noise Reduction menus...")
-    # 1. Inject strings into strings.xml
+def patch_image_quality_strings():
     strings_path = os.path.join(APKTOOL_DIR, "res", "values", "strings.xml")
     if os.path.exists(strings_path):
         with open(strings_path, "r", encoding="utf-8") as f:
             content = f.read()
-        if "pref_camera_jpeg_quality_title" not in content:
-            strings_to_inject = """    <string name="pref_camera_jpeg_quality_title">JPEG Quality</string>
-    <string name="pref_camera_jpeg_quality_entry_100">100% (Maximum Quality)</string>
-    <string name="pref_camera_jpeg_quality_entry_100_desc">Lossless quantization table for maximum fine texture preservation</string>
-    <string name="pref_camera_jpeg_quality_entry_98">98% (High Quality)</string>
-    <string name="pref_camera_jpeg_quality_entry_98_desc">High quality with lower compression artifacts</string>
-    <string name="pref_camera_jpeg_quality_entry_95">95% (Stock)</string>
-    <string name="pref_camera_jpeg_quality_entry_95_desc">Standard Google Camera JPEG compression</string>
-    <string name="pref_camera_noise_reduction_title">Spatial Noise Reduction</string>
-    <string name="pref_camera_noise_reduction_entry_stock">Stock (Standard)</string>
-    <string name="pref_camera_noise_reduction_entry_stock_desc">Standard Google Camera bilateral spatial smoothing</string>
-    <string name="pref_camera_noise_reduction_entry_minimal">Minimal</string>
-    <string name="pref_camera_noise_reduction_entry_minimal_desc">Subtle smoothing; retains shadow microtextures</string>
-    <string name="pref_camera_noise_reduction_entry_off">Off (Full Detail)</string>
-    <string name="pref_camera_noise_reduction_entry_off_desc">Disables aggressive spatial denoising; preserves grass and foliage textures</string>"""
-            content = content.replace("<resources>", f"<resources>\n{strings_to_inject}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: JPEG Quality and Noise Reduction strings added.")
-        else:
-            print("    [+] strings.xml: JPEG Quality strings already present.")
-
-        if "pref_camera_raw_compression_title" not in content:
-            extra_strings = """    <string name="pref_camera_raw_compression_title">RAW DNG Format</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed">Uncompressed 16-Bit RAW (Lossless Linear)</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed_desc">Saves pure uncompressed 16-bit linear Bayer samples for maximum dynamic range in Lightroom</string>
-    <string name="pref_camera_raw_compression_entry_compressed">Compressed RAW (Standard)</string>
-    <string name="pref_camera_raw_compression_entry_compressed_desc">Standard compressed DNG with reduced file size</string>
-    <string name="pref_camera_sharpness_title">Edge Sharpness &amp; De-Ring</string>
-    <string name="pref_camera_sharpness_entry_soft">Soft / Filmic (0.0x)</string>
-    <string name="pref_camera_sharpness_entry_soft_desc">Reduces JPEG edge halos with the full correction</string>
-    <string name="pref_camera_sharpness_entry_natural">Natural (0.5x)</string>
-    <string name="pref_camera_sharpness_entry_natural_desc">Reduces JPEG edge halos with half the correction</string>
-    <string name="pref_camera_sharpness_entry_standard">Standard (1.0x)</string>
-    <string name="pref_camera_sharpness_entry_standard_desc">Default Google Camera edge sharpening</string>"""
-            content = content.replace("<resources>", f"<resources>\n{extra_strings}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: RAW compression and Sharpness strings added.")
-        else:
-            print("    [+] strings.xml: RAW compression strings already present.")
-            updated = content.replace('Zero digital unsharp masking; eliminates harsh edge halos and ringing', 'Reduces JPEG edge halos with the full correction').replace(
-                'Subtle edge contrast with film-like organic rolloff', 'Reduces JPEG edge halos with half the correction'
-            )
-            if updated != content:
-                content = updated
-                with open(strings_path, "w", encoding="utf-8") as f:
-                    f.write(content)
-
-        if "pref_camera_raw_separate_folder_title" not in content:
-            raw_folder_strings = """    <string name="pref_camera_raw_separate_folder_title">Save RAW to Separate Folder</string>
-    <string name="pref_camera_raw_separate_folder_summary">Save DNG files in Pictures/Raw to prevent Google Photos from backing them up</string>"""
-            content = content.replace("<resources>", f"<resources>\n{raw_folder_strings}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: RAW separate folder strings added.")
-
-        video_strings = """    <string name="pref_category_advanced_video_title">Advanced video settings</string>
-    <string name="pref_video_sharpness_title">Video edge sharpness</string>
-    <string name="pref_video_sharpness_entry_stock">Stock</string>
-    <string name="pref_video_sharpness_entry_stock_desc">Uses the camera default for edge enhancement</string>
+        quality_strings = """    <string name="pref_camera_jpeg_quality_title">JPEG Quality</string>
+    <string name="pref_camera_jpeg_quality_entry_100">Maximum (100%)</string>
+    <string name="pref_camera_jpeg_quality_entry_100_desc">Keeps the most detail and uses the most storage.</string>
+    <string name="pref_camera_jpeg_quality_entry_98">High (98%)</string>
+    <string name="pref_camera_jpeg_quality_entry_98_desc">Keeps more detail with a smaller file than Maximum.</string>
+    <string name="pref_camera_jpeg_quality_entry_95">Camera default (95%)</string>
+    <string name="pref_camera_jpeg_quality_entry_95_desc">Uses the camera’s usual JPEG settings.</string>
+    <string name="pref_camera_noise_reduction_title">Photo noise reduction</string>
+    <string name="pref_camera_noise_reduction_entry_stock">Camera default</string>
+    <string name="pref_camera_noise_reduction_entry_stock_desc">Uses the camera’s usual smoothing.</string>
+    <string name="pref_camera_noise_reduction_entry_minimal">Light</string>
+    <string name="pref_camera_noise_reduction_entry_minimal_desc">Smooths lightly to keep more fine detail.</string>
+    <string name="pref_camera_noise_reduction_entry_off">Off</string>
+    <string name="pref_camera_noise_reduction_entry_off_desc">Keeps more texture. Grain may be more visible, especially in low light.</string>
+    <string name="pref_camera_raw_compression_title">RAW file format</string>
+    <string name="pref_camera_raw_compression_entry_uncompressed">Uncompressed RAW</string>
+    <string name="pref_camera_raw_compression_entry_uncompressed_desc">Saves a larger RAW file for editing.</string>
+    <string name="pref_camera_raw_compression_entry_compressed">Compressed RAW</string>
+    <string name="pref_camera_raw_compression_entry_compressed_desc">Saves a smaller RAW file for editing.</string>
+    <string name="pref_camera_sharpness_title">Photo sharpness</string>
+    <string name="pref_camera_sharpness_entry_soft">Soft</string>
+    <string name="pref_camera_sharpness_entry_soft_desc">Softens hard outlines for a gentler look.</string>
+    <string name="pref_camera_sharpness_entry_natural">Natural</string>
+    <string name="pref_camera_sharpness_entry_natural_desc">Softens hard outlines slightly.</string>
+    <string name="pref_camera_sharpness_entry_standard">Camera default</string>
+    <string name="pref_camera_sharpness_entry_standard_desc">Uses the camera’s usual sharpening.</string>
+    <string name="pref_camera_raw_separate_folder_title">Separate folder for RAW photos</string>
+    <string name="pref_camera_raw_separate_folder_summary">Saves RAW photos in Pictures/Raw so you can manage them separately.</string>
+    <string name="pref_category_advanced_video_title">Advanced video settings</string>
+    <string name="pref_video_sharpness_title">Video sharpness</string>
+    <string name="pref_video_sharpness_entry_stock">Camera default</string>
+    <string name="pref_video_sharpness_entry_stock_desc">Uses the camera’s usual sharpening.</string>
     <string name="pref_video_sharpness_entry_reduced">Fast</string>
-    <string name="pref_video_sharpness_entry_reduced_desc">Requests the Camera2 Fast edge mode</string>
+    <string name="pref_video_sharpness_entry_reduced_desc">Uses the camera’s faster sharpening mode.</string>
     <string name="pref_video_sharpness_entry_off">Off</string>
-    <string name="pref_video_sharpness_entry_off_desc">Requests Camera2 edge enhancement Off</string>
+    <string name="pref_video_sharpness_entry_off_desc">Turns off added sharpening where supported.</string>
     <string name="pref_video_noise_reduction_title">Video noise reduction</string>
-    <string name="pref_video_noise_reduction_entry_stock">Stock</string>
-    <string name="pref_video_noise_reduction_entry_stock_desc">Uses the camera default for noise reduction</string>
+    <string name="pref_video_noise_reduction_entry_stock">Camera default</string>
+    <string name="pref_video_noise_reduction_entry_stock_desc">Uses the camera’s usual smoothing.</string>
     <string name="pref_video_noise_reduction_entry_minimal">Fast</string>
-    <string name="pref_video_noise_reduction_entry_minimal_desc">Requests the Camera2 Fast noise reduction mode</string>
+    <string name="pref_video_noise_reduction_entry_minimal_desc">Uses the camera’s faster smoothing mode.</string>
     <string name="pref_video_noise_reduction_entry_off">Off</string>
-    <string name="pref_video_noise_reduction_entry_off_desc">Requests Camera2 noise reduction Off</string>
-    <string name="pref_video_bitrate_title">Video bitrate &amp; encoding</string>
-    <string name="pref_video_bitrate_entry_stock">Stock (Standard)</string>
-    <string name="pref_video_bitrate_entry_stock_desc">Uses the camera default video bitrate</string>
+    <string name="pref_video_noise_reduction_entry_off_desc">Turns off added smoothing where supported. Grain may be more visible.</string>
+    <string name="pref_video_bitrate_title">Video quality</string>
+    <string name="pref_video_bitrate_entry_stock">Camera default</string>
+    <string name="pref_video_bitrate_entry_stock_desc">Uses the camera’s usual recording quality and file size.</string>
     <string name="pref_video_bitrate_entry_high">High</string>
-    <string name="pref_video_bitrate_entry_high_desc">Targets 100 Mbps at 4K60 and 70 Mbps at 4K30, within encoder limits. Requests I-frame QP 12–24 when supported.</string>
+    <string name="pref_video_bitrate_entry_high_desc">Keeps more detail in motion and uses more storage.</string>
     <string name="pref_video_bitrate_entry_ultra">Ultra</string>
-    <string name="pref_video_bitrate_entry_ultra_desc">Targets 150 Mbps at 4K60 and 110 Mbps at 4K30, within encoder limits. Requests I-frame QP 10–20 when supported.</string>
-    <string name="pref_video_stabilization_mode_title">Video stabilization mode</string>
+    <string name="pref_video_bitrate_entry_ultra_desc">Uses the highest available quality setting and the most storage.</string>
+    <string name="pref_video_stabilization_mode_title">Video stabilization</string>
     <string name="pref_video_stabilization_mode_entry_standard">Camera default</string>
-    <string name="pref_video_stabilization_mode_entry_standard_desc">Uses the stabilization selected by the camera app</string>
-    <string name="pref_video_stabilization_mode_entry_ois_only">Optical only</string>
-    <string name="pref_video_stabilization_mode_entry_ois_only_desc">Requests optical stabilization where supported and turns off Camera2 video stabilization</string>
+    <string name="pref_video_stabilization_mode_entry_standard_desc">Uses the stabilization mode selected in the camera.</string>
+    <string name="pref_video_stabilization_mode_entry_ois_only">Lens only</string>
+    <string name="pref_video_stabilization_mode_entry_ois_only_desc">Uses the lens to reduce shake where supported.</string>
     <string name="pref_video_stabilization_mode_entry_off">Off</string>
-    <string name="pref_video_stabilization_mode_entry_off_desc">Requests optical and Camera2 video stabilization Off</string>"""
-        if "pref_video_sharpness_title" not in content:
-            content = content.replace("<resources>", f"<resources>\n{video_strings}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: Video Sharpness, Noise Reduction, Bitrate, and Stabilization strings added.")
-        else:
-            updated = content
-            for name, value in re.findall(r'<string name="([^"]+)">([^<]*)</string>', video_strings):
-                updated = re.sub(
-                    rf'(<string name="{re.escape(name)}">)[^<]*(</string>)',
-                    lambda match: match[1] + value + match[2],
-                    updated,
-                )
-            if updated != content:
-                content = updated
-                with open(strings_path, "w", encoding="utf-8") as f:
-                    f.write(content)
-
-        if "pref_category_advanced_settings_title" not in content:
-            cat_string = """    <string name="pref_category_advanced_settings_title">Advanced settings</string>"""
-            content = content.replace("<resources>", f"<resources>\n{cat_string}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: Advanced settings category title added.")
+    <string name="pref_video_stabilization_mode_entry_off_desc">Turns off shake reduction where supported.</string>
+    <string name="pref_category_advanced_settings_title">Advanced photo settings</string>
+    <string name="pref_camera_focal_length_cycling_title">More zoom choices at 1×</string>
+    <string name="pref_camera_focal_length_cycling_summary">Tap 1× again to switch between three framings (24, 28, and 35 mm).</string>"""
+        missing_strings = []
+        for entry in quality_strings.splitlines():
+            name = re.search(r'name="([^"]+)"', entry)[1]
+            pattern = rf'<string name="{re.escape(name)}">[^<]*</string>'
+            content, count = re.subn(pattern, lambda _: entry.strip(), content)
+            if not count:
+                missing_strings.append(entry)
+        if missing_strings:
+            content = content.replace("<resources>", "<resources>\n" + "\n".join(missing_strings), 1)
+        with open(strings_path, "w", encoding="utf-8") as f:
+            f.write(content)
 
         if "pref_about_version_summary" in content:
             content = re.sub(r'<string name="pref_about_version_summary">.*?</string>', '<string name="pref_about_version_summary">version 11.1.040.982810059.19 (v1.1.4)</string>', content)
@@ -12435,23 +12448,33 @@ def patch_image_quality_preferences():
                 f.write(content)
             print("    [+] strings.xml: About category and version strings added.")
 
-        if "pref_camera_focal_length_cycling_title" not in content:
-            focal_strings = """    <string name="pref_camera_focal_length_cycling_title">1x Focal Length Cycling</string>
-    <string name="pref_camera_focal_length_cycling_summary">Tap the 1× button to switch between 24 mm, 28 mm, and 35 mm focal lengths.\\nWhen off, 1× remain locked at native optical 1×.</string>"""
-            content = content.replace("<resources>", f"<resources>\n{focal_strings}")
-            with open(strings_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] strings.xml: Focal length cycling strings added.")
-        else:
-            print("    [+] strings.xml: Focal length cycling strings already present.")
+
+def patch_video_option_descriptions():
+    path = os.path.join(APKTOOL_DIR, "smali_classes2", "rfl.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    widget = "Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;"
+    hook = f"    invoke-static {{v0}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadVideoOptionDescriptions({widget})V"
+    if hook in source:
+        return
+    target = f"    check-cast v0, {widget}\n\n    iget-object v1, v0, Landroidx/preference/Preference;->r:Ljava/lang/String;"
+    if source.count(target) != 1:
+        raise ValueError("Unexpected video option dialog in rfl.smali")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source.replace(target, target.replace("\n\n", f"\n\n{hook}\n\n", 1), 1))
+
+
+def patch_image_quality_preferences():
+    print("[*] Patching advanced photo and video preferences...")
+    patch_image_quality_strings()
+    patch_video_option_descriptions()
 
     # 2. Inject arrays into arrays.xml
     arrays_path = os.path.join(APKTOOL_DIR, "res", "values", "arrays.xml")
     if os.path.exists(arrays_path):
         with open(arrays_path, "r", encoding="utf-8") as f:
             content = f.read()
-        if "pref_camera_raw_compression_entries" not in content:
-            extra_arrays = """    <string-array name="pref_camera_raw_compression_entries">
+        photo_arrays = """    <string-array name="pref_camera_raw_compression_entries">
         <item>@string/pref_camera_raw_compression_entry_uncompressed</item>
         <item>@string/pref_camera_raw_compression_entry_compressed</item>
     </string-array>
@@ -12464,26 +12487,28 @@ def patch_image_quality_preferences():
         <item>compressed</item>
     </string-array>
     <string-array name="pref_camera_sharpness_entries">
-        <item>@string/pref_camera_sharpness_entry_soft</item>
-        <item>@string/pref_camera_sharpness_entry_natural</item>
         <item>@string/pref_camera_sharpness_entry_standard</item>
+        <item>@string/pref_camera_sharpness_entry_natural</item>
+        <item>@string/pref_camera_sharpness_entry_soft</item>
     </string-array>
     <string-array name="pref_camera_sharpness_entrydescriptions">
-        <item>@string/pref_camera_sharpness_entry_soft_desc</item>
-        <item>@string/pref_camera_sharpness_entry_natural_desc</item>
         <item>@string/pref_camera_sharpness_entry_standard_desc</item>
+        <item>@string/pref_camera_sharpness_entry_natural_desc</item>
+        <item>@string/pref_camera_sharpness_entry_soft_desc</item>
     </string-array>
     <string-array name="pref_camera_sharpness_entryvalues">
-        <item>soft</item>
-        <item>natural</item>
         <item>standard</item>
+        <item>natural</item>
+        <item>soft</item>
     </string-array>"""
-            content = content.replace("<resources>", f"<resources>\n{extra_arrays}")
-            with open(arrays_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] arrays.xml: RAW compression and Sharpness arrays added.")
-        else:
-            print("    [+] arrays.xml: RAW compression arrays already present.")
+        for array in re.findall(r'<string-array name="[^"]+">[\s\S]*?</string-array>', photo_arrays):
+            name = re.search(r'name="([^"]+)"', array)[1]
+            pattern = rf'<string-array name="{re.escape(name)}">[\s\S]*?</string-array>'
+            content, count = re.subn(pattern, lambda _: array, content, count=1)
+            if not count:
+                content = content.replace("<resources>", f"<resources>\n    {array}", 1)
+        with open(arrays_path, "w", encoding="utf-8") as f:
+            f.write(content)
 
         if "pref_video_sharpness_entries" not in content:
             video_arrays = """    <string-array name="pref_video_sharpness_entries">
@@ -12553,6 +12578,28 @@ def patch_image_quality_preferences():
         else:
             print("    [+] arrays.xml: Video Sharpness arrays already present.")
 
+    # Update defaults in previously decoded layouts without writing user preferences.
+    for layout in ("camera_gm3_preferences.xml", "camera_preferences.xml"):
+        path = os.path.join(APKTOOL_DIR, "res", "xml", layout)
+        if not os.path.exists(path):
+            continue
+        with open(path, encoding="utf-8") as f:
+            content = f.read()
+        updated = content
+        for key, value in (
+            ("pref_camera_sharpness_key", "standard"),
+            ("pref_camera_raw_compression_key", "compressed"),
+            ("pref_camera_raw_separate_folder_key", "false"),
+        ):
+            updated = re.sub(
+                rf'(android:key="{key}"[^>]*?android:defaultValue=")[^"]+(")',
+                lambda match: match[1] + value + match[2],
+                updated,
+            )
+        if updated != content:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(updated)
+
     # 3. Inject into camera_gm3_preferences.xml
     gm3_path = os.path.join(APKTOOL_DIR, "res", "xml", "camera_gm3_preferences.xml")
     if os.path.exists(gm3_path):
@@ -12563,9 +12610,9 @@ def patch_image_quality_preferences():
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_photo_camera_vd_theme_24" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="natural" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="uncompressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="true" />
+        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </androidx.preference.PreferenceCategory>"""
             content = content.replace('<androidx.preference.PreferenceCategory android:title="@string/mode_video"', f'{extra_gm3}\n    <androidx.preference.PreferenceCategory android:title="@string/mode_video"')
             with open(gm3_path, "w", encoding="utf-8") as f:
@@ -12573,7 +12620,7 @@ def patch_image_quality_preferences():
             print("    [+] camera_gm3_preferences.xml: Advanced settings category injected.")
         else:
             if "pref_camera_raw_separate_folder_key" not in content:
-                raw_folder_pref = '        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="true" />\n    </androidx.preference.PreferenceCategory>'
+                raw_folder_pref = '        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />\n    </androidx.preference.PreferenceCategory>'
                 content = content.replace("    </androidx.preference.PreferenceCategory>", raw_folder_pref, 1)
                 with open(gm3_path, "w", encoding="utf-8") as f:
                     f.write(content)
@@ -12617,9 +12664,9 @@ def patch_image_quality_preferences():
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_photo_camera_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
         <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <ListPreference android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
-        <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="natural" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <ListPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="uncompressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="true" />
+        <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
+        <ListPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </PreferenceCategory>"""
             content = content.replace('<PreferenceCategory android:title="@string/mode_video"', f'{extra_cam}\n    <PreferenceCategory android:title="@string/mode_video"')
             with open(cam_pref_path, "w", encoding="utf-8") as f:
@@ -12627,7 +12674,7 @@ def patch_image_quality_preferences():
             print("    [+] camera_preferences.xml: Advanced settings category injected.")
         else:
             if "pref_camera_raw_separate_folder_key" not in content:
-                raw_folder_cam = '        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="true" />\n    </PreferenceCategory>'
+                raw_folder_cam = '        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />\n    </PreferenceCategory>'
                 content = content.replace("    </PreferenceCategory>", raw_folder_cam, 1)
                 with open(cam_pref_path, "w", encoding="utf-8") as f:
                     f.write(content)
@@ -13810,6 +13857,8 @@ def main():
     patch_photo_timestamp_preferences()
     patch_nzr_and_mpd_smali()
     patch_zoom_controllers()
+    patch_video_zoom_animation()
+    patch_fixed_video_frame_rate()
     patch_telephoto_portrait_5x()
     patch_shutter_readiness()
     patch_capture_stalling_fixes()

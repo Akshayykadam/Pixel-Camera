@@ -5845,6 +5845,8 @@
     :cond_mode_changed
     sput p0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
 
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteVideoZoom;->resetTelephotoRamp()V
+
     const/4 v0, 0x0
 
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sIsVideoAeLocked:Z
@@ -6269,6 +6271,60 @@
     return-object v0
 .end method
 
+.method public static resolveFixed60FpsRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+    .locals 6
+
+    sget-object v0, Lusv;->d:Lusv;
+    if-ne p0, v0, :keep_requested
+
+    invoke-virtual {p2}, Lvhe;->w()Ljava/util/List;
+    move-result-object v0
+    invoke-interface {v0, p1}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :keep_requested
+
+    # When fixed 60 is unavailable, prefer the highest minimum among
+    # the advertised ranges whose maximum is still 60.
+    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
+    move-result-object v0
+    const/4 v1, 0x0
+    const/16 v2, 0x3c
+    move-object v3, p1
+
+    :next_range
+    invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
+    move-result v4
+    if-eqz v4, :return_best
+
+    invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v4
+    check-cast v4, Landroid/util/Range;
+
+    invoke-virtual {v4}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
+    move-result-object v5
+    check-cast v5, Ljava/lang/Integer;
+    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
+    move-result v5
+    if-ne v5, v2, :next_range
+
+    invoke-virtual {v4}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+    move-result-object v5
+    check-cast v5, Ljava/lang/Integer;
+    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
+    move-result v5
+    if-le v5, v1, :next_range
+
+    move v1, v5
+    move-object v3, v4
+    goto :next_range
+
+    :return_best
+    return-object v3
+
+    :keep_requested
+    return-object p1
+.end method
+
 .method public static getVideoSessionFlagOverride(Ljava/lang/String;)I
     .locals 1
 
@@ -6300,9 +6356,7 @@
 
     if-eqz v0, :cond_check_camcorder_surface_share
 
-    const/4 v0, 0x1
-
-    return v0
+    goto :cond_multilens_stream
 
     :cond_check_camcorder_surface_share
     const-string v0, "camcorder.surface_share"
@@ -6313,9 +6367,7 @@
 
     if-eqz v0, :cond_check_camcorder_peregrine
 
-    const/4 v0, 0x1
-
-    return v0
+    goto :cond_multilens_stream
 
     :cond_check_camcorder_peregrine
     const-string v0, "camcorder.peregrine"
@@ -6352,9 +6404,7 @@
 
     if-eqz v0, :cond_check_camcorder_4k60fps
 
-    const/4 v0, 0x1
-
-    return v0
+    goto :cond_multilens_stream
 
     :cond_check_camcorder_4k60fps
     const-string v0, "camcorder.4k60fps"
@@ -6365,9 +6415,7 @@
 
     if-eqz v0, :cond_check_camcorder_glimmerix
 
-    const/4 v0, 0x1
-
-    return v0
+    goto :cond_multilens_stream
 
     :cond_check_camcorder_glimmerix
     const-string v0, "camcorder.glimmerix"
@@ -6433,6 +6481,23 @@
     move-result v0
 
     if-eqz v0, :cond_stock_video_session
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_multilens_stream
+    # Keep the Pixel 7 Pro on its native recording topology. The newer
+    # multi-camera stream overrides bypass its stock session selection.
+    sget-object p0, Landroid/os/Build;->DEVICE:Ljava/lang/String;
+
+    const-string v0, "cheetah"
+
+    invoke-virtual {v0, p0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-nez v0, :cond_stock_video_session
 
     const/4 v0, 0x1
 
@@ -7613,7 +7678,7 @@
 
     if-eqz v1, :cond_check_zoom_curve_preset
 
-    const/16 v1, 0x17c
+    const/16 v1, 0x2bc    # 700 ms for a gentler recorded zoom ramp
 
     invoke-static {v1}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
 
@@ -9287,6 +9352,62 @@
     return-object v0
 .end method
 
+.method public static loadVideoOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V
+    .locals 5
+
+    iget-object v0, p0, Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;->E:[Ljava/lang/CharSequence;
+    if-nez v0, :done
+
+    iget-object v0, p0, Landroidx/preference/Preference;->r:Ljava/lang/String;
+    if-eqz v0, :done
+
+    const-string v1, "pref_video_"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :done
+
+    const-string v1, "_key"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
+    move-result v1
+    if-eqz v1, :done
+
+    invoke-virtual {v0}, Ljava/lang/String;->length()I
+    move-result v1
+    add-int/lit8 v1, v1, -0x4
+    const/4 v2, 0x0
+    invoke-virtual {v0, v2, v1}, Ljava/lang/String;->substring(II)Ljava/lang/String;
+    move-result-object v0
+
+    const-string v1, "_entrydescriptions"
+    invoke-virtual {v0, v1}, Ljava/lang/String;->concat(Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v0
+
+    iget-object v1, p0, Landroidx/preference/Preference;->j:Landroid/content/Context;
+    invoke-virtual {v1}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+    move-result-object v2
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+    move-result-object v1
+
+    const-string v3, "array"
+    invoke-virtual {v2, v0, v3, v1}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result v0
+    if-eqz v0, :done
+
+    invoke-virtual {v2, v0}, Landroid/content/res/Resources;->getTextArray(I)[Ljava/lang/CharSequence;
+    move-result-object v0
+
+    iget-object v1, p0, Landroidx/preference/ListPreference;->g:[Ljava/lang/CharSequence;
+    if-eqz v1, :done
+    array-length v3, v1
+    array-length v4, v0
+    if-ne v3, v4, :done
+
+    iput-object v0, p0, Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;->E:[Ljava/lang/CharSequence;
+
+    :done
+    return-void
+.end method
+
 .method public static updateTimestampVisibility(Landroidx/preference/Preference;Ljava/lang/String;Z)V
     .locals 1
 
@@ -9522,7 +9643,7 @@
 
     if-eqz v0, :cond_check_sp
 
-    const/4 v1, 0x1
+    const/4 v1, 0x0
 
     invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->checkPrefValue(Ljava/lang/Object;Z)Z
 
@@ -9541,7 +9662,7 @@
 
     const-string v2, "pref_camera_raw_separate_folder_key"
 
-    const/4 v1, 0x1
+    const/4 v1, 0x0
 
     invoke-interface {v0, v2, v1}, Landroid/content/SharedPreferences;->getBoolean(Ljava/lang/String;Z)Z
 
@@ -9550,14 +9671,14 @@
     return v0
 
     :cond_ret_default
-    const/4 v0, 0x1
+    const/4 v0, 0x0
 
     return v0
     :try_end_rsf
     .catchall {:try_start_rsf .. :try_end_rsf} :catchall_rsf
 
     :catchall_rsf
-    const/4 v0, 0x1
+    const/4 v0, 0x0
 
     return v0
 .end method

@@ -1054,6 +1054,18 @@ val cameraLooksPatch = bytecodePatch(
 
         // ── 31. Hook Lrfl; to directly filter out Pro preferences in GM3 settings ──
         mutableClassDefByOrNull("Lrfl;")?.let { clazz ->
+            clazz.methods.firstOrNull {
+                it.name == "an" && it.parameterTypes == listOf("Landroidx/preference/Preference;")
+            }?.let { method ->
+                val impl = method.implementation ?: return@let
+                val cast = impl.instructions.indexOfFirst {
+                    it.opcode == Opcode.CHECK_CAST && (it as? ReferenceInstruction)?.reference?.toString() ==
+                        "Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;"
+                }
+                check(cast >= 0) { "Unexpected video option dialog in Lrfl;" }
+                val hook = "invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadVideoOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V"
+                impl.addInstruction(cast + 1, hook.toInstructions(method).single())
+            }
             clazz.methods.firstOrNull { it.name == "ar" }?.let { method ->
                 val impl = method.implementation ?: return@let
                 val awIdx = impl.instructions.indexOfFirst {
@@ -1107,6 +1119,34 @@ val cameraLooksPatch = bytecodePatch(
                     } catch (_: Throwable) {}
                 }
             }
+        }
+
+        // Resolve a supported 60 fps capture range before creating the video session.
+        mutableClassDefByOrNull("Ljbw;")?.methods?.firstOrNull {
+            it.name == "a" && it.returnType == "Ljfz;" && it.parameterTypes.isEmpty()
+        }?.let { method ->
+            val impl = method.implementation ?: return@let
+            val constructor = impl.instructions.indexOfFirst {
+                (it as? ReferenceInstruction)?.reference?.toString() ==
+                    "Ljfm;-><init>(Landroid/util/Range;Lyia;Z)V"
+            }
+            val first = constructor - 3
+            check(first >= 0 && impl.instructions[first].opcode == Opcode.NEW_INSTANCE &&
+                (impl.instructions[first + 1] as? ReferenceInstruction)?.reference?.toString() ==
+                    "Lusv;->b()Landroid/util/Range;") {
+                "Unexpected fixed video frame-rate configuration in Ljbw;"
+            }
+            val hook = """
+                invoke-virtual {v3}, Lusv;->b()Landroid/util/Range;
+                move-result-object v5
+                move-object/from16 v4, v39
+                invoke-static {v3, v5, v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolveFixed60FpsRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+                move-result-object v5
+                new-instance v4, Ljfm;
+                invoke-direct {v4, v5, v1, v2}, Ljfm;-><init>(Landroid/util/Range;Lyia;Z)V
+            """.trimIndent().toInstructions(method)
+            for (offset in 0..3) impl.replaceInstruction(first + offset, hook[offset])
+            for (offset in 4 until hook.size) impl.addInstruction(first + offset, hook[offset])
         }
 
         // ── 34. Hook Ljhh; dynamic noise reduction listener to filter mode ──
