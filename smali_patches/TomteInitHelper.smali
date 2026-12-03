@@ -5056,23 +5056,32 @@
     return-void
 .end method
 
-.method public static encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/InterleavedWriteViewU8;)Lyia;
-    .locals 7
+.method public static encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)Lyia;
+    .locals 9
 
+    invoke-static {p5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
+    move-result-object v7
+    const/4 v8, 0x1
+    if-eqz v7, :timestamp_orientation_done
+    invoke-static {p4, p5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampOrientation(Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)I
+    move-result v8
+
+    :timestamp_orientation_done
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
     move-result v0
     const/high16 v1, 0x3f800000    # 1.0f
     cmpl-float v1, v0, v1
     sget v6, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
     if-nez v1, :process
+    if-nez v7, :process
 
     const/4 v1, 0x0
     cmpl-float v1, v6, v1
     if-lez v1, :encode_stock
 
     :process
-    if-eqz p3, :grade_in_place
-    if-nez p4, :grade_in_place
+    if-eqz p2, :grade_in_place
+    if-nez p1, :grade_in_place
 
     # The encoder can read a HardwareBuffer even when Camera locked it read-only.
     # Work on owned pixels in that case, without upgrading Camera's existing lock.
@@ -5086,11 +5095,11 @@
     invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->c()I
     move-result v5
     invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
-    move-result p3
+    move-result p1
 
-    new-instance p4, Lcom/google/googlex/gcam/InterleavedImageU8;
-    invoke-direct {p4, v4, v5, p3}, Lcom/google/googlex/gcam/InterleavedImageU8;-><init>(III)V
-    move-object v1, p4
+    new-instance p2, Lcom/google/googlex/gcam/InterleavedImageU8;
+    invoke-direct {p2, v4, v5, p1}, Lcom/google/googlex/gcam/InterleavedImageU8;-><init>(III)V
+    move-object v1, p2
     invoke-virtual {v1}, Lcom/google/googlex/gcam/InterleavedImageU8;->g()Lcom/google/googlex/gcam/InterleavedWriteViewU8;
     move-result-object v2
 
@@ -5100,7 +5109,8 @@
     invoke-virtual {v1}, Lcom/google/googlex/gcam/InterleavedImageU8;->f()Lcom/google/googlex/gcam/InterleavedReadViewU8;
     move-result-object v3
     invoke-static {v3, v0, v6}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->finishJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;FF)V
-    invoke-static {v3, p1, p2}, Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;
+    invoke-static {v3, v8, v7}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->stampJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;ILjava/lang/String;)V
+    invoke-static {v3, p3, p4}, Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;
     move-result-object v0
     :try_end_copy
     .catch Ljava/lang/Throwable; {:try_start_copy .. :try_end_copy} :catch_copy
@@ -5130,11 +5140,224 @@
 
     :grade_in_place
     invoke-static {p0, v0, v6}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->finishJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;FF)V
+    invoke-static {p0, v8, v7}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->stampJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;ILjava/lang/String;)V
 
     :encode_stock
-    invoke-static {p0, p1, p2}, Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;
+    invoke-static {p0, p3, p4}, Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;
     move-result-object v0
     return-object v0
+.end method
+
+.method private static photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
+    .locals 5
+
+    :try_start_timestamp
+    const-wide/16 v1, 0x0
+    invoke-static {p0}, Lcom/google/googlex/gcam/ShotMetadata;->a(Lcom/google/googlex/gcam/ShotMetadata;)J
+    move-result-wide v3
+    cmp-long v0, v1, v3
+    if-eqz v0, :format
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/ShotMetadata;->b()J
+    move-result-wide v1
+    :format
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
+    move-result-object v0
+    invoke-static {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomtePhotoTimestamp;->caption(Landroid/content/Context;J)Ljava/lang/String;
+    move-result-object v0
+    return-object v0
+    :try_end_timestamp
+    .catch Ljava/lang/Throwable; {:try_start_timestamp .. :try_end_timestamp} :catch_timestamp
+
+    :catch_timestamp
+    move-exception v0
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+.method private static photoTimestampOrientation(Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)I
+    .locals 5
+
+    const/4 v0, 0x1
+    if-eqz p0, :metadata
+    iget v1, p0, Lzzo;->j:I
+    if-le v1, v0, :metadata
+    return v1
+
+    :metadata
+    :try_start_orientation
+    invoke-static {p1}, Lcom/google/googlex/gcam/ShotMetadata;->a(Lcom/google/googlex/gcam/ShotMetadata;)J
+    move-result-wide v1
+    const-wide/16 v3, 0x0
+    cmp-long v1, v1, v3
+    if-eqz v1, :done
+    invoke-virtual {p1}, Lcom/google/googlex/gcam/ShotMetadata;->f()Lzzo;
+    move-result-object v1
+    if-eqz v1, :done
+    iget v1, v1, Lzzo;->j:I
+    if-lt v1, v0, :done
+    return v1
+    :try_end_orientation
+    .catch Ljava/lang/Throwable; {:try_start_orientation .. :try_end_orientation} :catch_orientation
+
+    :catch_orientation
+    move-exception v1
+    :done
+    return v0
+.end method
+
+.method public static processJpegRgbCapture(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
+    .locals 2
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegRgbEdges(Lcom/google/googlex/gcam/InterleavedReadViewU8;)V
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
+    move-result-object v1
+    if-eqz v1, :done
+    const/4 v0, 0x0
+    invoke-static {v0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampOrientation(Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)I
+    move-result v0
+    invoke-static {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->stampJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;ILjava/lang/String;)V
+    :done
+    return-void
+.end method
+
+.method private static stampJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;ILjava/lang/String;)V
+    .locals 11
+
+    if-eqz p0, :done
+    if-eqz p2, :done
+    :try_start_rgb
+    iget-wide v0, p0, Lcom/google/googlex/gcam/InterleavedReadViewU8;->a:J
+    const-wide/16 v6, 0x0
+    cmp-long v0, v0, v6
+    if-eqz v0, :done
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
+    move-result v4
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->e()I
+    move-result v0
+    if-ne v0, v4, :done
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->d()I
+    move-result v2
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->c()I
+    move-result v3
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->f()I
+    move-result v5
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->g()Laaai;
+    move-result-object v0
+    if-eqz v0, :done
+    iget-wide v0, v0, Laaai;->a:J
+    const-wide/16 v6, 0x0
+    const/4 v8, 0x0
+    move v9, p1
+    move-object v10, p2
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->ensureNativeLoaded()V
+    invoke-static/range {v0 .. v10}, Lcom/google/android/patch/cameralooks/TomtePhotoTimestamp;->draw(JIIIIJIILjava/lang/String;)V
+    :try_end_rgb
+    .catch Ljava/lang/Throwable; {:try_start_rgb .. :try_end_rgb} :catch_rgb
+    :done
+    return-void
+    :catch_rgb
+    move-exception v0
+    return-void
+.end method
+
+.method public static processJpegYuvCapture(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
+    .locals 13
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
+    move-result-object v10
+    if-eqz p0, :done
+    if-eqz v10, :done
+    const/4 v11, 0x0
+    const/4 v12, 0x0
+
+    :try_start_stamp_yuv
+    invoke-static {v11, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampOrientation(Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)I
+    move-result v9
+    iget-wide v0, p0, Lcom/google/googlex/gcam/YuvReadView;->a:J
+    const-wide/16 v2, 0x0
+    cmp-long v4, v0, v2
+    if-eqz v4, :close_planes
+    invoke-static {v0, v1, p0}, Lcom/google/googlex/gcam/GcamModuleJNI;->YuvReadView_luma(JLcom/google/googlex/gcam/YuvReadView;)J
+    move-result-wide v6
+    cmp-long v4, v6, v2
+    if-eqz v4, :close_planes
+    new-instance v0, Lcom/google/googlex/gcam/GrayReadViewU8;
+    const/4 v4, 0x1
+    invoke-direct {v0, v6, v7, v4}, Lcom/google/googlex/gcam/GrayReadViewU8;-><init>(JZ)V
+    move-object v11, v0
+    invoke-virtual {v11}, Lcom/google/googlex/gcam/GrayReadViewU8;->a()I
+    move-result v0
+    if-ne v0, v4, :close_planes
+    invoke-static {v6, v7, v11}, Lcom/google/googlex/gcam/GcamModuleJNI;->GrayReadViewU8_width(JLcom/google/googlex/gcam/GrayReadViewU8;)I
+    move-result v2
+    invoke-static {v6, v7, v11}, Lcom/google/googlex/gcam/GcamModuleJNI;->GrayReadViewU8_height(JLcom/google/googlex/gcam/GrayReadViewU8;)I
+    move-result v3
+    invoke-virtual {v11}, Lcom/google/googlex/gcam/GrayReadViewU8;->b()I
+    move-result v5
+    invoke-static {v6, v7, v11}, Lcom/google/googlex/gcam/GcamModuleJNI;->GrayReadViewU8_data(JLcom/google/googlex/gcam/GrayReadViewU8;)J
+    move-result-wide v0
+
+    # Gcam exposes an interleaved half-resolution chroma view for NV12 and NV21.
+    const-wide/16 v6, 0x0
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/YuvReadView;->c()Laaao;
+    move-result-object p1
+    sget-object v8, Laaao;->b:Laaao;
+    if-eq p1, v8, :open_chroma
+    sget-object v8, Laaao;->c:Laaao;
+    if-ne p1, v8, :skip_chroma
+
+    :open_chroma
+    iget-wide v6, p0, Lcom/google/googlex/gcam/YuvReadView;->a:J
+    invoke-static {v6, v7, p0}, Lcom/google/googlex/gcam/GcamModuleJNI;->YuvReadView_chroma(JLcom/google/googlex/gcam/YuvReadView;)J
+    move-result-wide v6
+    const-wide/16 p0, 0x0
+    cmp-long v8, v6, p0
+    if-eqz v8, :skip_chroma
+    new-instance v8, Lcom/google/googlex/gcam/InterleavedReadViewU8;
+    invoke-direct {v8, v6, v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;-><init>(J)V
+    move-object v12, v8
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->e()I
+    move-result v8
+    const/4 p0, 0x2
+    if-ne v8, p0, :skip_chroma
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
+    move-result v8
+    if-ne v8, p0, :skip_chroma
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->c()I
+    move-result v8
+    add-int/lit8 p0, v3, 0x1
+    shr-int/lit8 p0, p0, 0x1
+    if-ne v8, p0, :skip_chroma
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->g()Laaai;
+    move-result-object v8
+    if-eqz v8, :skip_chroma
+    iget-wide v6, v8, Laaai;->a:J
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->f()I
+    move-result v8
+    goto :draw_yuv
+
+    :skip_chroma
+    const-wide/16 v6, 0x0
+    const/4 v8, 0x0
+
+    :draw_yuv
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->ensureNativeLoaded()V
+    invoke-static/range {v0 .. v10}, Lcom/google/android/patch/cameralooks/TomtePhotoTimestamp;->draw(JIIIIJIILjava/lang/String;)V
+    :try_end_stamp_yuv
+    .catch Ljava/lang/Throwable; {:try_start_stamp_yuv .. :try_end_stamp_yuv} :catch_stamp_yuv
+    goto :close_planes
+
+    :catch_stamp_yuv
+    move-exception v0
+    :close_planes
+    if-eqz v12, :close_luma
+    invoke-virtual {v12}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->h()V
+    :close_luma
+    if-eqz v11, :done
+    invoke-virtual {v11}, Lcom/google/googlex/gcam/GrayReadViewU8;->c()V
+    :done
+    return-void
 .end method
 
 .method public static filterSharpness(F)F
@@ -8776,6 +8999,19 @@
     const-string v0, "#extension GL_OES_EGL_image_external : require\nprecision mediump float;\nuniform samplerExternalOES uImgTex;\nvarying vec2 texCoord;\nvoid main() { gl_FragColor = texture2D(uImgTex, texCoord); }"
 
     return-object v0
+.end method
+
+.method public static updateTimestampVisibility(Landroidx/preference/Preference;Ljava/lang/String;Z)V
+    .locals 1
+
+    const-string v0, "pref_camera_timestamp_enabled_key"
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :done
+    xor-int/lit8 p2, p2, 0x1
+    invoke-virtual {p0, p2}, Landroidx/preference/Preference;->Q(Z)V
+    :done
+    return-void
 .end method
 
 .method public static filterProPreferences(Ljava/lang/Object;)V

@@ -1447,6 +1447,71 @@ object PixelCameraPatchUtils {
         } catch (_: Throwable) {}
     }
 
+    fun injectPhotoTimestampPreferences(context: ResourcePatchContext) {
+        val stringsFile = context.get("res/values/strings.xml", false)
+        if (stringsFile.exists()) {
+            val content = stringsFile.readText(Charsets.UTF_8)
+            if (!content.contains("name=\"pref_camera_timestamp_title\"")) {
+                val strings = """
+    <string name="pref_camera_timestamp_title">Photo timestamp</string>
+    <string name="pref_camera_timestamp_summary">Stamp saved photos with the details you choose</string>
+    <string name="pref_camera_timestamp_model">Phone model</string>
+    <string name="pref_camera_timestamp_date">Date</string>
+    <string name="pref_camera_timestamp_time">Time</string>
+                """.trimIndent()
+                stringsFile.writeText(content.replace("</resources>", "$strings\n</resources>"), Charsets.UTF_8)
+            }
+        }
+
+        val key = "pref_camera_timestamp_enabled_key"
+        val calendar = context.get("res/drawable/tomte_timestamp_calendar.xml", false)
+        calendar.writeText("""
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <path android:fillColor="@android:color/white"
+        android:pathData="M19,4h-1V2h-2v2H8V2H6v2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM19,20H5V10h14zM19,8H5V6h14zM7,12h4v4H7z"/>
+</vector>
+        """.trimIndent() + "\n", Charsets.UTF_8)
+        for ((fileName, prefix, widget) in listOf(
+            Triple("camera_gm3_preferences.xml", "androidx.preference.", "androidx.preference.SwitchPreferenceCompat"),
+            Triple("camera_preferences.xml", "", "SwitchPreference"),
+        )) {
+            val file = context.get("res/xml/$fileName", false)
+            if (!file.exists()) continue
+            val original = file.readText(Charsets.UTF_8)
+            if (original.contains("android:key=\"pref_category_photo_timestamp\"")) continue
+            val content = original.replace(
+                Regex("""^ *<[^>]+android:key="pref_camera_timestamp_(?:enabled|model|date|time)_key"[^>]*/>\n""",
+                    RegexOption.MULTILINE),
+                "",
+            )
+            val category = Regex(
+                """<${Regex.escape(prefix)}PreferenceCategory\b[^>]*android:key="pref_category_advanced_settings"[^>]*>[\s\S]*?</${Regex.escape(prefix)}PreferenceCategory>""",
+            ).find(content) ?: error("Missing Advanced settings category in $fileName")
+            val master = if (prefix.isEmpty()) "com.google.android.patch.cameralooks.TomteLegacyTimestampSwitch" else widget
+            val visibility = if (prefix.isEmpty()) "" else """ android:dependency="$key" app:isPreferenceVisible="false""""
+            val icons = listOf(
+                "model" to "quantum_gm_ic_phone_android_vd_theme_24",
+                "date" to "tomte_timestamp_calendar",
+                "time" to "gs_timer_vd_24",
+            )
+            val group = buildString {
+                appendLine()
+                appendLine("""    <${prefix}PreferenceCategory android:key="pref_category_photo_timestamp">""")
+                appendLine("""        <$master android:icon="@drawable/gs_photo_camera_vd_theme_24" android:key="$key" android:title="@string/pref_camera_timestamp_title" android:summary="@string/pref_camera_timestamp_summary" android:order="1" android:defaultValue="false" />""")
+                for ((index, item) in icons.withIndex()) {
+                    val (part, icon) = item
+                    val checked = part != "time"
+                    appendLine("""        <$widget android:icon="@drawable/$icon" android:key="pref_camera_timestamp_${part}_key" android:title="@string/pref_camera_timestamp_$part" android:order="${index + 2}" android:defaultValue="$checked"$visibility />""")
+                }
+                append("    </${prefix}PreferenceCategory>")
+            }
+            val end = category.range.last + 1
+            file.writeText(content.substring(0, end) + group + content.substring(end), Charsets.UTF_8)
+        }
+    }
+
     /**
      * Injects the localized application name 'Pixel Camera' (and native variants like
      * 'Pixel Kamera' for German, 'Cámara Pixel' for Spanish, 'Appareil photo Pixel' for French, etc.)

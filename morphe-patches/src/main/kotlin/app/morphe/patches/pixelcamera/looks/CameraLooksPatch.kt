@@ -825,15 +825,31 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
-        // Process finished RGB or YUV pixels immediately before the still JPEG encoder.
+        // Keep the timestamp detail rows synced with the master switch.
+        mutableClassDefByOrNull("Landroidx/preference/Preference;")?.let { clazz ->
+            val method = clazz.methods.single { it.name == "Y" && it.parameterTypes == listOf("Z") }
+            method.addInstructionsWithLabels(
+                0,
+                """
+                    iget-object v0, p0, Landroidx/preference/Preference;->h:Ljava/lang/String;
+                    invoke-static {p0, v0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updateTimestampVisibility(Landroidx/preference/Preference;Ljava/lang/String;Z)V
+                """.trimIndent()
+            )
+        }
+
+        // Finish and stamp the still pixels before encoding, using the shot metadata.
         mutableClassDefByOrNull("Lmut;")?.let { clazz ->
             val method = clazz.methods.single { it.name == "b" && it.parameterTypes.firstOrNull() == "Lmus;" }
             val impl = checkNotNull(method.implementation)
             val encoders = mapOf(
-                "Lcom/google/googlex/gcam/imageio/JpgHelper;->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B" to
-                    "processJpegRgbEdges(Lcom/google/googlex/gcam/InterleavedReadViewU8;)V",
-                "Lcom/google/googlex/gcam/imageio/JpgHelper;->b(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;FFFI)Lyia;" to
-                    "processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V"
+                "Lcom/google/googlex/gcam/imageio/JpgHelper;->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B" to """
+                    move-object/from16 v1, p2
+                    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegRgbCapture(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
+                """.trimIndent(),
+                "Lcom/google/googlex/gcam/imageio/JpgHelper;->b(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;FFFI)Lyia;" to """
+                    move-object/from16 v8, p2
+                    invoke-static {v0, v8}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegYuvCapture(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
+                """.trimIndent(),
             )
             val calls = impl.instructions.mapIndexedNotNull { index, instruction ->
                 val reference = (instruction as? ReferenceInstruction)?.reference?.toString()
@@ -841,8 +857,9 @@ val cameraLooksPatch = bytecodePatch(
             }
             check(calls.size == encoders.size) { "Unexpected capture JPEG encoders in mut.b()" }
             for ((index, hook) in calls.asReversed()) {
-                val invoke = "invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->$hook"
-                impl.addInstruction(index, invoke.toInstructions(method).single())
+                hook.toInstructions(method).forEachIndexed { offset, instruction ->
+                    impl.addInstruction(index + offset, instruction)
+                }
             }
         }
 
@@ -854,11 +871,23 @@ val cameraLooksPatch = bytecodePatch(
                 (it as? ReferenceInstruction)?.reference?.toString() ==
                     "Lcom/google/googlex/gcam/imageio/JpgHelper;->a(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;)Lyia;"
             }
-            check(call >= 0) { "Unexpected RGB encoder in mwx.run()" }
+            check(call >= 0 && impl.instructions[call + 1].opcode == Opcode.MOVE_RESULT_OBJECT) {
+                "Unexpected RGB encoder in mwx.run()"
+            }
             val invoke = """
-                invoke-static {v0, v10, v7, v2, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/InterleavedWriteViewU8;)Lyia;
-            """.trimIndent()
-            impl.replaceInstruction(call, invoke.toInstructions(method).single())
+                move-object v3, v10
+                move-object v4, v7
+                move-object v5, v11
+                invoke-static/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->encodeCaptureRgbJpeg(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/LockedHardwareBuffer;Lcom/google/googlex/gcam/JpgEncodeOptions;Lzzo;Lcom/google/googlex/gcam/ShotMetadata;)Lyia;
+                move-result-object v1
+                const/4 v3, 0x1
+                const/4 v4, 0x0
+            """.trimIndent().toInstructions(method)
+            impl.replaceInstruction(call, invoke[0])
+            impl.replaceInstruction(call + 1, invoke[1])
+            for (offset in 2 until invoke.size) {
+                impl.addInstruction(call + offset, invoke[offset])
+            }
         }
 
         // Grade the composited viewfinder frame in a separate GPU buffer.

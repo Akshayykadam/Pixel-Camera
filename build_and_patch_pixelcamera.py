@@ -5495,23 +5495,46 @@ def patch_capture_jpeg_edges():
     options = "Lcom/google/googlex/gcam/JpgEncodeOptions;"
     locked = "Lcom/google/googlex/gcam/LockedHardwareBuffer;"
     write_view = "Lcom/google/googlex/gcam/InterleavedWriteViewU8;"
+    metadata = "Lcom/google/googlex/gcam/ShotMetadata;"
     rgb_encoder = f"    invoke-static/range {{v8 .. v16}}, {jpg}->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B"
     yuv_encoder = f"    invoke-static/range {{v0 .. v6}}, {jpg}->b({yuv}{options}Lzzo;FFFI)Lyia;"
     async_encoder = f"    invoke-static {{v0, v10, v7}}, {jpg}->a({rgb}{options}Lzzo;)Lyia;"
+    rgb_hook = f"    move-object/from16 v1, p2\n\n    invoke-static {{v0, v1}}, {helper}->processJpegRgbCapture({rgb}{metadata})V"
+    yuv_hook = f"    move-object/from16 v8, p2\n\n    invoke-static {{v0, v8}}, {helper}->processJpegYuvCapture({yuv}{metadata})V"
+    async_hook = f"""    move-object v3, v10
+
+    move-object v4, v7
+
+    move-object v5, v11
+
+    invoke-static/range {{v0 .. v5}}, {helper}->encodeCaptureRgbJpeg({rgb}{write_view}{locked}{options}Lzzo;{metadata})Lyia;
+
+    move-result-object v1
+
+    const/4 v3, 0x1
+
+    const/4 v4, 0x0"""
     hooks = {
         "smali/mut.smali": (
-            (rgb_encoder, f"    invoke-static {{v0}}, {helper}->processJpegRgbEdges({rgb})V\n\n{rgb_encoder}"),
-            (yuv_encoder, f"    invoke-static {{v0}}, {helper}->processJpegYuvEdges({yuv})V\n\n{yuv_encoder}"),
+            (rgb_encoder, f"{rgb_hook}\n\n{rgb_encoder}"),
+            (yuv_encoder, f"{yuv_hook}\n\n{yuv_encoder}"),
         ),
         "smali_classes2/mwx.smali": (
-            (async_encoder, f"    invoke-static {{v0, v10, v7, v2, v1}}, {helper}->encodeCaptureRgbJpeg({rgb}{options}Lzzo;{locked}{write_view})Lyia;"),
+            (f"{async_encoder}\n\n    move-result-object v1", async_hook),
         ),
     }
     for relative_path, replacements in hooks.items():
         path = os.path.join(APKTOOL_DIR, relative_path)
         with open(path, encoding="utf-8") as f:
             original = f.read()
-        content = original
+        content = original.replace(
+            f"    invoke-static {{v0}}, {helper}->processJpegRgbEdges({rgb})V\n\n", ""
+        ).replace(
+            f"    invoke-static {{v0}}, {helper}->processJpegYuvEdges({yuv})V\n\n", ""
+        ).replace(
+            f"    invoke-static {{v0, v10, v7, v2, v1}}, {helper}->encodeCaptureRgbJpeg({rgb}{options}Lzzo;{locked}{write_view})Lyia;",
+            async_encoder,
+        )
         for target, replacement in replacements:
             if replacement in content:
                 continue
@@ -12461,6 +12484,73 @@ def patch_display_max_brightness():
         elif "applyScreenBrightness" in content:
             print("    [+] CameraActivity.smali: already hooked with applyScreenBrightness.")
 
+def patch_photo_timestamp_preferences():
+    strings_path = os.path.join(APKTOOL_DIR, "res", "values", "strings.xml")
+    with open(strings_path, encoding="utf-8") as source:
+        strings = source.read()
+    if 'name="pref_camera_timestamp_title"' not in strings:
+        entries = """    <string name="pref_camera_timestamp_title">Photo timestamp</string>
+    <string name="pref_camera_timestamp_summary">Stamp saved photos with the details you choose</string>
+    <string name="pref_camera_timestamp_model">Phone model</string>
+    <string name="pref_camera_timestamp_date">Date</string>
+    <string name="pref_camera_timestamp_time">Time</string>"""
+        with open(strings_path, "w", encoding="utf-8") as target:
+            target.write(strings.replace("</resources>", f"{entries}\n</resources>", 1))
+
+    key = "pref_camera_timestamp_enabled_key"
+    icon_path = os.path.join(APKTOOL_DIR, "res", "drawable", "tomte_timestamp_calendar.xml")
+    with open(icon_path, "w", encoding="utf-8") as target:
+        target.write("""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24"
+    android:tint="?android:attr/colorControlNormal">
+    <path android:fillColor="@android:color/white"
+        android:pathData="M19,4h-1V2h-2v2H8V2H6v2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM19,20H5V10h14zM19,8H5V6h14zM7,12h4v4H7z"/>
+</vector>
+""")
+    for filename, prefix, widget in (
+        ("camera_gm3_preferences.xml", "androidx.preference.", "androidx.preference.SwitchPreferenceCompat"),
+        ("camera_preferences.xml", "", "SwitchPreference"),
+    ):
+        path = os.path.join(APKTOOL_DIR, "res", "xml", filename)
+        with open(path, encoding="utf-8") as source:
+            content = source.read()
+        if 'android:key="pref_category_photo_timestamp"' in content:
+            continue
+        content = re.sub(r'^ *<[^>]+android:key="pref_camera_timestamp_(?:enabled|model|date|time)_key"[^>]*/>\n', "", content, flags=re.M)
+        master = widget if prefix else "com.google.android.patch.cameralooks.TomteLegacyTimestampSwitch"
+        rows = f'        <{master} android:icon="@drawable/gs_photo_camera_vd_theme_24" android:key="{key}" android:title="@string/pref_camera_timestamp_title" android:summary="@string/pref_camera_timestamp_summary" android:order="1" android:defaultValue="false" />\n'
+        visibility = f' android:dependency="{key}" app:isPreferenceVisible="false"' if prefix else ""
+        for order, (part, icon) in enumerate((
+            ("model", "quantum_gm_ic_phone_android_vd_theme_24"),
+            ("date", "tomte_timestamp_calendar"),
+            ("time", "gs_timer_vd_24"),
+        ), start=2):
+            default = "false" if part == "time" else "true"
+            rows += f'        <{widget} android:icon="@drawable/{icon}" android:key="pref_camera_timestamp_{part}_key" android:title="@string/pref_camera_timestamp_{part}" android:order="{order}" android:defaultValue="{default}"{visibility} />\n'
+        category = re.search(
+            rf'<{re.escape(prefix)}PreferenceCategory\b[^>]*android:key="pref_category_advanced_settings"[^>]*>.*?</{re.escape(prefix)}PreferenceCategory>',
+            content, re.S,
+        )
+        if category is None:
+            raise ValueError(f"Missing Advanced settings category in {filename}")
+        group = f'\n    <{prefix}PreferenceCategory android:key="pref_category_photo_timestamp">\n{rows}    </{prefix}PreferenceCategory>'
+        with open(path, "w", encoding="utf-8") as target:
+            target.write(content[:category.end()] + group + content[category.end():])
+
+    path = os.path.join(APKTOOL_DIR, "smali_classes2", "androidx", "preference", "Preference.smali")
+    with open(path, encoding="utf-8") as source:
+        content = source.read()
+    hook = """    iget-object v0, p0, Landroidx/preference/Preference;->h:Ljava/lang/String;
+
+    invoke-static {p0, v0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updateTimestampVisibility(Landroidx/preference/Preference;Ljava/lang/String;Z)V"""
+    if hook not in content:
+        dependency = ".method public final Y(Z)V\n    .locals 1\n"
+        if content.count(dependency) != 1:
+            raise ValueError("Unexpected AndroidX preference dependency handler")
+        with open(path, "w", encoding="utf-8") as target:
+            target.write(content.replace(dependency, f"{dependency}\n{hook}\n", 1))
+
+
 def patch_image_quality_preferences():
     import re
     print("[*] Patching In-App JPEG Quality & Spatial Noise Reduction menus...")
@@ -13965,6 +14055,7 @@ def main():
     patch_looks_fine_tuning_and_grain()
     patch_display_max_brightness()
     patch_image_quality_preferences()
+    patch_photo_timestamp_preferences()
     patch_nzr_and_mpd_smali()
     patch_zoom_controllers()
     patch_telephoto_portrait_5x()

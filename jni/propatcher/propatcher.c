@@ -1627,6 +1627,79 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishJpeg(
     }
 }
 
+// Map upright display coordinates to JPEG source coordinates using EXIF orientation.
+static inline void timestamp_source_pixel(int orientation, int width, int height,
+                                          int x, int y, int* source_x, int* source_y) {
+    switch (orientation) {
+        case 2: *source_x = width - 1 - x; *source_y = y; break;
+        case 3: *source_x = width - 1 - x; *source_y = height - 1 - y; break;
+        case 4: *source_x = x; *source_y = height - 1 - y; break;
+        case 5: *source_x = y; *source_y = x; break;
+        case 6: *source_x = y; *source_y = height - 1 - x; break;
+        case 7: *source_x = width - 1 - y; *source_y = height - 1 - x; break;
+        case 8: *source_x = width - 1 - y; *source_y = x; break;
+        default: *source_x = x; *source_y = y; break;
+    }
+}
+
+static inline uint8_t timestamp_blend(uint8_t original, int target, int alpha) {
+    return (uint8_t)((original * (255 - alpha) + target * alpha + 127) / 255);
+}
+
+JNIEXPORT void JNICALL
+Java_com_google_android_patch_cameralooks_TomtePhotoTimestamp_blend(
+    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride,
+    jlong chroma_ptr, jint chroma_stride, jint orientation, jint inset, jbyteArray mask,
+    jint mask_width, jint mask_height, jint mask_stride) {
+    (void)clazz;
+    if (!ptr || width <= 0 || height <= 0 || inset < 0 || orientation < 1 || orientation > 8 ||
+        (channels != 1 && channels != 3 && channels != 4) || width > stride / channels ||
+        !mask || mask_width <= 0 || mask_height <= 0 || mask_stride < mask_width ||
+        mask_height > (*env)->GetArrayLength(env, mask) / mask_stride) return;
+
+    int display_width = orientation >= 5 ? height : width;
+    int display_height = orientation >= 5 ? width : height;
+    if (mask_width > display_width - inset || mask_height > display_height - inset) return;
+    int top = display_height - inset - mask_height;
+    uint8_t* pixels = (uint8_t*)(uintptr_t)ptr;
+    uint8_t* chroma = (uint8_t*)(uintptr_t)chroma_ptr;
+    if (channels != 1 || chroma_stride / 2 < width / 2 + width % 2) chroma = NULL;
+
+    uint64_t luma_sum = 0;
+    uint64_t samples = 0;
+    for (int row = 0; row < mask_height; row += 4) {
+        for (int column = 0; column < mask_width; column += 4) {
+            int x, y;
+            timestamp_source_pixel(orientation, width, height, inset + column, top + row, &x, &y);
+            const uint8_t* pixel = pixels + (size_t)y * stride + (size_t)x * channels;
+            luma_sum += channels == 1 ? *pixel : (77 * pixel[0] + 150 * pixel[1] + 29 * pixel[2]) >> 8;
+            samples++;
+        }
+    }
+    int color = luma_sum >= 128 * samples ? 0 : 255;
+    const uint8_t* alpha_mask = (const uint8_t*)(*env)->GetByteArrayElements(env, mask, NULL);
+    if (!alpha_mask) return;
+    for (int row = 0; row < mask_height; row++) {
+        for (int column = 0; column < mask_width; column++) {
+            int alpha = alpha_mask[(size_t)row * mask_stride + column];
+            if (alpha == 0) continue;
+            int x, y;
+            timestamp_source_pixel(orientation, width, height, inset + column, top + row, &x, &y);
+            uint8_t* pixel = pixels + (size_t)y * stride + (size_t)x * channels;
+            pixel[0] = timestamp_blend(pixel[0], color, alpha);
+            if (channels > 1) {
+                pixel[1] = timestamp_blend(pixel[1], color, alpha);
+                pixel[2] = timestamp_blend(pixel[2], color, alpha);
+            } else if (chroma && ((x | y) & 1) == 0) {
+                uint8_t* uv = chroma + (size_t)(y / 2) * chroma_stride + x;
+                uv[0] = timestamp_blend(uv[0], 128, alpha);
+                uv[1] = timestamp_blend(uv[1], 128, alpha);
+            }
+        }
+    }
+    (*env)->ReleaseByteArrayElements(env, mask, (jbyte*)alpha_mask, JNI_ABORT);
+}
+
 // -----------------------------------------------------------------------------
 // Front Camera Backlight / Melanin Revival & Apple iPhone Skin Tone Engine
 // -----------------------------------------------------------------------------
