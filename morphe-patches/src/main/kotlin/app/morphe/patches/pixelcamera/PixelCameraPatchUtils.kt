@@ -1078,11 +1078,8 @@ object PixelCameraPatchUtils {
     <string name="pref_camera_noise_reduction_entry_minimal_desc">Smooths lightly to keep more fine detail.</string>
     <string name="pref_camera_noise_reduction_entry_off">Off</string>
     <string name="pref_camera_noise_reduction_entry_off_desc">Keeps more texture. Grain may be more visible, especially in low light.</string>
-    <string name="pref_camera_raw_compression_title">RAW file format</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed">Uncompressed RAW</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed_desc">Saves a larger RAW file for editing.</string>
-    <string name="pref_camera_raw_compression_entry_compressed">Compressed RAW</string>
-    <string name="pref_camera_raw_compression_entry_compressed_desc">Saves a smaller RAW file for editing.</string>
+    <string name="pref_camera_raw_compression_title">Uncompressed RAW</string>
+    <string name="pref_camera_raw_compression_summary">Saves larger, uncompressed DNG files when on and smaller, compressed files when off. Applies when RAW capture is enabled.</string>
     <string name="pref_camera_sharpness_title">Photo sharpness</string>
     <string name="pref_camera_sharpness_entry_soft">Soft</string>
     <string name="pref_camera_sharpness_entry_soft_desc">Softens hard outlines for a gentler look.</string>
@@ -1202,20 +1199,8 @@ object PixelCameraPatchUtils {
                         """.trimIndent())
                         append("\n")
                     }
-                    if (!content.contains("pref_camera_raw_compression_entries")) {
+                    if (!content.contains("pref_camera_sharpness_entries")) {
                         append("""
-    <string-array name="pref_camera_raw_compression_entries">
-        <item>@string/pref_camera_raw_compression_entry_uncompressed</item>
-        <item>@string/pref_camera_raw_compression_entry_compressed</item>
-    </string-array>
-    <string-array name="pref_camera_raw_compression_entrydescriptions">
-        <item>@string/pref_camera_raw_compression_entry_uncompressed_desc</item>
-        <item>@string/pref_camera_raw_compression_entry_compressed_desc</item>
-    </string-array>
-    <string-array name="pref_camera_raw_compression_entryvalues">
-        <item>uncompressed</item>
-        <item>compressed</item>
-    </string-array>
     <string-array name="pref_camera_sharpness_entries">
         <item>@string/pref_camera_sharpness_entry_standard</item>
         <item>@string/pref_camera_sharpness_entry_natural</item>
@@ -1319,7 +1304,7 @@ object PixelCameraPatchUtils {
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </androidx.preference.PreferenceCategory>
                     """.trimIndent()
@@ -1379,7 +1364,7 @@ object PixelCameraPatchUtils {
         <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <ListPreference android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <ListPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </PreferenceCategory>
                     """.trimIndent()

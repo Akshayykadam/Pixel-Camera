@@ -558,6 +558,55 @@ val cameraLooksPatch = bytecodePatch(
                     }
                 } catch (_: Throwable) {}
             }
+
+            // Use the existing DNG format values for both managed switch layouts.
+            val rawFormatKey = """
+                const-string v0, "pref_camera_raw_compression_key"
+                invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                move-result v0
+                if-eqz v0, :stock
+            """.trimIndent()
+            val setFormat = clazz.methods.single { it.name == "j" && it.parameterTypes == listOf("Ljava/lang/String;", "Z") }
+            setFormat.addInstructionsWithLabels(
+                0,
+                rawFormatKey + "\n" + """
+                    invoke-static {p2}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->setUncompressedRaw(Z)V
+                    return-void
+                """.trimIndent(),
+                ExternalLabel("stock", checkNotNull(setFormat.implementation).instructions.first())
+            )
+            val getFormat = clazz.methods.single { it.name == "k" && it.parameterTypes == listOf("Ljava/lang/String;") }
+            getFormat.addInstructionsWithLabels(
+                0,
+                rawFormatKey + "\n" + """
+                    const/4 v0, 0x1
+                    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->filterCompressDng(Z)Z
+                    move-result v0
+                    xor-int/lit8 v0, v0, 0x1
+                    return v0
+                """.trimIndent(),
+                ExternalLabel("stock", checkNotNull(getFormat.implementation).instructions.first())
+            )
+        }
+
+        mutableClassDefByOrNull("Lpyp;")?.let { clazz ->
+            for (method in clazz.methods) {
+                val impl = method.implementation ?: continue
+                val call = impl.instructions.indexOfFirst {
+                    val reference = (it as? ReferenceInstruction)?.reference as? MethodReference
+                    reference?.definingClass == "Lcom/google/googlex/gcam/GcamModuleJNI;" &&
+                        reference.name == "ShotParams_compress_merged_dng_set"
+                }
+                if (call < 0) continue
+                val register = (impl.instructions[call] as FiveRegisterInstruction).registerF
+                val hook = """
+                    invoke-static {v${register}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->filterCompressDng(Z)Z
+                    move-result v${register}
+                """.trimIndent()
+                hook.toInstructions(method).forEachIndexed { offset, instruction ->
+                    impl.addInstruction(call + offset, instruction)
+                }
+            }
         }
 
         // ── 15. Hook CameraGm3SettingsActivity.onResume for Display Max Brightness ───
@@ -1062,8 +1111,8 @@ val cameraLooksPatch = bytecodePatch(
                     it.opcode == Opcode.CHECK_CAST && (it as? ReferenceInstruction)?.reference?.toString() ==
                         "Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;"
                 }
-                check(cast >= 0) { "Unexpected video option dialog in Lrfl;" }
-                val hook = "invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadVideoOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V"
+                check(cast >= 0) { "Unexpected option dialog in Lrfl;" }
+                val hook = "invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V"
                 impl.addInstruction(cast + 1, hook.toInstructions(method).single())
             }
             clazz.methods.firstOrNull { it.name == "ar" }?.let { method ->
@@ -1147,6 +1196,20 @@ val cameraLooksPatch = bytecodePatch(
             """.trimIndent().toInstructions(method)
             for (offset in 0..3) impl.replaceInstruction(first + offset, hook[offset])
             for (offset in 4 until hook.size) impl.addInstruction(first + offset, hook[offset])
+
+            val previewHook = """
+                move-object/from16 v4, v39
+                invoke-static {v3, v1, v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolve60FpsPreviewRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+                move-result-object v1
+            """.trimIndent()
+            // Keep the session and recording ranges fixed.
+            val store = impl.instructions.indexOfFirst {
+                (it as? ReferenceInstruction)?.reference?.toString() == "Ljfy;->o:Landroid/util/Range;"
+            }
+            check(store >= 0) { "Unexpected video preview frame-rate field in Ljbw;" }
+            previewHook.toInstructions(method).forEachIndexed { offset, instruction ->
+                impl.addInstruction(store + offset, instruction)
+            }
         }
 
         // ── 34. Hook Ljhh; dynamic noise reduction listener to filter mode ──

@@ -6272,56 +6272,76 @@
 .end method
 
 .method public static resolveFixed60FpsRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
-    .locals 6
+    .locals 1
 
     sget-object v0, Lusv;->d:Lusv;
-    if-ne p0, v0, :keep_requested
+    if-ne p0, v0, :done
 
-    invoke-virtual {p2}, Lvhe;->w()Ljava/util/List;
+    const/16 v0, 0x3c
+    invoke-static {p2, p1, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->find60FpsRange(Lvhe;Landroid/util/Range;I)Landroid/util/Range;
+    move-result-object p1
+
+    :done
+    return-object p1
+.end method
+
+.method public static resolve60FpsPreviewRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+    .locals 2
+
+    # A fixed 60 fps recording can use a flexible range before recording starts.
+    sget-object v0, Lusv;->d:Lusv;
+    if-ne p0, v0, :done
+    invoke-virtual {p1}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
     move-result-object v0
-    invoke-interface {v0, p1}, Ljava/util/List;->contains(Ljava/lang/Object;)Z
-    move-result v1
-    if-nez v1, :keep_requested
+    check-cast v0, Ljava/lang/Integer;
+    invoke-virtual {v0}, Ljava/lang/Integer;->intValue()I
+    move-result v0
+    const/16 v1, 0x3c
+    if-ne v0, v1, :done
 
-    # When fixed 60 is unavailable, prefer the highest minimum among
-    # the advertised ranges whose maximum is still 60.
+    const/16 v0, 0x3b
+    invoke-static {p2, p1, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->find60FpsRange(Lvhe;Landroid/util/Range;I)Landroid/util/Range;
+    move-result-object p1
+
+    :done
+    return-object p1
+.end method
+
+.method private static find60FpsRange(Lvhe;Landroid/util/Range;I)Landroid/util/Range;
+    .locals 5
+
+    invoke-virtual {p0}, Lvhe;->w()Ljava/util/List;
+    move-result-object v0
     invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
     move-result-object v0
     const/4 v1, 0x0
     const/16 v2, 0x3c
-    move-object v3, p1
 
     :next_range
     invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
-    move-result v4
-    if-eqz v4, :return_best
-
+    move-result v3
+    if-eqz v3, :done
     invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
+    move-result-object v3
+    check-cast v3, Landroid/util/Range;
+    invoke-virtual {v3}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
     move-result-object v4
-    check-cast v4, Landroid/util/Range;
-
-    invoke-virtual {v4}, Landroid/util/Range;->getUpper()Ljava/lang/Comparable;
-    move-result-object v5
-    check-cast v5, Ljava/lang/Integer;
-    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
-    move-result v5
-    if-ne v5, v2, :next_range
-
-    invoke-virtual {v4}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
-    move-result-object v5
-    check-cast v5, Ljava/lang/Integer;
-    invoke-virtual {v5}, Ljava/lang/Integer;->intValue()I
-    move-result v5
-    if-le v5, v1, :next_range
-
-    move v1, v5
-    move-object v3, v4
+    check-cast v4, Ljava/lang/Integer;
+    invoke-virtual {v4}, Ljava/lang/Integer;->intValue()I
+    move-result v4
+    if-ne v4, v2, :next_range
+    invoke-virtual {v3}, Landroid/util/Range;->getLower()Ljava/lang/Comparable;
+    move-result-object v4
+    check-cast v4, Ljava/lang/Integer;
+    invoke-virtual {v4}, Ljava/lang/Integer;->intValue()I
+    move-result v4
+    if-gt v4, p2, :next_range
+    if-le v4, v1, :next_range
+    move v1, v4
+    move-object p1, v3
     goto :next_range
 
-    :return_best
-    return-object v3
-
-    :keep_requested
+    :done
     return-object p1
 .end method
 
@@ -9352,7 +9372,7 @@
     return-object v0
 .end method
 
-.method public static loadVideoOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V
+.method public static loadOptionDescriptions(Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;)V
     .locals 5
 
     iget-object v0, p0, Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;->E:[Ljava/lang/CharSequence;
@@ -9360,11 +9380,6 @@
 
     iget-object v0, p0, Landroidx/preference/Preference;->r:Ljava/lang/String;
     if-eqz v0, :done
-
-    const-string v1, "pref_video_"
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-    move-result v1
-    if-eqz v1, :done
 
     const-string v1, "_key"
     invoke-virtual {v0, v1}, Ljava/lang/String;->endsWith(Ljava/lang/String;)Z
@@ -9405,6 +9420,22 @@
     iput-object v0, p0, Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;->E:[Ljava/lang/CharSequence;
 
     :done
+    return-void
+.end method
+
+.method public static setUncompressedRaw(Z)V
+    .locals 1
+
+    if-eqz p0, :compressed
+    const-string p0, "uncompressed"
+    goto :save
+
+    :compressed
+    const-string p0, "compressed"
+
+    :save
+    const-string v0, "pref_camera_raw_compression_key"
+    invoke-static {v0, p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->setPrefEntry(Ljava/lang/String;Ljava/lang/String;)V
     return-void
 .end method
 

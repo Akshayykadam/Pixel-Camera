@@ -7861,8 +7861,6 @@ def patch_fixed_video_frame_rate():
     with open(path, encoding="utf-8") as f:
         source = f.read()
     hook = "Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolveFixed60FpsRange"
-    if hook in source:
-        return
     target = """    new-instance v4, Ljfm;
 
     invoke-virtual {v3}, Lusv;->b()Landroid/util/Range;
@@ -7883,10 +7881,27 @@ def patch_fixed_video_frame_rate():
     new-instance v4, Ljfm;
 
     invoke-direct {{v4, v5, v1, v2}}, Ljfm;-><init>(Landroid/util/Range;Lyia;Z)V"""
-    if source.count(target) != 1:
-        raise ValueError("Unexpected fixed video frame-rate configuration in jbw.smali")
+    if hook not in source:
+        if source.count(target) != 1:
+            raise ValueError("Unexpected fixed video frame-rate configuration in jbw.smali")
+        source = source.replace(target, updated, 1)
+
+    preview_hook = """    move-object/from16 v4, v39
+
+    invoke-static {v3, v1, v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolve60FpsPreviewRange(Lusv;Landroid/util/Range;Lvhe;)Landroid/util/Range;
+
+    move-result-object v1
+
+"""
+    # Leave the session and recording ranges fixed so the HAL can enter its
+    # 60 fps sensor mode when recording starts.
+    target = "    iput-object v1, v5, Ljfy;->o:Landroid/util/Range;"
+    if preview_hook + target not in source:
+        if source.count(target) != 1:
+            raise ValueError("Unexpected video preview frame-rate field in jbw.smali")
+        source = source.replace(target, preview_hook + target, 1)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(source.replace(target, updated, 1))
+        f.write(source)
 
 
 def patch_video_zoom_animation():
@@ -12377,11 +12392,8 @@ def patch_image_quality_strings():
     <string name="pref_camera_noise_reduction_entry_minimal_desc">Smooths lightly to keep more fine detail.</string>
     <string name="pref_camera_noise_reduction_entry_off">Off</string>
     <string name="pref_camera_noise_reduction_entry_off_desc">Keeps more texture. Grain may be more visible, especially in low light.</string>
-    <string name="pref_camera_raw_compression_title">RAW file format</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed">Uncompressed RAW</string>
-    <string name="pref_camera_raw_compression_entry_uncompressed_desc">Saves a larger RAW file for editing.</string>
-    <string name="pref_camera_raw_compression_entry_compressed">Compressed RAW</string>
-    <string name="pref_camera_raw_compression_entry_compressed_desc">Saves a smaller RAW file for editing.</string>
+    <string name="pref_camera_raw_compression_title">Uncompressed RAW</string>
+    <string name="pref_camera_raw_compression_summary">Saves larger, uncompressed DNG files when on and smaller, compressed files when off. Applies when RAW capture is enabled.</string>
     <string name="pref_camera_sharpness_title">Photo sharpness</string>
     <string name="pref_camera_sharpness_entry_soft">Soft</string>
     <string name="pref_camera_sharpness_entry_soft_desc">Softens hard outlines for a gentler look.</string>
@@ -12449,42 +12461,105 @@ def patch_image_quality_strings():
             print("    [+] strings.xml: About category and version strings added.")
 
 
-def patch_video_option_descriptions():
+def patch_option_descriptions():
     path = os.path.join(APKTOOL_DIR, "smali_classes2", "rfl.smali")
     with open(path, encoding="utf-8") as f:
         source = f.read()
     widget = "Lcom/google/android/apps/camera/ui/preference/ListWithDescriptionsPreferenceCompat;"
-    hook = f"    invoke-static {{v0}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadVideoOptionDescriptions({widget})V"
+    hook = f"    invoke-static {{v0}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadOptionDescriptions({widget})V"
     if hook in source:
         return
+    source = source.replace(
+        f"    invoke-static {{v0}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadVideoOptionDescriptions({widget})V\n\n",
+        "",
+    )
     target = f"    check-cast v0, {widget}\n\n    iget-object v1, v0, Landroidx/preference/Preference;->r:Ljava/lang/String;"
     if source.count(target) != 1:
-        raise ValueError("Unexpected video option dialog in rfl.smali")
+        raise ValueError("Unexpected option dialog in rfl.smali")
     with open(path, "w", encoding="utf-8") as f:
         f.write(source.replace(target, target.replace("\n\n", f"\n\n{hook}\n\n", 1), 1))
+
+
+def patch_raw_format_switch():
+    # Both managed switch styles use rds. Keep the existing string values used by DNG saving.
+    path = os.path.join(APKTOOL_DIR, "smali", "rds.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    if ":cond_stock_raw_format" in source:
+        return
+
+    raw_key = """    const-string v0, "pref_camera_raw_compression_key"
+
+    invoke-virtual {v0, p1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_stock_raw_format
+
+"""
+    helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    for method, instructions in (
+        ("j(Ljava/lang/String;Z)V\n    .locals 4", f"""    invoke-static {{p2}}, {helper}->setUncompressedRaw(Z)V
+
+    return-void"""),
+        ("k(Ljava/lang/String;)Z\n    .locals 1", f"""    const/4 v0, 0x1
+
+    invoke-static {{v0}}, {helper}->filterCompressDng(Z)Z
+
+    move-result v0
+
+    xor-int/lit8 v0, v0, 0x1
+
+    return v0"""),
+    ):
+        target = f".method public final {method}\n\n"
+        if source.count(target) != 1:
+            raise ValueError(f"Unexpected RAW format switch method in rds.smali: {method}")
+        source = source.replace(target, f"{target}{raw_key}{instructions}\n\n    :cond_stock_raw_format\n", 1)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source)
 
 
 def patch_image_quality_preferences():
     print("[*] Patching advanced photo and video preferences...")
     patch_image_quality_strings()
-    patch_video_option_descriptions()
+    patch_option_descriptions()
+    patch_raw_format_switch()
 
     # 2. Inject arrays into arrays.xml
     arrays_path = os.path.join(APKTOOL_DIR, "res", "values", "arrays.xml")
     if os.path.exists(arrays_path):
         with open(arrays_path, "r", encoding="utf-8") as f:
             content = f.read()
-        photo_arrays = """    <string-array name="pref_camera_raw_compression_entries">
-        <item>@string/pref_camera_raw_compression_entry_uncompressed</item>
-        <item>@string/pref_camera_raw_compression_entry_compressed</item>
+        photo_arrays = """    <string-array name="pref_camera_jpeg_quality_entries">
+        <item>@string/pref_camera_jpeg_quality_entry_100</item>
+        <item>@string/pref_camera_jpeg_quality_entry_98</item>
+        <item>@string/pref_camera_jpeg_quality_entry_95</item>
     </string-array>
-    <string-array name="pref_camera_raw_compression_entrydescriptions">
-        <item>@string/pref_camera_raw_compression_entry_uncompressed_desc</item>
-        <item>@string/pref_camera_raw_compression_entry_compressed_desc</item>
+    <string-array name="pref_camera_jpeg_quality_entrydescriptions">
+        <item>@string/pref_camera_jpeg_quality_entry_100_desc</item>
+        <item>@string/pref_camera_jpeg_quality_entry_98_desc</item>
+        <item>@string/pref_camera_jpeg_quality_entry_95_desc</item>
     </string-array>
-    <string-array name="pref_camera_raw_compression_entryvalues">
-        <item>uncompressed</item>
-        <item>compressed</item>
+    <string-array name="pref_camera_jpeg_quality_entryvalues">
+        <item>100</item>
+        <item>98</item>
+        <item>95</item>
+    </string-array>
+    <string-array name="pref_camera_noise_reduction_entries">
+        <item>@string/pref_camera_noise_reduction_entry_stock</item>
+        <item>@string/pref_camera_noise_reduction_entry_minimal</item>
+        <item>@string/pref_camera_noise_reduction_entry_off</item>
+    </string-array>
+    <string-array name="pref_camera_noise_reduction_entrydescriptions">
+        <item>@string/pref_camera_noise_reduction_entry_stock_desc</item>
+        <item>@string/pref_camera_noise_reduction_entry_minimal_desc</item>
+        <item>@string/pref_camera_noise_reduction_entry_off_desc</item>
+    </string-array>
+    <string-array name="pref_camera_noise_reduction_entryvalues">
+        <item>stock</item>
+        <item>minimal</item>
+        <item>off</item>
     </string-array>
     <string-array name="pref_camera_sharpness_entries">
         <item>@string/pref_camera_sharpness_entry_standard</item>
@@ -12588,7 +12663,6 @@ def patch_image_quality_preferences():
         updated = content
         for key, value in (
             ("pref_camera_sharpness_key", "standard"),
-            ("pref_camera_raw_compression_key", "compressed"),
             ("pref_camera_raw_separate_folder_key", "false"),
         ):
             updated = re.sub(
@@ -12596,6 +12670,19 @@ def patch_image_quality_preferences():
                 lambda match: match[1] + value + match[2],
                 updated,
             )
+        if layout == "camera_gm3_preferences.xml":
+            widget = "ManagedSwitchPreferenceCompat"
+            layout_attr = ""
+        else:
+            widget = "ManagedSwitchPreference"
+            layout_attr = ' android:layout="@layout/preference_with_margin"'
+        raw_switch = (
+            f'<com.google.android.apps.camera.ui.preference.{widget} '
+            f'android:icon="@drawable/gs_raw_on_vd_theme_24"{layout_attr} '
+            'android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" '
+            'android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />'
+        )
+        updated = re.sub(r'<[^<>]+android:key="pref_camera_raw_compression_key"[^<>]*/>', raw_switch, updated)
         if updated != content:
             with open(path, "w", encoding="utf-8") as f:
                 f.write(updated)
@@ -12611,7 +12698,7 @@ def patch_image_quality_preferences():
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </androidx.preference.PreferenceCategory>"""
             content = content.replace('<androidx.preference.PreferenceCategory android:title="@string/mode_video"', f'{extra_gm3}\n    <androidx.preference.PreferenceCategory android:title="@string/mode_video"')
@@ -12665,7 +12752,7 @@ def patch_image_quality_preferences():
         <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <ListPreference android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
-        <ListPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:entries="@array/pref_camera_raw_compression_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="%s" android:order="5" android:defaultValue="compressed" android:entryValues="@array/pref_camera_raw_compression_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_separate_folder_title" android:key="pref_camera_raw_separate_folder_key" android:summary="@string/pref_camera_raw_separate_folder_summary" android:order="6" android:defaultValue="false" />
     </PreferenceCategory>"""
             content = content.replace('<PreferenceCategory android:title="@string/mode_video"', f'{extra_cam}\n    <PreferenceCategory android:title="@string/mode_video"')
