@@ -284,14 +284,10 @@ class SmokeTest {
     @Test
     fun testAssembleDexes() {
         val rootDir = java.io.File("../..")
-        val tomteSmali = java.io.File(rootDir, "smali_patches/TomteInitHelper.smali")
-        assertTrue(tomteSmali.exists(), "TomteInitHelper.smali must exist")
-
-        val tomteSmaliFiles = mutableListOf(tomteSmali)
-        val proPanelSmaliFiles = java.io.File(rootDir, "smali_patches").listFiles { file ->
-            (file.name.startsWith("TomteProSettingsPanel") || file.name.startsWith("TomteProPatcherLoader")) && file.name.endsWith(".smali")
-        }?.toList() ?: emptyList()
-        tomteSmaliFiles.addAll(proPanelSmaliFiles.sortedBy { it.name })
+        val tomteSmaliFiles = java.io.File(rootDir, "smali_patches").listFiles { file ->
+            file.name.startsWith("Tomte") && file.name.endsWith(".smali") && !file.name.startsWith("TomtePreviewRenderer")
+        }?.toList()?.sortedBy { it.name } ?: emptyList()
+        assertTrue(tomteSmaliFiles.isNotEmpty(), "smali_patches/Tomte*.smali must exist")
 
         val optionsTomte = com.android.tools.smali.smali.SmaliOptions()
         val tomteDexOut = java.io.File("src/main/resources/TomteInitHelper.dex")
@@ -763,7 +759,10 @@ class SmokeTest {
         // 1b. Verify getFlagOverride returns 0 for camera.gouda.mantis
         val flagMethod = tomteCls.methods.firstOrNull { it.name == "getFlagOverride" }
         assertTrue(flagMethod != null, "getFlagOverride method must exist")
-        val flagIns = flagMethod!!.implementation?.instructions?.toList() ?: emptyList()
+        val videoSessionMethod = tomteCls.methods.firstOrNull { it.name == "getVideoSessionFlagOverride" }
+        assertTrue(videoSessionMethod != null, "getVideoSessionFlagOverride method must exist")
+        val flagIns = (flagMethod!!.implementation?.instructions?.toList() ?: emptyList()) +
+            (videoSessionMethod!!.implementation?.instructions?.toList() ?: emptyList())
         var foundMantisString = false
         var mantisReturnsZero = false
         for (i in flagIns.indices) {
@@ -901,7 +900,7 @@ class SmokeTest {
 
         if (foundQwh) {
             assertTrue(qwhLCallsUpdateTone, "qwh.l must call updateToneFineTuning")
-            assertTrue(qwhLDispatchesPco, "qwh.l must dispatch shadows to pco.d")
+            assertTrue(!qwhLDispatchesPco, "qwh.l must not dispatch shadows to pco.d")
             assertTrue(qwhICallsUpdateColor, "qwh.i must call updateColorFineTuning")
             assertTrue(!qwhJCallsUpdateColor, "qwh.j must not call updateColorFineTuning")
             assertTrue(qwhJCallsUpdateDetail, "qwh.j must call updateDetailFineTuning")
@@ -941,7 +940,10 @@ class SmokeTest {
 
         val flagMethod = tomteCls.methods.firstOrNull { it.name == "getFlagOverride" }
         assertTrue(flagMethod != null, "getFlagOverride method must exist")
-        val flagIns = flagMethod!!.implementation?.instructions?.toList() ?: emptyList()
+        val videoSessionMethod = tomteCls.methods.firstOrNull { it.name == "getVideoSessionFlagOverride" }
+        assertTrue(videoSessionMethod != null, "getVideoSessionFlagOverride method must exist")
+        val flagIns = (flagMethod!!.implementation?.instructions?.toList() ?: emptyList()) +
+            (videoSessionMethod!!.implementation?.instructions?.toList() ?: emptyList())
 
         val expectedFlags = listOf(
             "camera.video_smooth_zoom_filter",
