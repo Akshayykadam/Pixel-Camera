@@ -378,7 +378,28 @@ def patch_vku_smali():
 
     content = replace_method(content, "l()Z", "const/4 v0, 0x1\n\n    return v0")
     content = replace_method(content, "q()Z", "const/4 v0, 0x1\n\n    return v0")
-    content = replace_method(content, "f()Z", "invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z\n\n    move-result v0\n\n    return v0")
+    hdr60_device_check = """invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isPixel10Family()Z
+
+    move-result v0
+
+    if-nez v0, :stock_hdr60
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
+
+    move-result v0
+
+    return v0
+
+    :stock_hdr60
+    iget-boolean v0, p0, Lvku;->Z:Z
+
+    if-nez v0, :return_hdr60
+
+    iget-boolean v0, p0, Lvku;->aa:Z
+
+    :return_hdr60
+    return v0"""
+    content = replace_method(content, "f()Z", hdr60_device_check)
 
     # Ensure e()Z checks T (Pixel 10 base), U (Pixel 10 Pro XL), and V (Pixel 10 Pro)
     e_code = """iget-boolean v0, p0, Lvku;->T:Z
@@ -409,7 +430,7 @@ def patch_vku_smali():
 
     with open(vku_path, "w", encoding="utf-8") as f:
         f.write(content)
-    print("    [+] vku.smali patched: l(), q(), f() return true; e() checks T, U, V (Pixel 10 family recognized).")
+    print("    [+] vku.smali patched: standalone eligibility and stock Pixel 10 video capabilities.")
 
 def patch_ksf_smali():
     print("[*] Patching ksf.smali (Gouda flags, Mantis, Looks, Segmenter model interception, was klm)...")
@@ -930,164 +951,13 @@ def patch_ksf_smali():
     return v0
 
     :cond_check_video_prewarm
-    const-string v1, "camera.video_prewarm"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoSessionFlagOverride(Ljava/lang/String;)I
 
     move-result v1
 
-    if-eqz v1, :cond_check_camcorder_scalable_vpipe
+    if-ltz v1, :cond_check_raw_separate_folder
 
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_scalable_vpipe
-    const-string v1, "camcorder.scalable_vpipe"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_surface_share
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_surface_share
-    const-string v1, "camcorder.surface_share"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_peregrine
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_peregrine
-    const-string v1, "camcorder.peregrine"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_osprey
-
-    const/4 v0, 0x0
-
-    return v0
-
-    :cond_check_camcorder_osprey
-    const-string v1, "camcorder.osprey"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_stokes_dyn
-
-    const/4 v0, 0x0
-
-    return v0
-
-    :cond_check_camcorder_stokes_dyn
-    const-string v1, "camcorder.stokes_dyn"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_4k60fps
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_4k60fps
-    const-string v1, "camcorder.4k60fps"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_glimmerix
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_glimmerix
-    const-string v1, "camcorder.glimmerix"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_halifax
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
-
-    move-result v0
-
-    return v0
-
-    :cond_check_camcorder_halifax
-    const-string v1, "camcorder.halifax"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_amethyst
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
-
-    move-result v0
-
-    return v0
-
-    :cond_check_camcorder_amethyst
-    const-string v1, "camcorder.amethyst"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_amethyst_opt
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_amethyst_opt
-    const-string v1, "camcorder.amethyst_opt"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_camcorder_zenthoria
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_zenthoria
-    const-string v1, "camcorder.zenthoria"
-
-    invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v1
-
-    if-eqz v1, :cond_check_raw_separate_folder
-
-    const/4 v0, 0x1
-
-    return v0
+    return v1
 
     :cond_check_raw_separate_folder
     const-string v1, "enable_camera_raw_folder_burst"
@@ -1194,6 +1064,8 @@ def patch_ksf_smali():
                 "camcorder.24fps",
                 "camera.video_smooth_zoom_filter",
                 "camera.video_smooth_zoom_spring",
+            ]
+            video_session_flags = [
                 "camera.video_prewarm",
                 "camcorder.scalable_vpipe",
                 "camcorder.surface_share",
@@ -1205,9 +1077,17 @@ def patch_ksf_smali():
                 "camcorder.amethyst_opt",
                 "camcorder.zenthoria",
             ]
+            flags_x += video_session_flags
             chain_x = ""
             for idx, flag in enumerate(flags_x):
                 next_label = f"cond_check_creator_x_{idx+1}" if idx+1 < len(flags_x) else "cond_check_orig_x"
+                stock_video_check = """
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isPixel10Family()Z
+
+    move-result v1
+
+    if-nez v1, :cond_check_orig_x
+""" if flag in video_session_flags else ""
                 chain_x += f"""    const-string v1, "{flag}"
 
     invoke-virtual {{v0, v1}}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
@@ -1215,7 +1095,7 @@ def patch_ksf_smali():
     move-result v1
 
     if-eqz v1, :{next_label}
-
+{stock_video_check}
     const/4 v0, 0x1
 
     return v0

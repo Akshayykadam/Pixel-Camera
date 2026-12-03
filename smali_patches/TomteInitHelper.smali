@@ -2948,19 +2948,7 @@
 
     move-result v1
 
-    if-eqz v1, :cond_60fps_p10
-
-    const/4 v0, 0x1
-
-    return v0
-
-    # Pixel 10 family
-    :cond_60fps_p10
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isPixel10Family()Z
-
-    move-result v0
-
-    if-eqz v0, :cond_60fps_ret_false
+    if-eqz v1, :cond_60fps_ret_false
 
     const/4 v0, 0x1
 
@@ -6281,6 +6269,181 @@
     return-object v0
 .end method
 
+.method public static getVideoSessionFlagOverride(Ljava/lang/String;)I
+    .locals 1
+
+    # Keep the native Pixel 10 stream topology and dynamic-range negotiation.
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isPixel10Family()Z
+
+    move-result v0
+
+    if-nez v0, :cond_stock_video_session
+
+    const-string v0, "camera.video_prewarm"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_scalable_vpipe
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_scalable_vpipe
+    const-string v0, "camcorder.scalable_vpipe"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_surface_share
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_surface_share
+    const-string v0, "camcorder.surface_share"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_peregrine
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_peregrine
+    const-string v0, "camcorder.peregrine"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_osprey
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_check_camcorder_osprey
+    const-string v0, "camcorder.osprey"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_stokes_dyn
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_check_camcorder_stokes_dyn
+    const-string v0, "camcorder.stokes_dyn"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_4k60fps
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_4k60fps
+    const-string v0, "camcorder.4k60fps"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_glimmerix
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_glimmerix
+    const-string v0, "camcorder.glimmerix"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_halifax
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
+
+    move-result v0
+
+    return v0
+
+    :cond_check_camcorder_halifax
+    const-string v0, "camcorder.halifax"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_amethyst
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
+
+    move-result v0
+
+    return v0
+
+    :cond_check_camcorder_amethyst
+    const-string v0, "camcorder.amethyst"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_amethyst_opt
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_amethyst_opt
+    const-string v0, "camcorder.amethyst_opt"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_check_camcorder_zenthoria
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_check_camcorder_zenthoria
+    const-string v0, "camcorder.zenthoria"
+
+    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_stock_video_session
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_stock_video_session
+    const/4 v0, -0x1
+
+    return v0
+.end method
+
 .method public static getFlagOverride(Ljava/lang/String;)I
     .locals 2
 
@@ -6955,162 +7118,11 @@
     return v0
 
     :cond_check_video_prewarm
-    const-string v0, "camera.video_prewarm"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getVideoSessionFlagOverride(Ljava/lang/String;)I
 
     move-result v0
 
-    if-eqz v0, :cond_check_camcorder_scalable_vpipe
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_scalable_vpipe
-    const-string v0, "camcorder.scalable_vpipe"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_surface_share
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_surface_share
-    const-string v0, "camcorder.surface_share"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_peregrine
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_peregrine
-    const-string v0, "camcorder.peregrine"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_osprey
-
-    const/4 v0, 0x0
-
-    return v0
-
-    :cond_check_camcorder_osprey
-    const-string v0, "camcorder.osprey"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_stokes_dyn
-
-    const/4 v0, 0x0
-
-    return v0
-
-    :cond_check_camcorder_stokes_dyn
-    const-string v0, "camcorder.stokes_dyn"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_4k60fps
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_4k60fps
-    const-string v0, "camcorder.4k60fps"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_glimmerix
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_glimmerix
-    const-string v0, "camcorder.glimmerix"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_halifax
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
-
-    move-result v0
-
-    return v0
-
-    :cond_check_camcorder_halifax
-    const-string v0, "camcorder.halifax"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_amethyst
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is60FpsHdrSupported()Z
-
-    move-result v0
-
-    return v0
-
-    :cond_check_camcorder_amethyst
-    const-string v0, "camcorder.amethyst"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_amethyst_opt
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_amethyst_opt
-    const-string v0, "camcorder.amethyst_opt"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_camcorder_zenthoria
-
-    const/4 v0, 0x1
-
-    return v0
-
-    :cond_check_camcorder_zenthoria
-    const-string v0, "camcorder.zenthoria"
-
-    invoke-virtual {p0, v0}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_check_raw_separate_folder
-
-    const/4 v0, 0x1
+    if-ltz v0, :cond_check_raw_separate_folder
 
     return v0
 
