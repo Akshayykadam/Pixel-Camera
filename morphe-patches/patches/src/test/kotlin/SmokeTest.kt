@@ -346,6 +346,9 @@ class SmokeTest {
             java.io.File(rootDir, "apktool_full/smali_classes2/oaj.smali"),
             java.io.File(rootDir, "apktool_full/smali/pco.smali"),
             java.io.File(rootDir, "apktool_full/smali/oak.smali"),
+            java.io.File(rootDir, "apktool_full/smali/oal.smali"),
+            java.io.File(rootDir, "apktool_full/smali/oao.smali"),
+            java.io.File(rootDir, "apktool_full/smali/oar.smali"),
             java.io.File(rootDir, "apktool_full/smali/oau.smali"),
             java.io.File(rootDir, "apktool_full/smali/plh.smali"),
             java.io.File(rootDir, "apktool_full/smali/pin.smali"),
@@ -356,7 +359,11 @@ class SmokeTest {
             java.io.File(rootDir, "apktool_full/smali_classes2/pul.smali"),
             java.io.File(rootDir, "apktool_full/smali/pzq.smali"),
             java.io.File(rootDir, "apktool_full/smali_classes2/poo.smali"),
-            java.io.File(rootDir, "apktool_full/smali/pqs.smali")
+            java.io.File(rootDir, "apktool_full/smali/pqs.smali"),
+            java.io.File(rootDir, "apktool_full/smali_classes2/qrg.smali"),
+            java.io.File(rootDir, "apktool_full/smali/nia.smali"),
+            java.io.File(rootDir, "apktool_full/smali/lts.smali"),
+            java.io.File(rootDir, "apktool_full/smali/pzj.smali")
         ).filter { it.exists() }
 
         if (quickAccessSmaliFiles.isNotEmpty()) {
@@ -377,7 +384,9 @@ class SmokeTest {
         assertTrue(dexFile.exists(), "QuickAccessControllers.dex must exist")
         val dex = com.android.tools.smali.dexlib2.DexFileFactory.loadDexFile(dexFile, com.android.tools.smali.dexlib2.Opcodes.getDefault())
         val expectedClasses = listOf(
-            "Loaj;", "Lpco;", "Loak;", "Loau;", "Lplh;", "Lpin;", "Lkfc;", "Lpuu;", "Lpuo;", "Lpua;", "Lpul;"
+            "Loaj;", "Lpco;", "Loak;", "Loal;", "Loao;", "Loar;", "Loau;",
+            "Lplh;", "Lpin;", "Lkfc;", "Lpuu;", "Lpuo;", "Lpua;", "Lpul;",
+            "Lqrg;", "Lnia;", "Llts;", "Lpzj;"
         )
         for (className in expectedClasses) {
             val cls = dex.classes.firstOrNull { it.type == className }
