@@ -24,7 +24,7 @@ Official Morphe Patch definitions to unlock Google Pixel 11 **Camera Looks**, **
 [Morphe](https://morphe.software) is an open-source Android app modification framework. Instead of downloading multi-gigabyte pre-compiled APKs from third parties, Morphe allows users to patch clean, official APKs **directly on their Android device or PC** using lightweight patch bundles (`.mpp`).
 
 ### Key Benefits:
-- 🚀 **Tiny Download**: The patch package is only a few kilobytes (no 1.5 GB downloads).
+- 🚀 **Patch Download**. The patch is smaller than the prebuilt APK. Its size depends on the files needed to apply the changes.
 - 🔒 **Zero Malware / Tampering Risk**: You download the official base APK directly from APKMirror and patch it on your own device.
 - ⚖️ **100% Legal & Open Source**: Distributes only bytecode recipes, no proprietary Google binaries.
 
@@ -34,7 +34,7 @@ Official Morphe Patch definitions to unlock Google Pixel 11 **Camera Looks**, **
 
 | Patch Name | Type | Implementation | Description |
 | :--- | :---: | :--- | :--- |
-| **Camera Looks Backport** | `BytecodePatch` | [`CameraLooksPatch.kt`](patches/src/main/kotlin/app/morphe/patches/pixelcamera/looks/CameraLooksPatch.kt) | Unlocks 13 hardware-gated Camera Looks (Sauce/Tomte) across Tensor G1–G5 and fixes photo saving. |
+| **Camera Looks Backport** | `BytecodePatch` | [`CameraLooksPatch.kt`](patches/src/main/kotlin/app/morphe/patches/pixelcamera/looks/CameraLooksPatch.kt) | Unlocks 10 hardware-gated Camera Looks (Sauce/Tomte) across Tensor G1–G5 and fixes photo saving. |
 | **Viewfinder Quick Access** | `BytecodePatch` | [`QuickAccessPatch.kt`](patches/src/main/kotlin/app/morphe/patches/pixelcamera/quickaccess/QuickAccessPatch.kt) | Enables customizable Left/Right viewfinder quick-access slots, interactive Dual/Single EV sliders, and mode-aware sync. |
 | **10x Viewfinder Quick Zoom** | `BytecodePatch` | [`TelephotoPortraitAndZoomPatch.kt`](patches/src/main/kotlin/app/morphe/patches/pixelcamera/portrait/TelephotoPortraitAndZoomPatch.kt) | Discrete 10x zoom on Photo mode, dynamic 1x focal cycling (1.0x -> 1.2x -> 1.5x), and automatic focal memory. |
 | **Permanent Portrait Mode Fix** | `BytecodePatch` | [`PortraitModeFixPatch.kt`](patches/src/main/kotlin/app/morphe/patches/pixelcamera/portrait/PortraitModeFixPatch.kt) | Preserves native portrait depth and matting selection and enables the P23-compatible CPU panoptic model for non-human subjects. |
@@ -126,6 +126,38 @@ Because Morphe patches run in an unprivileged `untrusted_app` SELinux context on
 ---
 
 ## 🛠️ How to Build the `.mpp` Package (For Developers)
+
+### Complete 1.1.5 build
+
+The `Pixel Camera 1.1.5` parity bundle installs as
+`com.google.android.GoogleCamera.morphe`. It applies the camera code,
+resources, native changes, and model assets from the tested 1.1.5 build in one
+Morphe patch. Select this patch by itself with the complete stock Pixel Camera
+`11.1.040.982810059.19` APKM.
+
+First run `python3 parity/prepare_reference.py --decoded ../apktool_full --output-dir ../build/morphe-reference`
+from the `morphe-patches` directory. This builds the `.morphe` reference from the
+decoded standalone 1.1.5 tree. Then use `python3 parity/build_bundle.py build --help`.
+Supply the stock APKM, that reference APK, and the local Morphe, Kotlin, and
+Android SDK tool paths. The generator also accepts an APK already merged by
+Morphe.
+
+Run Morphe on the stock APKM with the generated `.mpp`. Verify the result with
+`python3 parity/build_bundle.py compare --signed-apk <reference> --patched-apk <result>`.
+The comparison checks the file contents and confirms that entries stored
+uncompressed in the reference remain stored. The Morphe build enables native
+library extraction because Morphe may align ZIP entries to 4 KB. This preserves
+the tested native library bytes and allows devices with 16 KB pages to load
+them. Morphe applies its own signing key when it signs the output. Use
+`--signed-output` with `compare` if the APK signer regenerates prefetch offsets.
+
+The generated local parity bundle includes supplemental files from the
+reference APK that are absent from the stock APKM. Camera model assets account
+for most of the download, followed by rebuilt camera code and resources. The
+bundle supplies the complete compiled resource tree because Morphe versions can
+assign different paths to the same resources. It reuses matching non-resource
+files from the stock APKM and verifies their checksums when patching. Keep the
+generated payload out of the modular patch source tree.
 
 ### Prerequisites:
 * Java JDK 17+
