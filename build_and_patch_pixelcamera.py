@@ -22,6 +22,7 @@ import subprocess
 import re
 import struct
 import tempfile
+from pathlib import Path
 
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 APKTOOL_DIR = os.path.join(ROOT_DIR, "apktool_full")
@@ -206,6 +207,89 @@ def patch_manifest():
         print(f"    [+] apktool.yml: minSdkVersion=30, targetSdkVersion=35.")
         if added_count:
             print(f"    [+] apktool.yml: Added {added_count} explicit asset paths to doNotCompress (apktool 3.0.3 bug workaround).")
+
+def patch_view_thread_diagnostics():
+    smali_dir = Path(APKTOOL_DIR) / "smali"
+    diagnostics = smali_dir / "urd.smali"
+    listener = smali_dir / "wqs.smali"
+    source = diagnostics.read_text(encoding="utf-8")
+    listener_source = listener.read_text(encoding="utf-8")
+    helper = "Lwqs;->registerViewThreadListener(Lwqu;)V"
+    if helper in source:
+        return
+
+    start = source.index(".method public constructor <init>(Landroid/content/Context;Lwqu;)V")
+    end = source.index(".end method", start)
+    constructor = source[start:end]
+    register = "    iget-object p0, p2, Lwqu;->b:Landroid/view/View$CalledFromWrongThreadListener;"
+    listener_start = constructor.index(register)
+    listener_code = constructor[listener_start:]
+    isolated_code = re.sub(r"\bp0\b", "v0", listener_code)
+    isolated_code = re.sub(r"\bp2\b", "p0", isolated_code)
+
+    # The diagnostic listener exists on API 37+. Keep the lifecycle and component callbacks on all versions.
+    guarded = f"""    sget p0, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 p1, 0x25
+    if-lt p0, p1, :tomte_view_thread_done
+
+    invoke-static {{p2}}, {helper}
+
+    :tomte_view_thread_done
+    return-void
+"""
+    listener.write_text(
+        listener_source + "\n.method public static registerViewThreadListener(Lwqu;)V\n"
+        + "    .locals 1\n\n" + isolated_code + ".end method\n",
+        encoding="utf-8",
+    )
+    diagnostics.write_text(source[:start] + constructor[:listener_start] + guarded + source[end:], encoding="utf-8")
+
+
+def patch_camera2_platform_compatibility():
+    root = Path(APKTOOL_DIR)
+    helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    readers = root / "smali" / "yk.smali"
+    source = readers.read_text(encoding="utf-8")
+    factory = f"{helper}->newMultiResolutionReader(Ljava/util/Collection;IILjava/lang/Long;Z)Landroid/hardware/camera2/MultiResolutionImageReader;"
+    if factory not in source:
+        start = source.index("    new-instance v12, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;")
+        result = "    move-result-object v18"
+        end = source.index(result, start) + len(result)
+        reader_setup = f"""    move-object/from16 v15, v21
+    move/from16 v12, p3
+    invoke-static {{v6, v9, v3, v15, v12}}, {factory}
+    move-result-object v18"""
+        readers.write_text(source[:start] + reader_setup + source[end:], encoding="utf-8")
+
+    additional_results_key = "Landroid/hardware/camera2/CaptureRequest$Key;"
+    stock = f"    sget-object p0, Landroid/hardware/camera2/CaptureRequest;->LOGICAL_MULTI_CAMERA_ADDITIONAL_RESULTS:{additional_results_key}"
+    key = f"{helper}->getAdditionalCameraResultsKey(){additional_results_key}"
+    provider = root / "smali_classes2" / "wf.smali"
+    source = provider.read_text(encoding="utf-8")
+    if key not in source:
+        start = source.index(stock)
+        end = source.index("    return-object p0", start) + len("    return-object p0")
+        request = f"""    invoke-static {{}}, {key}
+    move-result-object p0
+    if-nez p0, :tomte_additional_results
+    invoke-static {{}}, Lrdb;->n()Lpfy;
+    move-result-object p0
+    return-object p0
+
+    :tomte_additional_results
+""" + source[start + len(stock):end].lstrip("\n")
+        provider.write_text(source[:start] + request + source[end:], encoding="utf-8")
+
+    raw_requests = root / "smali_classes2" / "ipn.smali"
+    source = raw_requests.read_text(encoding="utf-8")
+    if key not in source:
+        if source.count(stock) != 1:
+            raise ValueError("Unexpected additional camera results in ipn.smali")
+        request = f"""    invoke-static {{}}, {key}
+    move-result-object p0
+    if-eqz p0, :goto_1"""
+        raw_requests.write_text(source.replace(stock, request, 1), encoding="utf-8")
+
 
 def patch_app_name():
     print("[*] Setting app label to 'Pixel Camera' with comprehensive international localization...")
@@ -7856,6 +7940,100 @@ def patch_kgs_smali():
         f.write(content)
     print("    [+] kgs.smali: 10x button added for Pixel 9 Pro Fold across all modes.")
 
+def patch_front_photo_hdr_burst():
+    path = os.path.join(APKTOOL_DIR, "smali", "pjs.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+
+    legacy_hook = """    iget-object v0, p0, Lpjs;->d:Lpkg;
+
+    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->selectFrontPhotoCapture(Lpfl;Lpkg;)Lpfl;
+
+    move-result-object p1
+
+"""
+    if "tomteHasBufferedSelfies:Z" in source:
+        return
+    source = source.replace(legacy_hook, "", 1)
+    hook = """    iget-boolean v0, p0, Lpjs;->tomteHasBufferedSelfies:Z
+
+    if-nez v0, :tomte_capture_mode_selected
+
+""" + legacy_hook + "    :tomte_capture_mode_selected\n"
+    target = """    check-cast p1, Lpfl;
+
+    invoke-virtual {p1}, Lpfl;->ordinal()I"""
+    if source.count(target) != 1:
+        raise ValueError("Unexpected Photo capture mode selection in pjs.smali")
+    with open(path, "w", encoding="utf-8") as f:
+        source = source.replace("# instance fields\n", "# instance fields\n.field public tomteHasBufferedSelfies:Z\n\n", 1)
+        f.write(source.replace(target, target.replace("    invoke-virtual", hook + "    invoke-virtual"), 1))
+
+
+def patch_buffered_selfie_capture():
+    smali_dir = Path(APKTOOL_DIR) / "smali"
+    factory = smali_dir / "jvk.smali"
+    factory_source = factory.read_text(encoding="utf-8")
+    classic_method = "tomteClassicZsl(Ljava/util/Set;Lpkg;)Lpkg;"
+    if classic_method not in factory_source:
+        start = factory_source.index(".method public final e(Ljava/util/Set;Lpkg;)Lpkg;")
+        end = factory_source.index(".end method", start)
+        method = factory_source[start:end]
+        classic_start = method.index("    :cond_0\n    move-object v1, p1\n")
+        classic_body = method[classic_start + len("    :cond_0\n"):]
+        call = f"""    :cond_0
+    invoke-virtual {{p0, p1, p2}}, Ljvk;->{classic_method}
+    move-result-object v0
+    return-object v0
+"""
+        classic = f".method public final {classic_method}\n    .locals 11\n\n{classic_body}"
+        factory_source = factory_source[:start] + method[:classic_start] + call + ".end method\n\n" + classic + factory_source[end:]
+        factory.write_text(factory_source, encoding="utf-8")
+
+    graph = smali_dir / "plw.smali"
+    graph_source = graph.read_text(encoding="utf-8")
+    if classic_method in graph_source:
+        return
+    construct_burst = """    invoke-virtual {v2, v15, v9, v4}, Lpwq;->a(Lpsy;Lpuy;Lqex;)Lpwp;
+
+    move-result-object v4
+
+"""
+    construct_zsl = """    invoke-virtual {v3, v0, v6}, Ljvk;->e(Ljava/util/Set;Lpkg;)Lpkg;
+
+    move-result-object v0"""
+    selector = "    invoke-direct/range {v3 .. v10}, Lpjs;-><init>(Lurt;Lpkg;Lpkg;Lpkg;Lpkg;Lpkg;Lpkg;)V"
+    if any(graph_source.count(anchor) != 1 for anchor in (construct_burst, construct_zsl, selector)):
+        raise ValueError("Unexpected Photo capture command construction in plw.smali")
+    wrap = f"""    invoke-virtual {{v3, v0, v6}}, Ljvk;->e(Ljava/util/Set;Lpkg;)Lpkg;
+    move-result-object v6
+
+    invoke-virtual {{v3, v0, v4}}, Ljvk;->{classic_method}
+    move-result-object v0
+
+    invoke-static {{v6, v0}}, Lcom/google/android/patch/cameralooks/TomteFrontPhotoZsl;->wrap(Lpkg;Lpkg;)Lpkg;
+    move-result-object v0"""
+    graph_source = graph_source.replace(construct_burst, "", 1).replace(construct_zsl, construct_burst + wrap, 1)
+    graph_source = graph_source.replace(selector, selector + "\n\n    const/4 v5, 0x1\n    iput-boolean v5, v3, Lpjs;->tomteHasBufferedSelfies:Z", 1)
+    graph.write_text(graph_source, encoding="utf-8")
+
+
+def patch_front_photo_burst_timing():
+    path = os.path.join(APKTOOL_DIR, "smali", "mtt.smali")
+    with open(path, encoding="utf-8") as f:
+        source = f.read()
+    hook = "    invoke-static {v6, v8}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->shortenFrontPhotoBurst(Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;Lmqj;)V"
+    if hook in source:
+        return
+    target = """    invoke-virtual {v8}, Lmqj;->a()Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;
+
+    move-result-object v6"""
+    if source.count(target) != 1:
+        raise ValueError("Unexpected still capture burst options in mtt.smali")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(source.replace(target, f"{target}\n\n{hook}", 1))
+
+
 def patch_fixed_video_frame_rate():
     path = os.path.join(APKTOOL_DIR, "smali_classes2", "jbw.smali")
     with open(path, encoding="utf-8") as f:
@@ -13888,6 +14066,8 @@ def main():
     clear_apktool_build_cache()
     patch_manifest()
     patch_app_name()
+    patch_view_thread_diagnostics()
+    patch_camera2_platform_compatibility()
     patch_vku_smali()
     patch_gei_smali()
     patch_viewfinder_and_hires_fix()
@@ -13945,6 +14125,9 @@ def main():
     patch_nzr_and_mpd_smali()
     patch_zoom_controllers()
     patch_video_zoom_animation()
+    patch_front_photo_hdr_burst()
+    patch_buffered_selfie_capture()
+    patch_front_photo_burst_timing()
     patch_fixed_video_frame_rate()
     patch_telephoto_portrait_5x()
     patch_shutter_readiness()

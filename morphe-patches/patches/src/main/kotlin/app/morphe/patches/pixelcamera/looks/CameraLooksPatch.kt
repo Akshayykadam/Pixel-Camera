@@ -3,11 +3,15 @@ package app.morphe.patches.pixelcamera.looks
 import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
 import app.morphe.patcher.extensions.InstructionExtensions.removeInstructions
 import app.morphe.patcher.patch.bytecodePatch
+import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
+import app.morphe.patcher.util.proxy.mutableTypes.MutableField
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
 import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstructions
 import app.morphe.patches.pixelcamera.PixelCameraPatchUtils
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.builder.MutableMethodImplementation
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction20t
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction31i
@@ -17,6 +21,111 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.immutable.ImmutableField
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
+
+private fun patchViewThreadDiagnostics(diagnostics: MutableClass?, listener: MutableClass?) {
+    val listenerType = "Landroid/view/View\$CalledFromWrongThreadListener;"
+    val constructor = checkNotNull(diagnostics).methods.single {
+        it.name == "<init>" && it.parameterTypes == listOf("Landroid/content/Context;", "Lwqu;")
+    }
+    val code = checkNotNull(constructor.implementation)
+    val firstListenerInstruction = code.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() ==
+            "Lwqu;->b:$listenerType"
+    }
+    check(firstListenerInstruction >= 0 && code.instructions.last().opcode == Opcode.RETURN_VOID) {
+        "Unexpected view-thread diagnostic registration in Lurd;"
+    }
+
+    val listenerClass = checkNotNull(listener)
+    val listenerMethod = MutableMethod(ImmutableMethod(
+        listenerClass.type, "registerViewThreadListener",
+        listOf(ImmutableMethodParameter("Lwqu;", null, null)), "V",
+        AccessFlags.PUBLIC.value or AccessFlags.STATIC.value, null, null, MutableMethodImplementation(2)
+    ))
+    val listenerCode = checkNotNull(listenerMethod.implementation)
+    listenerCode.addInstruction(BuilderInstruction10x(Opcode.RETURN_VOID))
+    listenerMethod.addInstructionsWithLabels(0, """
+        iget-object v0, p0, Lwqu;->b:$listenerType
+        if-nez v0, :done
+        new-instance v0, Lwqs;
+        invoke-direct {v0}, Ljava/lang/Object;-><init>()V
+        iput-object v0, p0, Lwqu;->b:$listenerType
+        invoke-static {v0}, Landroid/view/View;->registerCalledFromWrongThreadListener($listenerType)V
+    """.trimIndent(), ExternalLabel("done", listenerCode.instructions[0]))
+    listenerClass.methods.add(listenerMethod)
+
+    val listenerInstructionCount = code.instructions.lastIndex - firstListenerInstruction
+    constructor.removeInstructions(firstListenerInstruction, listenerInstructionCount)
+    constructor.addInstructionsWithLabels(firstListenerInstruction, """
+        sget p0, Landroid/os/Build${'$'}VERSION;->SDK_INT:I
+        const/16 p1, 0x25
+        if-lt p0, p1, :done
+        invoke-static {p2}, Lwqs;->registerViewThreadListener(Lwqu;)V
+    """.trimIndent(), ExternalLabel("done", code.instructions.last()))
+}
+
+private fun patchCamera2PlatformCompatibility(reader: MutableClass, provider: MutableClass, rawRequests: MutableClass) {
+    val helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    val builder = "Landroid/hardware/camera2/MultiResolutionImageReader\$Builder;"
+    val constructor = reader.methods.single { it.name == "<init>" }
+    val readerCode = checkNotNull(constructor.implementation)
+    val firstBuilderInstruction = readerCode.instructions.indexOfFirst {
+        it.opcode == Opcode.NEW_INSTANCE && (it as? ReferenceInstruction)?.reference?.toString() == builder
+    }
+    val builderResult = readerCode.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() ==
+            "${builder}->build()Landroid/hardware/camera2/MultiResolutionImageReader;"
+    } + 1
+    check(firstBuilderInstruction >= 0 && builderResult > firstBuilderInstruction &&
+        readerCode.instructions[builderResult].opcode == Opcode.MOVE_RESULT_OBJECT) {
+        "Unexpected multi-resolution camera reader setup in Lyk;"
+    }
+    constructor.removeInstructions(firstBuilderInstruction, builderResult - firstBuilderInstruction + 1)
+    """
+        move-object/from16 v15, v21
+        move/from16 v12, p3
+        invoke-static {v6, v9, v3, v15, v12}, $helper->newMultiResolutionReader(Ljava/util/Collection;IILjava/lang/Long;Z)Landroid/hardware/camera2/MultiResolutionImageReader;
+        move-result-object v18
+    """.trimIndent().toInstructions(constructor).forEachIndexed { offset, instruction ->
+        readerCode.addInstruction(firstBuilderInstruction + offset, instruction)
+    }
+
+    val keyType = "Landroid/hardware/camera2/CaptureRequest\$Key;"
+    val stockKey = "Landroid/hardware/camera2/CaptureRequest;->LOGICAL_MULTI_CAMERA_ADDITIONAL_RESULTS:$keyType"
+    val loadKey = "invoke-static {}, $helper->getAdditionalCameraResultsKey()$keyType"
+    val optionalRequest = provider.methods.single { it.name == "a" && it.parameterTypes.isEmpty() }
+    val providerCode = checkNotNull(optionalRequest.implementation)
+    val keyLoad = providerCode.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() == stockKey
+    }
+    check(keyLoad >= 0) { "Missing additional camera result key in Lwf;" }
+    providerCode.replaceInstruction(keyLoad, loadKey.toInstructions(optionalRequest).single())
+    optionalRequest.addInstructionsWithLabels(keyLoad + 1, """
+        move-result-object p0
+        if-nez p0, :supported
+        invoke-static {}, Lrdb;->n()Lpfy;
+        move-result-object p0
+        return-object p0
+    """.trimIndent(), ExternalLabel("supported", providerCode.instructions[keyLoad + 1]))
+
+    val rawRequest = rawRequests.methods.single { it.name == "a" && it.parameterTypes.isEmpty() }
+    val rawCode = checkNotNull(rawRequest.implementation)
+    val rawKeyLoad = rawCode.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() == stockKey
+    }
+    val finishRequests = rawCode.instructions.indexOfLast {
+        (it as? ReferenceInstruction)?.reference?.toString() == "Ladpp;->f()Ljava/util/List;"
+    }
+    check(rawKeyLoad >= 0 && finishRequests > rawKeyLoad) { "Unexpected raw camera request list in Lipn;" }
+    rawCode.replaceInstruction(rawKeyLoad, loadKey.toInstructions(rawRequest).single())
+    rawRequest.addInstructionsWithLabels(rawKeyLoad + 1, """
+        move-result-object p0
+        if-eqz p0, :finish
+    """.trimIndent(), ExternalLabel("finish", rawCode.instructions[finishRequests]))
+}
 
 val cameraLooksPatch = bytecodePatch(
     name = "Camera Looks Backport",
@@ -29,6 +138,12 @@ val cameraLooksPatch = bytecodePatch(
         "com.google.android.GoogleCamera" to setOf("11.1.040.982810059.19")
     )
     execute {
+        patchViewThreadDiagnostics(mutableClassDefByOrNull("Lurd;"), mutableClassDefByOrNull("Lwqs;"))
+        patchCamera2PlatformCompatibility(
+            checkNotNull(mutableClassDefByOrNull("Lyk;")),
+            checkNotNull(mutableClassDefByOrNull("Lwf;")),
+            checkNotNull(mutableClassDefByOrNull("Lipn;"))
+        )
         // ── 1. Hook uyv (device eligibility) ────────────────────────────────────────────
         mutableClassDefByOrNull("Lvku;")?.let { clazz ->
             PixelCameraPatchUtils.forceReturnTrue(clazz, "l")
@@ -317,6 +432,20 @@ val cameraLooksPatch = bytecodePatch(
 
         // ── 7. Effective Look ID for Native Halide Processing (mla.smali) ────────────────
         mutableClassDefByOrNull("Lmtt;")?.let { clazz ->
+            clazz.methods.single {
+                it.name == "h" && it.returnType == "Lcom/google/googlex/gcam/BurstSpec;"
+            }.let { method ->
+                val impl = checkNotNull(method.implementation)
+                val options = impl.instructions.indexOfFirst {
+                    (it as? ReferenceInstruction)?.reference?.toString() ==
+                        "Lmqj;->a()Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;"
+                }
+                check(options >= 0 && impl.instructions[options + 1].opcode == Opcode.MOVE_RESULT_OBJECT) {
+                    "Unexpected still capture burst options in Lmtt;"
+                }
+                val hook = "invoke-static {v6, v8}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->shortenFrontPhotoBurst(Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;Lmqj;)V"
+                impl.addInstruction(options + 2, hook.toInstructions(method).single())
+            }
             clazz.methods.firstOrNull { it.name == "K" }?.let { method ->
                 val impl = method.implementation ?: return@let
                 val hookSmali = """
@@ -1168,6 +1297,86 @@ val cameraLooksPatch = bytecodePatch(
                     } catch (_: Throwable) {}
                 }
             }
+        }
+
+        val classicSelfieMethod = "tomteClassicZsl"
+        val captureFactory = checkNotNull(mutableClassDefByOrNull("Ljvk;"))
+        val stockZslFactory = captureFactory.methods.single {
+            it.name == "e" && it.parameterTypes == listOf("Ljava/util/Set;", "Lpkg;")
+        }
+        val classicZslFactory = MutableMethod(ImmutableMethod(
+            captureFactory.type, classicSelfieMethod, stockZslFactory.parameters, stockZslFactory.returnType,
+            stockZslFactory.accessFlags, stockZslFactory.annotations, stockZslFactory.hiddenApiRestrictions,
+            stockZslFactory.implementation
+        ))
+        val classicImpl = checkNotNull(classicZslFactory.implementation)
+        val createClassic = classicImpl.instructions.indexOfFirst {
+            (it as? ReferenceInstruction)?.reference?.toString() == "Lpxr;->b()Lacea;"
+        }
+        check(createClassic >= 4) { "Unexpected classic ZSL factory in Ljvk;" }
+        repeat(createClassic - 4) { classicImpl.removeInstruction(0) }
+        captureFactory.methods.add(classicZslFactory)
+
+        val captureSelector = checkNotNull(mutableClassDefByOrNull("Lpjs;"))
+        captureSelector.fields.add(MutableField(ImmutableField(
+            captureSelector.type, "tomteHasBufferedSelfies", "Z", AccessFlags.PUBLIC.value, null, null, null
+        )))
+        val photoGraph = checkNotNull(mutableClassDefByOrNull("Lplw;")).methods.single {
+            it.name == "a" && it.parameterTypes.isEmpty() && it.returnType == "Ljava/lang/Object;"
+        }
+        val graphImpl = checkNotNull(photoGraph.implementation)
+        val burst = graphImpl.instructions.indexOfFirst {
+            (it as? ReferenceInstruction)?.reference?.toString() == "Lpwq;->a(Lpsy;Lpuy;Lqex;)Lpwp;"
+        }
+        val zsl = graphImpl.instructions.indexOfFirst {
+            (it as? ReferenceInstruction)?.reference?.toString() == "Ljvk;->e(Ljava/util/Set;Lpkg;)Lpkg;"
+        }
+        check(zsl >= 0 && burst > zsl && graphImpl.instructions[burst + 1].opcode == Opcode.MOVE_RESULT_OBJECT) {
+            "Unexpected Photo capture command construction in Lplw;"
+        }
+        photoGraph.removeInstructions(burst, 2)
+        photoGraph.removeInstructions(zsl, 2)
+        """
+            invoke-virtual {v2, v15, v9, v4}, Lpwq;->a(Lpsy;Lpuy;Lqex;)Lpwp;
+            move-result-object v4
+            invoke-virtual {v3, v0, v6}, Ljvk;->e(Ljava/util/Set;Lpkg;)Lpkg;
+            move-result-object v6
+            invoke-virtual {v3, v0, v4}, Ljvk;->$classicSelfieMethod(Ljava/util/Set;Lpkg;)Lpkg;
+            move-result-object v0
+            invoke-static {v6, v0}, Lcom/google/android/patch/cameralooks/TomteFrontPhotoZsl;->wrap(Lpkg;Lpkg;)Lpkg;
+            move-result-object v0
+        """.trimIndent().toInstructions(photoGraph).forEachIndexed { offset, instruction ->
+            graphImpl.addInstruction(zsl + offset, instruction)
+        }
+        val selectorConstructor = graphImpl.instructions.indexOfFirst {
+            (it as? ReferenceInstruction)?.reference?.toString() ==
+                "Lpjs;-><init>(Lurt;Lpkg;Lpkg;Lpkg;Lpkg;Lpkg;Lpkg;)V"
+        }
+        check(selectorConstructor >= 0) { "Missing Photo capture selector in Lplw;" }
+        """
+            const/4 v5, 0x1
+            iput-boolean v5, v3, Lpjs;->tomteHasBufferedSelfies:Z
+        """.trimIndent().toInstructions(photoGraph).forEachIndexed { offset, instruction ->
+            graphImpl.addInstruction(selectorConstructor + 1 + offset, instruction)
+        }
+
+        // Other capture graphs retain the native post-shutter HDR+ selfie burst.
+        captureSelector.methods.single {
+            it.name == "e" && it.parameterTypes == listOf("Ljava/lang/Object;")
+        }.let { method ->
+            val impl = checkNotNull(method.implementation)
+            val selector = impl.instructions.indexOfFirst {
+                (it as? ReferenceInstruction)?.reference?.toString() == "Lpfl;->ordinal()I"
+            }
+            check(selector >= 0) { "Unexpected Photo capture mode selection in Lpjs;" }
+            val hook = """
+                iget-boolean v0, p0, Lpjs;->tomteHasBufferedSelfies:Z
+                if-nez v0, :stock_selection
+                iget-object v0, p0, Lpjs;->d:Lpkg;
+                invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->selectFrontPhotoCapture(Lpfl;Lpkg;)Lpfl;
+                move-result-object p1
+            """.trimIndent()
+            method.addInstructionsWithLabels(selector, hook, ExternalLabel("stock_selection", impl.instructions[selector]))
         }
 
         // Resolve a supported 60 fps capture range before creating the video session.

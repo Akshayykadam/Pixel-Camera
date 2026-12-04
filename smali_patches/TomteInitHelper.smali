@@ -32,7 +32,7 @@
 
 .field public static final PREF_FRONT_BACKLIGHT_FIX:Ljava/lang/String; = "pref_camera_front_backlight_fix_key"
 
-.field public static sIsFrontCamera:Z
+.field public static volatile sIsFrontCamera:Z
 
 .field public static sCurrentActivity:Ljava/lang/ref/WeakReference;
 
@@ -9594,6 +9594,133 @@
     sget-boolean v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sIsFrontCamera:Z
 
     return v0
+.end method
+
+.method public static selectFrontPhotoCapture(Lpfl;Lpkg;)Lpfl;
+    .locals 2
+
+    sget-object v0, Lpfl;->e:Lpfl;
+    if-ne p0, v0, :done
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontPhoto()Z
+    move-result v0
+    if-eqz v0, :done
+
+    # Use the full HDR+ capture command when it has an active capture stream.
+    invoke-interface {p1}, Lpkg;->a()Lurt;
+    move-result-object v0
+    invoke-interface {v0}, Lurt;->d()Ljava/lang/Object;
+    move-result-object v0
+    sget-object v1, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    invoke-virtual {v1, v0}, Ljava/lang/Boolean;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :done
+
+    sget-object p0, Lpfl;->c:Lpfl;
+
+    :done
+    return-object p0
+.end method
+
+.method public static isFrontPhoto()Z
+    .locals 2
+
+    sget-boolean v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sIsFrontCamera:Z
+    if-eqz v0, :off
+
+    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+    const/4 v1, 0x1
+    if-ne v0, v1, :off
+    return v1
+
+    :off
+    const/4 v0, 0x0
+    return v0
+.end method
+
+.method public static getAdditionalCameraResultsKey()Landroid/hardware/camera2/CaptureRequest$Key;
+    .locals 2
+
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v1, 0x25
+    if-lt v0, v1, :unavailable
+    sget-object v0, Landroid/hardware/camera2/CaptureRequest;->LOGICAL_MULTI_CAMERA_ADDITIONAL_RESULTS:Landroid/hardware/camera2/CaptureRequest$Key;
+    return-object v0
+
+    :unavailable
+    const/4 v0, 0x0
+    return-object v0
+.end method
+
+.method public static newMultiResolutionReader(Ljava/util/Collection;IILjava/lang/Long;Z)Landroid/hardware/camera2/MultiResolutionImageReader;
+    .locals 6
+
+    sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v1, 0x25
+    if-lt v0, v1, :legacy
+
+    new-instance v0, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;
+    invoke-direct {v0, p0, p1, p2}, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;-><init>(Ljava/util/Collection;II)V
+    if-eqz p3, :concurrent_outputs
+    invoke-virtual {p3}, Ljava/lang/Long;->longValue()J
+    move-result-wide v1
+    invoke-virtual {v0, v1, v2}, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;->setUsage(J)Landroid/hardware/camera2/MultiResolutionImageReader$Builder;
+    move-result-object v0
+
+    :concurrent_outputs
+    invoke-virtual {v0, p4}, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;->setConcurrentOutputsEnabled(Z)Landroid/hardware/camera2/MultiResolutionImageReader$Builder;
+    move-result-object v0
+    invoke-virtual {v0}, Landroid/hardware/camera2/MultiResolutionImageReader$Builder;->build()Landroid/hardware/camera2/MultiResolutionImageReader;
+    move-result-object v0
+    return-object v0
+
+    :legacy
+    new-instance v0, Landroid/hardware/camera2/MultiResolutionImageReader;
+    sget v2, Landroid/os/Build$VERSION;->SDK_INT:I
+    const/16 v1, 0x24
+    if-lt v2, v1, :default_usage
+    if-eqz p3, :default_usage
+
+    move-object v1, p0
+    move v2, p1
+    move v3, p2
+    invoke-virtual {p3}, Ljava/lang/Long;->longValue()J
+    move-result-wide v4
+    invoke-direct/range {v0 .. v5}, Landroid/hardware/camera2/MultiResolutionImageReader;-><init>(Ljava/util/Collection;IIJ)V
+    return-object v0
+
+    :default_usage
+    invoke-direct {v0, p0, p1, p2}, Landroid/hardware/camera2/MultiResolutionImageReader;-><init>(Ljava/util/Collection;II)V
+    return-object v0
+.end method
+
+.method public static shortenFrontPhotoBurst(Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;Lmqj;)V
+    .locals 2
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontPhoto()Z
+    move-result v0
+    if-eqz v0, :done
+
+    iget-boolean v0, p1, Lmqj;->a:Z
+    if-nez v0, :done
+
+    # Leave explicit shutter-speed or gain overrides to the stock planner.
+    const/4 v0, 0x0
+    iget v1, p1, Lmqj;->n:F
+    cmpl-float v1, v1, v0
+    if-gtz v1, :done
+    iget v1, p1, Lmqj;->o:F
+    cmpl-float v1, v1, v0
+    if-gtz v1, :done
+
+    # Keep the fresh HDR+ burst while limiting motion blur and capture time.
+    const/high16 v0, 0x42480000    # 50 ms per exposure
+    invoke-virtual {p0, v0}, Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;->b(F)V
+    const/high16 v0, 0x43a00000    # 320 ms total burst budget
+    invoke-virtual {p0, v0}, Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;->c(F)V
+
+    :done
+    return-void
 .end method
 
 .method public static isFrontBacklightFixEnabled()Z
