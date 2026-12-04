@@ -3017,7 +3017,7 @@
 
     :catch_jq
     :cond_default
-    const/16 v0, 0x5f
+    const/16 v0, 0x64
 
     return v0
 .end method

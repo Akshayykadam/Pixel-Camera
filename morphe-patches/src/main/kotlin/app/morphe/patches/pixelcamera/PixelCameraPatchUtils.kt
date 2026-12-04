@@ -1301,7 +1301,7 @@ object PixelCameraPatchUtils {
                     val gm3Category = """
     <androidx.preference.PreferenceCategory android:title="@string/pref_category_advanced_settings_title" android:key="pref_category_advanced_settings">
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_photo_camera_vd_theme_24" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="100" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
@@ -1361,7 +1361,7 @@ object PixelCameraPatchUtils {
                     val camCategory = """
     <PreferenceCategory android:title="@string/pref_category_advanced_settings_title" android:key="pref_category_advanced_settings">
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_photo_camera_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
-        <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
+        <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="100" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <ListPreference android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
@@ -1451,6 +1451,11 @@ object PixelCameraPatchUtils {
         android:pathData="M19,4h-1V2h-2v2H8V2H6v2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM19,20H5V10h14zM19,8H5V6h14zM7,12h4v4H7z"/>
 </vector>
         """.trimIndent() + "\n", Charsets.UTF_8)
+        val timer = context.get("res/drawable/gs_timer_vd_24.xml", false).readText(Charsets.UTF_8)
+        context.get("res/drawable/tomte_timestamp_time.xml", false).writeText(
+            timer.replaceFirst("<vector ", """<vector android:tint="?android:attr/colorControlNormal" """),
+            Charsets.UTF_8,
+        )
         for ((fileName, prefix, widget) in listOf(
             Triple("camera_gm3_preferences.xml", "androidx.preference.", "androidx.preference.SwitchPreferenceCompat"),
             Triple("camera_preferences.xml", "", "SwitchPreference"),
@@ -1458,7 +1463,12 @@ object PixelCameraPatchUtils {
             val file = context.get("res/xml/$fileName", false)
             if (!file.exists()) continue
             val original = file.readText(Charsets.UTF_8)
-            if (original.contains("android:key=\"pref_category_photo_timestamp\"")) continue
+            if (original.contains("android:key=\"pref_category_photo_timestamp\"")) {
+                val updated = Regex("""<[^<>]+android:key="pref_camera_timestamp_time_key"[^<>]*/>""")
+                    .replace(original) { it.value.replace("@drawable/gs_timer_vd_24", "@drawable/tomte_timestamp_time") }
+                if (updated != original) file.writeText(updated, Charsets.UTF_8)
+                continue
+            }
             val content = original.replace(
                 Regex("""^ *<[^>]+android:key="pref_camera_timestamp_(?:enabled|model|date|time)_key"[^>]*/>\n""",
                     RegexOption.MULTILINE),
@@ -1472,7 +1482,7 @@ object PixelCameraPatchUtils {
             val icons = listOf(
                 "model" to "quantum_gm_ic_phone_android_vd_theme_24",
                 "date" to "tomte_timestamp_calendar",
-                "time" to "gs_timer_vd_24",
+                "time" to "tomte_timestamp_time",
             )
             val group = buildString {
                 appendLine()

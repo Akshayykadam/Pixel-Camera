@@ -59,24 +59,25 @@ typedef struct {
     float shift_u;       // Blue/Yellow tint (- = yellow/warm, + = blue/cool)
     float shift_v;       // Red/Green tint (+ = red/amber/magenta, - = olive/cyan)
     int is_monochrome;   // 1 for Black Tie (zero chroma)
+    float highlight_lift; // Upper-half tone lift in [0.0, 1.0], tapering to white
 } LookProfile;
 
 // Base grades for the 13 Look IDs. Keep Natural gentle and give the stylized
 // presets distinct combinations of shadow depth, saturation and tint.
 static const LookProfile s_look_profiles[13] = {
-    { 1.00f, 0.0f, 1.0f, 1.00f, 0.0f, 0.0f, 0 },                              // 0: Original
-    { 0.96f, 3.0f/255.0f, 253.0f/255.0f, 0.94f, 0.0f, 0.0f, 0 },              // 1: Natural
-    { 0.91f, 12.0f/255.0f, 249.0f/255.0f, 0.56f, +2.0f, -1.0f, 0 },           // 2: Minimal
-    { 1.38f, 0.0f, 253.0f/255.0f, 0.96f, +6.0f, -3.5f, 0 },                   // 3: Shadows
-    { 0.91f, 8.0f/255.0f, 251.0f/255.0f, 1.06f, -9.0f, +5.0f, 0 },            // 4: Vanilla
-    { 1.27f, 0.0f, 254.0f/255.0f, 1.31f, +7.0f, -4.0f, 0 },                   // 5: Digi
-    { 1.38f, 0.0f, 1.0f, 0.00f, 0.0f, 0.0f, 1 },                              // 6: Black Tie
-    { 0.90f, 18.0f/255.0f, 241.0f/255.0f, 0.91f, -10.0f, -6.0f, 0 },          // 7: Dijon
-    { 1.31f, 3.0f/255.0f, 250.0f/255.0f, 1.13f, -7.0f, +7.0f, 0 },            // 8: Buffalo
-    { 0.81f, 25.0f/255.0f, 232.0f/255.0f, 0.65f, 0.0f, 0.0f, 0 },             // 9: Flat
-    { 1.08f, 10.0f/255.0f, 247.0f/255.0f, 0.96f, -5.0f, +5.0f, 0 },           // 10: Classic
-    { 1.23f, 0.0f, 254.0f/255.0f, 1.11f, +3.0f, +6.0f, 0 },                   // 11: Editorial
-    { 1.20f, 1.0f/255.0f, 252.0f/255.0f, 1.39f, -2.0f, +5.0f, 0 }             // 12: Velvet
+    { 1.00f, 0.0f, 1.0f, 1.00f, 0.0f, 0.0f, 0, 0.0f },                       // 0: Original
+    { 0.96f, 3.0f/255.0f, 253.0f/255.0f, 0.94f, 0.0f, 0.0f, 0, 0.0f },       // 1: Natural
+    { 0.91f, 12.0f/255.0f, 249.0f/255.0f, 0.56f, +2.0f, -1.0f, 0, 0.0f },    // 2: Minimal
+    { 1.38f, 0.0f, 253.0f/255.0f, 0.96f, +6.0f, -3.5f, 0, 0.0f },            // 3: Shadows
+    { 0.91f, 8.0f/255.0f, 251.0f/255.0f, 1.06f, -9.0f, +5.0f, 0, 0.0f },     // 4: Vanilla
+    { 1.27f, 0.0f, 254.0f/255.0f, 1.31f, +7.0f, -4.0f, 0, 0.75f },           // 5: Digi
+    { 1.38f, 0.0f, 1.0f, 0.00f, 0.0f, 0.0f, 1, 0.0f },                       // 6: Black Tie
+    { 0.90f, 18.0f/255.0f, 241.0f/255.0f, 0.91f, -10.0f, -6.0f, 0, 0.0f },   // 7: Dijon
+    { 1.31f, 3.0f/255.0f, 250.0f/255.0f, 1.13f, -7.0f, +7.0f, 0, 0.0f },     // 8: Buffalo
+    { 0.81f, 25.0f/255.0f, 232.0f/255.0f, 0.65f, 0.0f, 0.0f, 0, 0.0f },      // 9: Flat
+    { 1.08f, 10.0f/255.0f, 247.0f/255.0f, 0.96f, -5.0f, +5.0f, 0, 0.30f },   // 10: Classic
+    { 1.23f, 0.0f, 254.0f/255.0f, 1.11f, +3.0f, +6.0f, 0, 0.55f },           // 11: Editorial
+    { 1.20f, 1.0f/255.0f, 252.0f/255.0f, 1.39f, -2.0f, +5.0f, 0, 0.43f }     // 12: Velvet
 };
 
 static uint8_t s_lut_y[13][256];
@@ -97,6 +98,11 @@ static void init_look_luts(void) {
                 continue;
             }
             float x = (float)i / 255.0f;
+            if (p->highlight_lift > 0.0f && x > 0.5f) {
+                // Lift bright tones smoothly and keep the black, midpoint and white anchors.
+                float t = 2.0f * x - 1.0f;
+                x += 0.5f * p->highlight_lift * t * t * (1.0f - t);
+            }
             float sig;
             if (x <= 0.0001f) {
                 sig = 0.0f;

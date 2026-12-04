@@ -12507,6 +12507,12 @@ def patch_photo_timestamp_preferences():
         android:pathData="M19,4h-1V2h-2v2H8V2H6v2H5c-1.1,0 -2,0.9 -2,2v14c0,1.1 0.9,2 2,2h14c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2zM19,20H5V10h14zM19,8H5V6h14zM7,12h4v4H7z"/>
 </vector>
 """)
+    drawable_dir = os.path.dirname(icon_path)
+    with open(os.path.join(drawable_dir, "gs_timer_vd_24.xml"), encoding="utf-8") as source:
+        timer = source.read()
+    with open(os.path.join(drawable_dir, "tomte_timestamp_time.xml"), "w", encoding="utf-8") as target:
+        target.write(timer.replace("<vector ", '<vector android:tint="?android:attr/colorControlNormal" ', 1))
+
     for filename, prefix, widget in (
         ("camera_gm3_preferences.xml", "androidx.preference.", "androidx.preference.SwitchPreferenceCompat"),
         ("camera_preferences.xml", "", "SwitchPreference"),
@@ -12515,6 +12521,14 @@ def patch_photo_timestamp_preferences():
         with open(path, encoding="utf-8") as source:
             content = source.read()
         if 'android:key="pref_category_photo_timestamp"' in content:
+            updated = re.sub(
+                r'<[^<>]+android:key="pref_camera_timestamp_time_key"[^<>]*/>',
+                lambda row: row[0].replace("@drawable/gs_timer_vd_24", "@drawable/tomte_timestamp_time"),
+                content,
+            )
+            if updated != content:
+                with open(path, "w", encoding="utf-8") as target:
+                    target.write(updated)
             continue
         content = re.sub(r'^ *<[^>]+android:key="pref_camera_timestamp_(?:enabled|model|date|time)_key"[^>]*/>\n', "", content, flags=re.M)
         master = widget if prefix else "com.google.android.patch.cameralooks.TomteLegacyTimestampSwitch"
@@ -12523,7 +12537,7 @@ def patch_photo_timestamp_preferences():
         for order, (part, icon) in enumerate((
             ("model", "quantum_gm_ic_phone_android_vd_theme_24"),
             ("date", "tomte_timestamp_calendar"),
-            ("time", "gs_timer_vd_24"),
+            ("time", "tomte_timestamp_time"),
         ), start=2):
             default = "false" if part == "time" else "true"
             rows += f'        <{widget} android:icon="@drawable/{icon}" android:key="pref_camera_timestamp_{part}_key" android:title="@string/pref_camera_timestamp_{part}" android:order="{order}" android:defaultValue="{default}"{visibility} />\n'
@@ -12840,8 +12854,13 @@ def patch_image_quality_preferences():
             content = f.read()
         updated = content
         for key, value in (
+            ("pref_camera_jpeg_quality_key", "100"),
             ("pref_camera_sharpness_key", "standard"),
             ("pref_camera_raw_separate_folder_key", "false"),
+            ("pref_video_sharpness_key", "stock"),
+            ("pref_video_noise_reduction_key", "stock"),
+            ("pref_video_bitrate_key", "stock"),
+            ("pref_video_stabilization_mode_key", "standard"),
         ):
             updated = re.sub(
                 rf'(android:key="{key}"[^>]*?android:defaultValue=")[^"]+(")',
@@ -12873,7 +12892,7 @@ def patch_image_quality_preferences():
         if "pref_category_advanced_settings" not in content:
             extra_gm3 = """    <androidx.preference.PreferenceCategory android:title="@string/pref_category_advanced_settings_title" android:key="pref_category_advanced_settings">
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_photo_camera_vd_theme_24" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
-        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
+        <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="100" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ListWithDescriptionsPreferenceCompat android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreferenceCompat android:icon="@drawable/gs_raw_on_vd_theme_24" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />
@@ -12927,7 +12946,7 @@ def patch_image_quality_preferences():
         if "pref_category_advanced_settings" not in content:
             extra_cam = """    <PreferenceCategory android:title="@string/pref_category_advanced_settings_title" android:key="pref_category_advanced_settings">
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_photo_camera_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_focal_length_cycling_title" android:key="pref_camera_focal_length_cycling_key" android:summary="@string/pref_camera_focal_length_cycling_summary" android:order="1" android:defaultValue="false" />
-        <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="95" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
+        <ListPreference android:icon="@drawable/gs_high_res_vd_theme_24" android:entries="@array/pref_camera_jpeg_quality_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_jpeg_quality_title" android:key="pref_camera_jpeg_quality_key" android:summary="%s" android:order="2" android:defaultValue="100" android:entryValues="@array/pref_camera_jpeg_quality_entryvalues" />
         <ListPreference android:icon="@drawable/gs_texture_vd_theme_24" android:entries="@array/pref_camera_noise_reduction_entries" android:title="@string/pref_camera_noise_reduction_title" android:key="pref_camera_noise_reduction_key" android:summary="%s" android:order="3" android:defaultValue="stock" android:entryValues="@array/pref_camera_noise_reduction_entryvalues" />
         <ListPreference android:icon="@drawable/gs_details_vd_theme_24" android:entries="@array/pref_camera_sharpness_entries" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_sharpness_title" android:key="pref_camera_sharpness_key" android:summary="%s" android:order="4" android:defaultValue="standard" android:entryValues="@array/pref_camera_sharpness_entryvalues" />
         <com.google.android.apps.camera.ui.preference.ManagedSwitchPreference android:icon="@drawable/gs_raw_on_vd_theme_24" android:layout="@layout/preference_with_margin" android:title="@string/pref_camera_raw_compression_title" android:key="pref_camera_raw_compression_key" android:summary="@string/pref_camera_raw_compression_summary" android:order="5" android:defaultValue="false" />

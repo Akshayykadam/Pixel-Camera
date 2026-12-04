@@ -485,43 +485,6 @@
 
     invoke-virtual {v9, v2}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
 
-    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteProSettingsPanel;->getHorizontalMargin(Landroid/content/Context;)I
-
-    move-result v2
-
-    # Subtle divider line
-    new-instance v3, Landroid/view/View;
-
-    invoke-direct {v3, v0}, Landroid/view/View;-><init>(Landroid/content/Context;)V
-
-    new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
-
-    invoke-static {v0, v8}, Lcom/google/android/patch/cameralooks/TomteProSettingsPanel;->dpToPx(Landroid/content/Context;I)I
-
-    move-result v6
-
-    invoke-direct {v5, v4, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    const/16 v4, 0x8
-
-    invoke-static {v0, v4}, Lcom/google/android/patch/cameralooks/TomteProSettingsPanel;->dpToPx(Landroid/content/Context;I)I
-
-    move-result v6
-
-    invoke-static {v0, v4}, Lcom/google/android/patch/cameralooks/TomteProSettingsPanel;->dpToPx(Landroid/content/Context;I)I
-
-    move-result v4
-
-    invoke-virtual {v5, v2, v6, v2, v4}, Landroid/widget/LinearLayout$LayoutParams;->setMargins(IIII)V
-
-    invoke-virtual {v3, v5}, Landroid/view/View;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
-
-    const v2, 0x1fffffff
-
-    invoke-virtual {v3, v2}, Landroid/view/View;->setBackgroundColor(I)V
-
-    invoke-virtual {v9, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
     # 10-bit HDR Quick Setting Row
     const/4 v11, 0x2
 
@@ -2714,7 +2677,7 @@
 
     if-eqz v0, :cond_check_raw
 
-    const-string p0, "95"
+    const-string p0, "100"
 
     return-object p0
 
