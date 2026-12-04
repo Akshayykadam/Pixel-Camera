@@ -3,7 +3,7 @@
   "patches": [
     {
       "name": "Camera Looks Backport",
-      "description": "Enables Google Pixel 11's 13 signature Camera Looks (Sauce & Tomte including Flat, Buffalo, Dijon) on Pixel 6 through Pixel 10, fixes Portrait Mode blur on all cameras, and resolves Pixel 10 photo saving.",
+      "description": "Enables 10 Pixel 11 Camera Looks (four base styles and six creative presets) on Pixel 6 through Pixel 10, fixes Portrait Mode blur on all cameras, and resolves Pixel 10 photo saving.",
       "default": true,
       "dependencies": [],
       "compatiblePackages": [

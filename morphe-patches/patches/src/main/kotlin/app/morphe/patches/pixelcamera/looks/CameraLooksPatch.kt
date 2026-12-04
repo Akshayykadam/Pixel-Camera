@@ -21,6 +21,7 @@ import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
 import com.android.tools.smali.dexlib2.iface.instruction.formats.Instruction3rc
 import com.android.tools.smali.dexlib2.iface.reference.FieldReference
 import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
 import com.android.tools.smali.dexlib2.immutable.ImmutableField
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethod
 import com.android.tools.smali.dexlib2.immutable.ImmutableMethodParameter
@@ -127,9 +128,67 @@ private fun patchCamera2PlatformCompatibility(reader: MutableClass, provider: Mu
     """.trimIndent(), ExternalLabel("finish", rawCode.instructions[finishRequests]))
 }
 
+private const val shotMetadata = "Lcom/google/googlex/gcam/ShotMetadata;"
+private const val looksHelper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+
+private fun patchCaptureLookState(context: MutableClass, metadata: MutableClass, callback: MutableClass) {
+    for (clazz in listOf(context, metadata)) {
+        clazz.fields.add(MutableField(ImmutableField(
+            clazz.type, "patchCaptureLook", "[F", AccessFlags.PUBLIC.value, null, null, null
+        )))
+    }
+    val contextConstructor = context.methods.single {
+        it.name == "<init>" && it.parameterTypes == listOf("Lpcl;", "Lrbo;", "Lpjp;", "Lpjq;")
+    }
+    val contextCode = checkNotNull(contextConstructor.implementation)
+    contextConstructor.addInstructionsWithLabels(contextCode.instructions.lastIndex, """
+        invoke-static {p1}, ${looksHelper}->captureLookForPhoto(Lpcl;)[F
+        move-result-object p1
+        iput-object p1, p0, Luec;->patchCaptureLook:[F
+    """.trimIndent())
+    val copy = metadata.methods.single { it.name == "<init>" && it.parameterTypes == listOf(shotMetadata) }
+    val copyCode = checkNotNull(copy.implementation)
+    copy.addInstructionsWithLabels(copyCode.instructions.lastIndex, """
+        iget-object v0, p1, ${shotMetadata}->patchCaptureLook:[F
+        iput-object v0, p0, ${shotMetadata}->patchCaptureLook:[F
+    """.trimIndent())
+    val onImage = callback.methods.single {
+        it.name == "a" && it.parameterTypes == listOf("I", "J", shotMetadata, "Laaab;")
+    }
+    onImage.addInstructionsWithLabels(0, """
+        iget-object v0, p0, Lmwb;->a:Lmwd;
+        iget-object v0, v0, Lmwd;->G:Luec;
+        invoke-static {p4, v0}, ${looksHelper}->attachCaptureLook(${shotMetadata}Luec;)V
+    """.trimIndent())
+}
+
+private fun patchLooksHelp(listener: MutableClass) {
+    val click = listener.methods.single { it.name == "onClick" && it.parameterTypes == listOf("Landroid/view/View;") }
+    val code = checkNotNull(click.implementation)
+    val url = code.instructions.indexOfFirst {
+        val reference = (it as? ReferenceInstruction)?.reference as? StringReference
+        reference?.string == "https://g.co/pixeltips/tips_camera_looks"
+    }
+    check(url > 0 && code.instructions[url - 1].opcode == Opcode.NEW_INSTANCE)
+    val start = url - 1
+    val end = (url until code.instructions.size).first { code.instructions[it].opcode == Opcode.RETURN_VOID }
+    val replacement = """
+        iget-object p0, p0, Lizt;->a:Ljava/lang/Object;
+        check-cast p0, Landroid/content/Context;
+        invoke-static {p0}, ${looksHelper}->showCameraLooksHelp(Landroid/content/Context;)V
+        return-void
+    """.trimIndent().toInstructions(click)
+    for ((offset, instruction) in replacement.withIndex()) {
+        code.replaceInstruction(start + offset, instruction)
+    }
+    for (index in end downTo start + replacement.size) {
+        code.removeInstruction(index)
+    }
+}
+
 val cameraLooksPatch = bytecodePatch(
     name = "Camera Looks Backport",
-    description = "Enables Google Pixel 11's 13 signature Camera Looks (Sauce & Tomte including Flat, Buffalo, Dijon) on Pixel 6 through Pixel 10, fixes Portrait Mode blur on all cameras, and resolves Pixel 10 photo saving.",
+    description = "Enables 10 Pixel 11 Camera Looks (four base styles and six creative presets) on Pixel 6 through Pixel 10, fixes Portrait Mode blur on all cameras, and resolves Pixel 10 photo saving.",
     default = true
 ) {
     extendWith("TomteInitHelper.dex")
@@ -138,6 +197,12 @@ val cameraLooksPatch = bytecodePatch(
         "com.google.android.GoogleCamera" to setOf("11.1.040.982810059.19")
     )
     execute {
+        patchCaptureLookState(
+            checkNotNull(mutableClassDefByOrNull("Luec;")),
+            checkNotNull(mutableClassDefByOrNull(shotMetadata)),
+            checkNotNull(mutableClassDefByOrNull("Lmwb;")),
+        )
+        patchLooksHelp(checkNotNull(mutableClassDefByOrNull("Lizt;")))
         patchViewThreadDiagnostics(mutableClassDefByOrNull("Lurd;"), mutableClassDefByOrNull("Lwqs;"))
         patchCamera2PlatformCompatibility(
             checkNotNull(mutableClassDefByOrNull("Lyk;")),
@@ -200,36 +265,28 @@ val cameraLooksPatch = bytecodePatch(
             }
         }
 
-        // ── 5. Add 3 New Signature Looks (Flat, Buffalo, Dijon) & Notify Selection (qxg.smali) ──
+        // Treat saved Flat, Buffalo, and Dijon selections as Original.
+        mutableClassDefByOrNull("Lqtk;")?.let { clazz ->
+            val lookup = clazz.methods.single { it.name == "g" && it.parameterTypes == listOf("I") && it.returnType == "Lqvj;" }
+            val code = checkNotNull(lookup.implementation)
+            val removed = setOf("Lqvd;", "Lqvg;", "Lqvi;")
+            for ((index, instruction) in code.instructions.withIndex()) {
+                val field = (instruction as? ReferenceInstruction)?.reference as? FieldReference
+                if (field != null && field.definingClass in removed && field.name == "a") {
+                    val original = "sget-object p0, Lqux;->a:Lqux;".toInstructions(lookup).single()
+                    code.replaceInstruction(index, original)
+                }
+            }
+        }
+
+        // Notify the viewfinder when the selected Look changes.
         mutableClassDefByOrNull("Lqxg;")?.let { clazz ->
             // Unconditionally allow looks in all camera modes
             PixelCameraPatchUtils.forceReturnTrue(clazz, "j")
             PixelCameraPatchUtils.forceReturnTrue(clazz, "k")
 
-            // 5a. Populate Flat (qvd), Buffalo (qvg), Dijon (qvi) in qxg.<init>
             clazz.methods.firstOrNull { it.name == "<init>" }?.let { method ->
                 val impl = method.implementation ?: return@let
-                val addQvaIdx = impl.instructions.indexOfFirst { ins ->
-                    ins.opcode == com.android.tools.smali.dexlib2.Opcode.SGET_OBJECT &&
-                    (ins as? com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction)?.reference?.toString()?.contains("Lqva;->a") == true
-                }
-                if (addQvaIdx != -1) {
-                    val addLooksSmali = """
-                        sget-object p4, Lqvd;->a:Lqvd;
-                        invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-                        sget-object p4, Lqvg;->a:Lqvg;
-                        invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-                        sget-object p4, Lqvi;->a:Lqvi;
-                        invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-                    """.trimIndent()
-                    try {
-                        val instructions = addLooksSmali.toInstructions(method)
-                        var insertPos = addQvaIdx + 2
-                        for (ins in instructions) {
-                            impl.addInstruction(insertPos++, ins)
-                        }
-                    } catch (_: Throwable) {}
-                }
                 // Initialize the renderer from the controller's selected Look.
                 val selection = impl.instructions.indexOfFirst {
                     (it as? ReferenceInstruction)?.reference?.toString() ==
@@ -514,7 +571,8 @@ val cameraLooksPatch = bytecodePatch(
                     if (ins.opcode == com.android.tools.smali.dexlib2.Opcode.CHECK_CAST && ref == "Lqwk;") {
                         val oneReg = (ins as? com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction)?.registerA ?: 8
                         val hookSmali = """
-                            invoke-static {v$oneReg}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getEffectiveQwk(Lqwk;)Lqwk;
+                            iget-object v11, v2, Lmwd;->G:Luec;
+                            invoke-static {v$oneReg, v11}, ${looksHelper}->captureLookControls(Lqwk;Luec;)Lqwk;
                             move-result-object v$oneReg
                         """.trimIndent()
                         try {
@@ -772,7 +830,7 @@ val cameraLooksPatch = bytecodePatch(
 
                 // Hook processInterleavedImage at method entry for captured photo grading
                 val procHookSmali = """
-                    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;)V
+                    invoke-static {p1, p2}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
                 """.trimIndent()
                 try {
                     val pInstructions = procHookSmali.toInstructions(method)
@@ -816,25 +874,26 @@ val cameraLooksPatch = bytecodePatch(
             }?.let { method ->
                 val impl = method.implementation ?: return@let
                 val yuvHookSmali = """
+                    iget-object v0, p1, Lmwt;->d:Lcom/google/googlex/gcam/ShotMetadata;
+                    iget-object v1, p1, Lmwt;->u:Luec;
+                    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->attachCaptureLook(Lcom/google/googlex/gcam/ShotMetadata;Luec;)V
                     iget-object v0, p1, Lmwt;->a:Lcom/google/googlex/gcam/InterleavedImageU8;
                     if-nez v0, :cond_after_yuv_grade
                     iget-object v0, p1, Lmwt;->b:Lcom/google/googlex/gcam/YuvImage;
                     if-eqz v0, :cond_chk_hw_grade
-                    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;)V
+                    iget-object v1, p1, Lmwt;->d:Lcom/google/googlex/gcam/ShotMetadata;
+                    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;Lcom/google/googlex/gcam/ShotMetadata;)V
                     goto :cond_after_yuv_grade
                     :cond_chk_hw_grade
                     iget-object v0, p1, Lmwt;->c:Landroid/hardware/HardwareBuffer;
                     if-eqz v0, :cond_after_yuv_grade
-                    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V
+                    iget-object v1, p1, Lmwt;->d:Lcom/google/googlex/gcam/ShotMetadata;
+                    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;Lcom/google/googlex/gcam/ShotMetadata;)V
                     :cond_after_yuv_grade
                     const/4 v0, 0x0
                 """.trimIndent()
                 try {
-                    val instructions = yuvHookSmali.toInstructions(method)
-                    var pos = 0
-                    for (ins in instructions) {
-                        impl.addInstruction(pos++, ins)
-                    }
+                    method.addInstructionsWithLabels(0, yuvHookSmali)
                 } catch (_: Throwable) {}
             }
         }
@@ -1488,82 +1547,40 @@ val cameraLooksPatch = bytecodePatch(
 
 private fun hookTomteMetadataCalls(method: MutableMethod, vectorFactorySubstring: String) {
     val impl = method.implementation ?: return
-
-    fun invokeStatic1(targetClassMethod: String, sig: String, reg: Int): String {
-        return if (reg > 15) {
-            "invoke-static/range {v$reg .. v$reg}, $targetClassMethod$sig"
-        } else {
-            "invoke-static {v$reg}, $targetClassMethod$sig"
+    val calls = impl.instructions.mapIndexedNotNull { index, instruction ->
+        val reference = (instruction as? ReferenceInstruction)?.reference?.toString().orEmpty()
+        if (reference.contains(vectorFactorySubstring)) index to instruction else null
+    }
+    check(calls.size == 3) { "Missing still capture tone, color or detail vector" }
+    // v2 is the shot request, and v12/v13 are scratch registers at the vector calls.
+    for ((kind, call) in calls.withIndex().reversed()) {
+        val (index, instruction) = call
+        val register = when (instruction) {
+            is FiveRegisterInstruction -> instruction.registerC
+            is Instruction3rc -> instruction.startRegister
+            else -> error("Unexpected still capture vector invocation")
         }
+        check(register <= 15 && register !in 12..13)
+        method.addInstructionsWithLabels(index, """
+            iget-object v13, v2, Lmwd;->G:Luec;
+            const/4 v12, ${kind}
+            invoke-static {v${register}, v13, v12}, ${looksHelper}->applyCaptureLookVector([FLuec;I)[F
+            move-result-object v${register}
+        """.trimIndent())
     }
-
-    val calls = impl.instructions.mapIndexedNotNull { index, ins ->
-        val r = (ins as? ReferenceInstruction)?.reference?.toString() ?: ""
-        if ((ins.opcode == Opcode.INVOKE_STATIC || ins.opcode == Opcode.INVOKE_STATIC_RANGE) &&
-            r.contains(vectorFactorySubstring)) {
-            index to ins
-        } else null
+    val typeIndex = impl.instructions.indexOfFirst {
+        (it as? ReferenceInstruction)?.reference?.toString() == "Lcom/google/googlex/gcam/TomteMetadata;->e(I)V"
     }
-    if (calls.size == 3) {
-        val vectorHooks = listOf(
-            "applyEffectiveCapsVector",
-            "applyEffectiveColorVector",
-            "applyEffectiveToneVector"
-        )
-        for (j in calls.indices.reversed()) {
-            val (sIdx, sIns) = calls[j]
-            val reg = when (sIns) {
-                is FiveRegisterInstruction -> sIns.registerC
-                is Instruction3rc -> sIns.startRegister
-                else -> null
-            } ?: continue
-            val methodName = vectorHooks[2 - j]
-            val invokeLine = invokeStatic1(
-                "Lcom/google/android/patch/cameralooks/TomteInitHelper;->$methodName",
-                "([F)[F",
-                reg
-            )
-            val hSmali = """
-                $invokeLine
-                move-result-object v$reg
-            """.trimIndent()
-            val hInstructions = hSmali.toInstructions(method)
-            var p = sIdx
-            for (ins in hInstructions) {
-                impl.addInstruction(p++, ins)
-            }
-        }
+    check(typeIndex >= 0) { "Missing still capture Look type" }
+    val register = when (val instruction = impl.instructions[typeIndex]) {
+        is FiveRegisterInstruction -> instruction.registerD
+        is Instruction3rc -> instruction.startRegister + 1
+        else -> error("Unexpected still capture Look type invocation")
     }
-
-    // Hook TomteMetadata.e with getNativeTomteMetadataType so Looks 2 and 5..12
-    // bypass broken native Pixel-10 LUTs/CLUTs while Default Looks {0,1,3,4} pass through.
-    val eIdx = impl.instructions.indexOfFirst {
-        (it.opcode == Opcode.INVOKE_VIRTUAL || it.opcode == Opcode.INVOKE_VIRTUAL_RANGE) &&
-            (it as? ReferenceInstruction)?.reference?.toString()?.contains("TomteMetadata;->e(I)V") == true
-    }
-    if (eIdx != -1) {
-        val reg = when (val eIns = impl.instructions[eIdx]) {
-            is FiveRegisterInstruction -> eIns.registerD
-            is Instruction3rc -> eIns.startRegister + 1
-            else -> null
-        } ?: return
-        val invokeLine = invokeStatic1(
-            "Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType",
-            "(I)I",
-            reg
-        )
-        val hookSmali = """
-            $invokeLine
-            move-result v$reg
-        """.trimIndent()
-        val instructions = hookSmali.toInstructions(method)
-        var pos = eIdx
-        for (ins in instructions) {
-            impl.addInstruction(pos++, ins)
-        }
-    }
+    check(register <= 15 && register != 13)
+    method.addInstructionsWithLabels(typeIndex, """
+        iget-object v13, v2, Lmwd;->G:Luec;
+        invoke-static {v${register}, v13}, ${looksHelper}->captureNativeLookType(ILuec;)I
+        move-result v${register}
+    """.trimIndent())
 }
-
-
-
-

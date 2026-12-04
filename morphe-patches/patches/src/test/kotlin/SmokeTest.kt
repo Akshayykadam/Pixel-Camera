@@ -195,7 +195,7 @@ class SmokeTest {
                 foundPtm = true
                 val initMethod = ptmClass.methods.firstOrNull { it.name == "<init>" }
                 val impl = initMethod?.implementation
-                var foundConst0ForG = false
+                var usesSessionFlag = false
                 for (i in 0 until (impl?.instructions?.count() ?: 0)) {
                     val ins = impl?.instructions?.elementAt(i)
                     if (ins?.opcode == com.android.tools.smali.dexlib2.Opcode.IPUT_BOOLEAN) {
@@ -203,13 +203,11 @@ class SmokeTest {
                         if (ref?.name == "g" && ref.definingClass == "Lptm;") {
                             val prevIns = impl.instructions.elementAt(i - 1)
                             println("ptm.<init> field g assigned after: $prevIns")
-                            if (prevIns.opcode == com.android.tools.smali.dexlib2.Opcode.CONST_4) {
-                                foundConst0ForG = true
-                            }
+                            usesSessionFlag = prevIns.opcode == com.android.tools.smali.dexlib2.Opcode.MOVE_RESULT
                         }
                     }
                 }
-                assertTrue(foundConst0ForG, "ptm.<init> must set field g using const/4 0")
+                assertTrue(usesSessionFlag, "ptm.<init> must use the session flag to select the exposure controller")
             }
 
             val ltsClass = dex.classes.firstOrNull { it.type == "Llts;" }
@@ -224,7 +222,7 @@ class SmokeTest {
                         foundRemInt = true
                     }
                 }
-                assertTrue(foundRemInt, "lts.n must contain rem-int/lit8 to map twilight knobs to brightness & shadow")
+                assertTrue(!foundRemInt, "lts.n must preserve the Twilight and legacy slider enum cases")
             }
         }
         assertTrue(foundPtm, "Lptm; must be found in patched dex")
@@ -391,6 +389,10 @@ class SmokeTest {
         for (className in expectedClasses) {
             val cls = dex.classes.firstOrNull { it.type == className }
             assertTrue(cls != null, "Class $className must exist in QuickAccessControllers.dex")
+        }
+        for (className in listOf("Loal;", "Loao;")) {
+            val controller = dex.classes.single { it.type == className }
+            assertTrue(controller.fields.none { it.name == "pco" }, "$className must use its own slider observable")
         }
     }
 

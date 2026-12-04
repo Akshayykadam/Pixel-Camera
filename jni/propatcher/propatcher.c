@@ -70,14 +70,33 @@ static const LookProfile s_look_profiles[13] = {
     { 0.91f, 12.0f/255.0f, 249.0f/255.0f, 0.56f, +2.0f, -1.0f, 0, 0.0f },    // 2: Minimal
     { 1.38f, 0.0f, 253.0f/255.0f, 0.96f, +6.0f, -3.5f, 0, 0.0f },            // 3: Shadows
     { 0.91f, 8.0f/255.0f, 251.0f/255.0f, 1.06f, -9.0f, +5.0f, 0, 0.0f },     // 4: Vanilla
-    { 1.27f, 0.0f, 254.0f/255.0f, 1.31f, +7.0f, -4.0f, 0, 0.75f },           // 5: Digi
+    { 1.27f, 0.0f, 254.0f/255.0f, 1.31f, +7.0f, -4.0f, 0, 0.89f },           // 5: Digi
     { 1.38f, 0.0f, 1.0f, 0.00f, 0.0f, 0.0f, 1, 0.0f },                       // 6: Black Tie
     { 0.90f, 18.0f/255.0f, 241.0f/255.0f, 0.91f, -10.0f, -6.0f, 0, 0.0f },   // 7: Dijon
     { 1.31f, 3.0f/255.0f, 250.0f/255.0f, 1.13f, -7.0f, +7.0f, 0, 0.0f },     // 8: Buffalo
     { 0.81f, 25.0f/255.0f, 232.0f/255.0f, 0.65f, 0.0f, 0.0f, 0, 0.0f },      // 9: Flat
-    { 1.08f, 10.0f/255.0f, 247.0f/255.0f, 0.96f, -5.0f, +5.0f, 0, 0.30f },   // 10: Classic
-    { 1.23f, 0.0f, 254.0f/255.0f, 1.11f, +3.0f, +6.0f, 0, 0.55f },           // 11: Editorial
-    { 1.20f, 1.0f/255.0f, 252.0f/255.0f, 1.39f, -2.0f, +5.0f, 0, 0.43f }     // 12: Velvet
+    { 1.08f, 10.0f/255.0f, 247.0f/255.0f, 0.96f, -5.0f, +5.0f, 0, 0.41f },   // 10: Classic
+    { 1.23f, 0.0f, 254.0f/255.0f, 1.11f, +3.0f, +6.0f, 0, 0.68f },           // 11: Editorial
+    { 1.20f, 1.0f/255.0f, 252.0f/255.0f, 1.39f, -2.0f, +5.0f, 0, 0.55f }     // 12: Velvet
+};
+
+// Google Camera 11.1.040.982810059.19 Tomte tone tables, sampled at
+// display luma 0, 16, ..., 240, 255. Convert the native linear tables to
+// display luma and align each one's black, middle gray, and white to the
+// current preset. The source offsets in libgcastartup.so are noted below.
+static const uint8_t* const s_stock_look_tones[13] = {
+    [5] = (const uint8_t[17]){
+          0,  5, 12, 20, 31, 50, 73, 98, 128, 153, 175, 193, 209, 222, 234, 245, 254
+    }, // Digi, 0x7f3474
+    [10] = (const uint8_t[17]){
+         10, 12, 16, 26, 42, 63, 85, 108, 129, 149, 168, 183, 198, 212, 224, 234, 247
+    }, // Classic, 0x7eb474
+    [11] = (const uint8_t[17]){
+          0,  4,  8, 11, 24, 45, 70, 99, 128, 152, 175, 195, 214, 231, 242, 246, 254
+    }, // Editorial, 0x7ff474
+    [12] = (const uint8_t[17]){
+          1,  2,  5, 12, 28, 50, 74, 100, 127, 154, 180, 205, 226, 243, 249, 250, 252
+    }, // Velvet, 0x80f474
 };
 
 static uint8_t s_lut_y[13][256];
@@ -90,6 +109,7 @@ static void init_look_luts(void) {
 
     for (int id = 0; id < 13; id++) {
         const LookProfile* p = &s_look_profiles[id];
+        const uint8_t* stock_tone = s_stock_look_tones[id];
         
         // 1. Build Y (Luma) Tone Curve with continuous smooth sigmoid
         for (int i = 0; i < 256; i++) {
@@ -114,7 +134,17 @@ static void init_look_luts(void) {
                 sig = xp / (xp + omxp);
             }
             float y_out = p->black_lift + sig * (p->white_comp - p->black_lift);
-            int val = (int)roundf(y_out * 255.0f);
+            float luma = y_out * 255.0f;
+            if (stock_tone) {
+                int segment = i / 16;
+                float width = segment == 15 ? 15.0f : 16.0f;
+                float position = (i - segment * 16) / width;
+                float stock_luma = stock_tone[segment] +
+                        position * (stock_tone[segment + 1] - stock_tone[segment]);
+                // Ease toward the stock curve for an already tone-mapped image.
+                luma += 0.16f * (stock_luma - luma);
+            }
+            int val = (int)roundf(luma);
             s_lut_y[id][i] = clamp_u8(val);
         }
 
@@ -147,13 +177,31 @@ static void init_look_luts(void) {
     LOGI("ProPatcher: 13-Look Calibrated Photographic LUTs initialized.");
 }
 
-static float s_ft_contrast = 0.0f;
-static float s_ft_shadows = 0.0f;
-static float s_ft_highlights = 0.0f;
-static float s_ft_vibrance = 0.0f;
-static float s_ft_tint = 0.0f;
-static float s_ft_warmth = 0.0f;
-static float s_ft_sharpness = 1.0f;
+typedef struct {
+    float contrast;
+    float shadows;
+    float highlights;
+    float vibrance;
+    float tint;
+    float warmth;
+    float sharpness;
+} GradeTuning;
+
+static GradeTuning s_viewfinder_tuning = { .sharpness = 1.0f };
+
+static GradeTuning capture_grade_tuning(JNIEnv* env, jfloatArray snapshot) {
+    GradeTuning tuning = s_viewfinder_tuning;
+    // The snapshot starts with the Look ID, followed by the seven grade controls.
+    if (snapshot && (*env)->GetArrayLength(env, snapshot) >= 8) {
+        float values[7];
+        (*env)->GetFloatArrayRegion(env, snapshot, 1, 7, values);
+        tuning = (GradeTuning){
+            values[0], values[1], values[2], values[3], values[4], values[5], values[6]
+        };
+    }
+    return tuning;
+}
+
 static pthread_mutex_t s_grade_lock = PTHREAD_MUTEX_INITIALIZER;
 
 static uint8_t s_active_lut_y[256];
@@ -175,7 +223,7 @@ static float s_active_saturation = 1.0f;
 static float s_active_shift_u = 0.0f;
 static float s_active_shift_v = 0.0f;
 static int s_active_look_id = -999;
-static float s_last_c = -999.0f, s_last_s = -999.0f, s_last_h = -999.0f, s_last_v = -999.0f, s_last_t = -999.0f, s_last_w = -999.0f, s_last_sh = -999.0f;
+static GradeTuning s_last_tuning;
 static int s_active_lut_valid = 0;
 
 static float tone_zone_weight(float position) {
@@ -183,12 +231,9 @@ static float tone_zone_weight(float position) {
     return arch * arch;
 }
 
-static void update_active_luts(int lookId) {
+static void update_active_luts(int lookId, GradeTuning tuning) {
     if (s_active_lut_valid && s_active_look_id == lookId &&
-        s_last_c == s_ft_contrast && s_last_s == s_ft_shadows &&
-        s_last_h == s_ft_highlights && s_last_v == s_ft_vibrance &&
-        s_last_t == s_ft_tint && s_last_w == s_ft_warmth &&
-        s_last_sh == s_ft_sharpness) {
+        memcmp(&s_last_tuning, &tuning, sizeof(tuning)) == 0) {
         return;
     }
 
@@ -197,9 +242,9 @@ static void update_active_luts(int lookId) {
     // Apply the sliders to the existing grade in output luminance space.
     // The contrast pivot and both endpoints stay fixed. Shadows and highlights
     // taper to zero on their own side of the midpoint.
-    const float contrast = fminf(1.0f, fmaxf(-1.0f, s_ft_contrast));
-    const float shadow_amount = 0.075f * fminf(1.0f, fmaxf(-1.0f, s_ft_shadows));
-    const float highlight_amount = 0.075f * fminf(1.0f, fmaxf(-1.0f, s_ft_highlights));
+    const float contrast = fminf(1.0f, fmaxf(-1.0f, tuning.contrast));
+    const float shadow_amount = 0.075f * fminf(1.0f, fmaxf(-1.0f, tuning.shadows));
+    const float highlight_amount = 0.075f * fminf(1.0f, fmaxf(-1.0f, tuning.highlights));
     for (int i = 0; i < 256; i++) {
         float y_base = s_lut_y[lookId][i] / 255.0f;
         float contrast_delta = contrast * y_base * (1.0f - y_base) * (y_base - 0.5f);
@@ -251,7 +296,7 @@ static void update_active_luts(int lookId) {
     // 4. Vibrance (Saturation)
     float eff_saturation = base_p->saturation;
     if (!base_p->is_monochrome) {
-        eff_saturation *= (1.0f + 0.70f * s_ft_vibrance);
+        eff_saturation *= (1.0f + 0.70f * tuning.vibrance);
         if (eff_saturation < 0.0f) eff_saturation = 0.0f;
         if (eff_saturation > 2.50f) eff_saturation = 2.50f;
     }
@@ -259,8 +304,8 @@ static void update_active_luts(int lookId) {
     // 5. Warmth & Tint (Temperature / tint shift)
     // Warmth shifts along Yellow-Amber / Blue axis: +Warmth decreases U (-24), increases V (+12)
     // Tint shifts along Magenta / Green axis: +Tint decreases U (-15) and increases V (+20)
-    float eff_shift_u = base_p->shift_u - (s_ft_warmth * 24.0f) - (s_ft_tint * 15.0f);
-    float eff_shift_v = base_p->shift_v + (s_ft_warmth * 12.0f) + (s_ft_tint * 20.0f);
+    float eff_shift_u = base_p->shift_u - (tuning.warmth * 24.0f) - (tuning.tint * 15.0f);
+    float eff_shift_v = base_p->shift_v + (tuning.warmth * 12.0f) + (tuning.tint * 20.0f);
 
     s_active_saturation = eff_saturation;
     s_active_shift_u = eff_shift_u;
@@ -289,7 +334,7 @@ static void update_active_luts(int lookId) {
     // Original and software Looks use the same tone curve in preview and capture.
     // Native Looks receive their slider values through Gcam's tone metadata.
     if (bypassed || lookId == 0) {
-        s_roll_off_active = bypassed || s_ft_contrast != 0.0f || s_ft_shadows != 0.0f || s_ft_highlights != 0.0f;
+        s_roll_off_active = bypassed || tuning.contrast != 0.0f || tuning.shadows != 0.0f || tuning.highlights != 0.0f;
         memcpy(s_luma_roll_off, s_active_lut_y, sizeof(s_luma_roll_off));
     } else {
         s_roll_off_active = 1;
@@ -310,13 +355,7 @@ static void update_active_luts(int lookId) {
     }
 
     s_active_look_id = lookId;
-    s_last_c = s_ft_contrast;
-    s_last_s = s_ft_shadows;
-    s_last_h = s_ft_highlights;
-    s_last_v = s_ft_vibrance;
-    s_last_t = s_ft_tint;
-    s_last_w = s_ft_warmth;
-    s_last_sh = s_ft_sharpness;
+    s_last_tuning = tuning;
     s_active_lut_valid = 1;
 }
 
@@ -325,19 +364,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeSetFineTuning(
     JNIEnv *env, jclass clazz, jfloat contrast, jfloat shadows, jfloat highlights, jfloat vibrance, jfloat tint, jfloat warmth, jfloat sharpness) {
     (void)env; (void)clazz;
     pthread_mutex_lock(&s_grade_lock);
-    if (s_ft_contrast != contrast || s_ft_shadows != shadows || s_ft_highlights != highlights ||
-        s_ft_vibrance != vibrance || s_ft_tint != tint || s_ft_warmth != warmth || s_ft_sharpness != sharpness) {
-        s_ft_contrast = contrast;
-        s_ft_shadows = shadows;
-        s_ft_highlights = highlights;
-        s_ft_vibrance = vibrance;
-        s_ft_tint = tint;
-        s_ft_warmth = warmth;
-        s_ft_sharpness = sharpness;
-        s_active_lut_valid = 0;
-        LOGI("ProPatcher: nativeSetFineTuning: C=%.2f, S=%.2f, H=%.2f, V=%.2f, T=%.2f, W=%.2f, Sh=%.2f",
-             contrast, shadows, highlights, vibrance, tint, warmth, sharpness);
-    }
+    s_viewfinder_tuning = (GradeTuning){contrast, shadows, highlights, vibrance, tint, warmth, sharpness};
     pthread_mutex_unlock(&s_grade_lock);
 }
 
@@ -493,7 +520,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     }
     if (pthread_mutex_trylock(&s_grade_lock) != 0) return retry_preview(renderer, source);
     init_look_luts();
-    update_active_luts(look_id);
+    update_active_luts(look_id, s_viewfinder_tuning);
     uint8_t curve[256][3];
     for (int i = 0; i < 256; i++) {
         curve[i][0] = s_active_lut_y[i];
@@ -1210,18 +1237,19 @@ static inline void neon_grade_rgba(uint8_t* data, uint32_t width, uint32_t heigh
 
 JNIEXPORT void JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareBuffer(
-    JNIEnv *env, jclass clazz, jobject hwBuffer, jint lookId) {
+    JNIEnv *env, jclass clazz, jobject hwBuffer, jint lookId, jfloatArray snapshot) {
     (void)clazz;
     if (!hwBuffer || lookId < 0 || lookId > 12) return;
 
     pthread_mutex_lock(&s_grade_lock);
-    int has_fine_tuning = (fabsf(s_ft_contrast) > 0.01f ||
-                           fabsf(s_ft_shadows) > 0.01f ||
-                           fabsf(s_ft_highlights) > 0.01f ||
-                           fabsf(s_ft_vibrance) > 0.01f ||
-                           fabsf(s_ft_tint) > 0.01f ||
-                           fabsf(s_ft_warmth) > 0.01f ||
-                           fabsf(s_ft_sharpness - 1.0f) > 0.02f);
+    GradeTuning tuning = capture_grade_tuning(env, snapshot);
+    int has_fine_tuning = (fabsf(tuning.contrast) > 0.01f ||
+                           fabsf(tuning.shadows) > 0.01f ||
+                           fabsf(tuning.highlights) > 0.01f ||
+                           fabsf(tuning.vibrance) > 0.01f ||
+                           fabsf(tuning.tint) > 0.01f ||
+                           fabsf(tuning.warmth) > 0.01f ||
+                           fabsf(tuning.sharpness - 1.0f) > 0.02f);
 
     if (lookId == 0 && !has_fine_tuning) {
         pthread_mutex_unlock(&s_grade_lock);
@@ -1232,7 +1260,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
         init_look_luts();
     }
 
-    update_active_luts(lookId);
+    update_active_luts(lookId, tuning);
 
     const LookProfile* prof = (lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
     uint8_t lut_y[256];
@@ -1351,7 +1379,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
 
 JNIEXPORT void JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterImage(
-    JNIEnv *env, jclass clazz, jlong dataPtr, jint width, jint height, jint channels, jint stride, jint lookId) {
+    JNIEnv *env, jclass clazz, jlong dataPtr, jint width, jint height, jint channels, jint stride, jint lookId, jfloatArray snapshot) {
     (void)env; (void)clazz;
     if (dataPtr == 0 || width <= 0 || height <= 0 || (channels != 3 && channels != 4) || stride <= 0) {
         LOGE("nativeProcessRasterImage: invalid arguments (ptr=0x%lx, w=%d, h=%d, ch=%d, stride=%d)",
@@ -1362,13 +1390,14 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
     if (lookId < 0 || lookId > 12) lookId = 0;
 
     pthread_mutex_lock(&s_grade_lock);
-    int has_fine_tuning = (fabsf(s_ft_contrast) > 0.01f ||
-                           fabsf(s_ft_shadows) > 0.01f ||
-                           fabsf(s_ft_highlights) > 0.01f ||
-                           fabsf(s_ft_vibrance) > 0.01f ||
-                           fabsf(s_ft_tint) > 0.01f ||
-                           fabsf(s_ft_warmth) > 0.01f ||
-                           fabsf(s_ft_sharpness - 1.0f) > 0.02f);
+    GradeTuning tuning = capture_grade_tuning(env, snapshot);
+    int has_fine_tuning = (fabsf(tuning.contrast) > 0.01f ||
+                           fabsf(tuning.shadows) > 0.01f ||
+                           fabsf(tuning.highlights) > 0.01f ||
+                           fabsf(tuning.vibrance) > 0.01f ||
+                           fabsf(tuning.tint) > 0.01f ||
+                           fabsf(tuning.warmth) > 0.01f ||
+                           fabsf(tuning.sharpness - 1.0f) > 0.02f);
 
     if (lookId == 0 && !has_fine_tuning) {
         pthread_mutex_unlock(&s_grade_lock);
@@ -1379,7 +1408,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
         init_look_luts();
     }
 
-    update_active_luts(lookId);
+    update_active_luts(lookId, tuning);
 
     const LookProfile* prof = (lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
     int is_monochrome = prof->is_monochrome;

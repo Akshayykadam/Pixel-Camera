@@ -165,13 +165,13 @@
 .method public static native nativeSetFineTuning(FFFFFFF)V
 .end method
 
-.method public static native nativeProcessHardwareBuffer(Landroid/hardware/HardwareBuffer;I)V
+.method public static native nativeProcessHardwareBuffer(Landroid/hardware/HardwareBuffer;I[F)V
 .end method
 
 .method private static native nativeGradePreview(Landroid/hardware/HardwareBuffer;IIJ)Landroid/hardware/HardwareBuffer;
 .end method
 
-.method public static native nativeProcessRasterImage(JIIIII)V
+.method public static native nativeProcessRasterImage(JIIIII[F)V
 .end method
 
 .method private static native nativeFinishJpeg(JIIIIFF)V
@@ -266,7 +266,12 @@
     move-result v0
 
     :goto_cache
-    if-ltz v0, :cond_ret_zero
+    # Use the same selection lookup as the picker for saved Look IDs.
+    invoke-static {v0}, Lqtk;->g(I)Lqvj;
+
+    move-result-object v0
+
+    iget v0, v0, Lqvj;->d:I
 
     sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
 
@@ -356,7 +361,412 @@
     return-void
 .end method
 
+
+# The snapshot holds Look, six tone/color controls, slider sharpness, JPEG
+# sharpness, grain, camera mode, and the front backlight flag.
+.method public static declared-synchronized captureLookForPhoto(Lpcl;)[F
+    .locals 6
+
+    const-class v5, Lcom/google/android/patch/cameralooks/TomteInitHelper;
+    monitor-enter v5
+
+    :try_start
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+    move-result v4
+    move v3, v4
+    if-eqz p0, :selection_ready
+
+    iget-object v0, p0, Lpcl;->p:Lyia;
+    if-eqz v0, :selection_ready
+    invoke-virtual {v0}, Lyia;->h()Z
+    move-result v1
+    if-eqz v1, :selection_ready
+    invoke-virtual {v0}, Lyia;->c()Ljava/lang/Object;
+    move-result-object v0
+    instance-of v1, v0, Lqvj;
+    if-eqz v1, :selection_ready
+    check-cast v0, Lqvj;
+    iget v3, v0, Lqvj;->d:I
+
+    :selection_ready
+    const/16 v0, 0xf
+    new-array v0, v0, [F
+    const/4 v1, 0x0
+    int-to-float v2, v3
+    aput v2, v0, v1
+    if-ne v3, v4, :other_look
+    const/4 v1, 0x1
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneContrast:F
+    aput v2, v0, v1
+    const/4 v1, 0x2
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneShadows:F
+    aput v2, v0, v1
+    const/4 v1, 0x3
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneHighlights:F
+    aput v2, v0, v1
+    const/4 v1, 0x4
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneVibrance:F
+    aput v2, v0, v1
+    const/4 v1, 0x5
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneTint:F
+    aput v2, v0, v1
+    const/4 v1, 0x6
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneWarmth:F
+    aput v2, v0, v1
+    const/4 v1, 0x7
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+    aput v2, v0, v1
+    const/16 v1, 0x8
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
+    move-result v2
+    aput v2, v0, v1
+    const/16 v1, 0x9
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
+    aput v2, v0, v1
+    const/16 v1, 0xc
+    sget-boolean v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomTone:Z
+    int-to-float v2, v2
+    aput v2, v0, v1
+    const/16 v1, 0xd
+    sget-boolean v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomColor:Z
+    int-to-float v2, v2
+    aput v2, v0, v1
+    const/16 v1, 0xe
+    sget-boolean v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomDetail:Z
+    int-to-float v2, v2
+    aput v2, v0, v1
+    goto :capture_mode
+
+    :other_look
+    # A queued request may already hold an earlier Look. Use its defaults
+    # instead of copying a different Look's live controls.
+    invoke-static {v3}, Lqtk;->g(I)Lqvj;
+    move-result-object v4
+    const/4 v1, 0x7
+    invoke-static {v4}, Lrfx;->B(Lqvj;)F
+    move-result v2
+    aput v2, v0, v1
+    const/16 v1, 0x8
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSharpnessFactor()F
+    move-result v2
+    aput v2, v0, v1
+    const/16 v1, 0x9
+    invoke-static {v4}, Lrfx;->A(Lqvj;)F
+    move-result v2
+    aput v2, v0, v1
+
+    :capture_mode
+    const/16 v1, 0xa
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+    int-to-float v2, v2
+    aput v2, v0, v1
+    const/16 v1, 0xb
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontBacklightFixActive()Z
+    move-result v2
+    int-to-float v2, v2
+    aput v2, v0, v1
+    :try_end
+    .catchall {:try_start .. :try_end} :catch
+    monitor-exit v5
+    return-object v0
+
+    :catch
+    move-exception v0
+    monitor-exit v5
+    throw v0
+.end method
+
+# Resolve an Activity through any theme/context wrappers before showing Camera Looks help.
+.method public static showCameraLooksHelp(Landroid/content/Context;)V
+    .locals 4
+
+    const/16 v1, 0x10
+    :unwrap
+    instance-of v0, p0, Landroid/app/Activity;
+    if-nez v0, :activity
+    if-lez v1, :cached
+    instance-of v0, p0, Landroid/content/ContextWrapper;
+    if-eqz v0, :cached
+    check-cast p0, Landroid/content/ContextWrapper;
+    invoke-virtual {p0}, Landroid/content/ContextWrapper;->getBaseContext()Landroid/content/Context;
+    move-result-object p0
+    add-int/lit8 v1, v1, -0x1
+    goto :unwrap
+
+    :cached
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
+    if-eqz v0, :done
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+    move-result-object p0
+    instance-of v0, p0, Landroid/app/Activity;
+    if-eqz v0, :done
+
+    :activity
+    check-cast p0, Landroid/app/Activity;
+    invoke-virtual {p0}, Landroid/app/Activity;->isFinishing()Z
+    move-result v0
+    if-nez v0, :done
+
+    :try_start
+    instance-of v0, p0, Lbf;
+    if-eqz v0, :dialog
+    move-object v0, p0
+    check-cast v0, Lbf;
+    invoke-virtual {v0}, Lbf;->gm()Lby;
+    move-result-object v0
+    invoke-virtual {v0}, Lby;->Y()Z
+    move-result v1
+    if-nez v1, :dialog
+
+    new-instance v1, Lqvy;
+    invoke-direct {v1}, Lqvy;-><init>()V
+    const-string v2, "SauceOnboarding"
+    invoke-virtual {v1, v0, v2}, Las;->l(Lby;Ljava/lang/String;)V
+    return-void
+
+    :dialog
+    new-instance v0, Landroid/app/AlertDialog$Builder;
+    invoke-direct {v0, p0}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;)V
+    const-string v1, "Camera Looks"
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const-string v1, "Choose a base style for your photos, or select a creative preset. The preview shows the selected Look."
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    const v1, 0x104000a
+    const/4 v2, 0x0
+    invoke-virtual {v0, v1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(ILandroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v0}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
+    :try_end
+    .catch Ljava/lang/RuntimeException; {:try_start .. :try_end} :catch
+
+    :done
+    return-void
+    :catch
+    move-exception v0
+    return-void
+.end method
+
+
+.method public static captureNativeLookType(ILuec;)I
+    .locals 3
+
+    if-eqz p1, :legacy
+    iget-object v0, p1, Luec;->patchCaptureLook:[F
+    if-eqz v0, :legacy
+
+    const/16 v1, 0xa
+    aget v1, v0, v1
+    float-to-int v1, v1
+    const/4 v2, 0x2
+    if-eq v1, v2, :neutral
+    const/4 v2, 0x4
+    if-eq v1, v2, :neutral
+    const/16 v2, 0xe
+    if-eq v1, v2, :neutral
+    const/16 v2, 0xf
+    if-eq v1, v2, :neutral
+
+    const/4 v1, 0x0
+    aget v0, v0, v1
+    float-to-int v0, v0
+    const/4 v1, 0x1
+    if-eq v0, v1, :done
+    const/4 v1, 0x3
+    if-eq v0, v1, :done
+    const/4 v1, 0x4
+    if-eq v0, v1, :done
+    :neutral
+    const/4 v0, 0x0
+    :done
+    return v0
+
+    :legacy
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNativeTomteMetadataType(I)I
+    move-result v0
+    return v0
+.end method
+
+.method public static captureLookControls(Lqwk;Luec;)Lqwk;
+    .locals 1
+
+    if-eqz p1, :legacy
+    iget-object v0, p1, Luec;->patchCaptureLook:[F
+    if-eqz v0, :legacy
+    return-object p0
+
+    :legacy
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getEffectiveQwk(Lqwk;)Lqwk;
+    move-result-object p0
+    return-object p0
+.end method
+
+# Vector kind 0 is tone, 1 is color, and 2 is sharpness/grain.
+.method public static applyCaptureLookVector([FLuec;I)[F
+    .locals 6
+
+    if-eqz p1, :legacy
+    iget-object v0, p1, Luec;->patchCaptureLook:[F
+    if-eqz v0, :legacy
+
+    if-nez p2, :color_or_detail
+    const/4 v1, 0x0
+    invoke-static {v1, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureNativeLookType(ILuec;)I
+    move-result v1
+    if-nez v1, :native_tone
+    const/4 v1, 0x3
+    new-array v1, v1, [F
+    return-object v1
+
+    :native_tone
+    const/4 v1, 0x1
+    const/4 v2, 0x3
+    const/4 v3, 0x3
+    goto :vector
+
+    :color_or_detail
+    const/4 v1, 0x1
+    if-ne p2, v1, :detail
+    const/4 v1, 0x4
+    const/4 v2, 0x3
+    const/4 v3, 0x4
+    goto :vector
+
+    :detail
+    const/4 v1, 0x7
+    const/4 v2, 0x1
+    const/4 v3, 0x2
+
+    :vector
+    const/4 v4, 0x0
+    if-nez p0, :copy_vector
+    new-array p0, v3, [F
+    goto :overrides
+    :copy_vector
+    array-length v5, p0
+    if-le v5, v3, :copy
+    move v3, v5
+    :copy
+    invoke-static {p0, v3}, Ljava/util/Arrays;->copyOf([FI)[F
+    move-result-object p0
+
+    :overrides
+    add-int/lit8 v3, p2, 0xc
+    aget v3, v0, v3
+    float-to-int v3, v3
+    :loop
+    if-ge v4, v2, :done
+    add-int v5, v1, v4
+    aget v5, v0, v5
+    if-nez v3, :apply
+    const/4 p1, 0x2
+    if-ne p2, p1, :check_zero
+    const/high16 p1, 0x3f800000    # 1.0f
+    cmpl-float p1, v5, p1
+    if-eqz p1, :advance
+    goto :apply
+    :check_zero
+    const/4 p1, 0x0
+    cmpl-float p1, v5, p1
+    if-eqz p1, :advance
+    :apply
+    aput v5, p0, v4
+    :advance
+    add-int/lit8 v4, v4, 0x1
+    goto :loop
+    :done
+    return-object p0
+
+    :legacy
+    if-nez p2, :legacy_color_or_detail
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyEffectiveToneVector([F)[F
+    move-result-object p0
+    return-object p0
+    :legacy_color_or_detail
+    const/4 v0, 0x1
+    if-ne p2, v0, :legacy_detail
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyEffectiveColorVector([F)[F
+    move-result-object p0
+    return-object p0
+    :legacy_detail
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyEffectiveCapsVector([F)[F
+    move-result-object p0
+    return-object p0
+.end method
+
+.method public static attachCaptureLook(Lcom/google/googlex/gcam/ShotMetadata;Luec;)V
+    .locals 1
+
+    if-eqz p0, :done
+    if-eqz p1, :done
+    iget-object v0, p0, Lcom/google/googlex/gcam/ShotMetadata;->patchCaptureLook:[F
+    if-nez v0, :done
+    iget-object v0, p1, Luec;->patchCaptureLook:[F
+    iput-object v0, p0, Lcom/google/googlex/gcam/ShotMetadata;->patchCaptureLook:[F
+    :done
+    return-void
+.end method
+
+.method private static captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    .locals 1
+
+    if-eqz p0, :fallback
+    iget-object v0, p0, Lcom/google/googlex/gcam/ShotMetadata;->patchCaptureLook:[F
+    if-nez v0, :done
+    :fallback
+    const/4 v0, 0x0
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookForPhoto(Lpcl;)[F
+    move-result-object v0
+    :done
+    return-object v0
+.end method
+
+.method private static hasCaptureFineTuning([F)Z
+    .locals 4
+
+    const/4 v0, 0x1
+    const/4 v1, 0x7
+    const/4 v2, 0x0
+    :next
+    if-ge v0, v1, :sharpness
+    aget v3, p0, v0
+    cmpl-float v3, v3, v2
+    if-nez v3, :active
+    add-int/lit8 v0, v0, 0x1
+    goto :next
+
+    :sharpness
+    aget v0, p0, v1
+    const/high16 v1, 0x3f800000    # 1.0f
+    sub-float/2addr v0, v1
+    invoke-static {v0}, Ljava/lang/Math;->abs(F)F
+    move-result v0
+    const v1, 0x3c23d70a    # 0.01f
+    cmpl-float v0, v0, v1
+    if-gtz v0, :active
+    const/4 v0, 0x0
+    return v0
+    :active
+    const/4 v0, 0x1
+    return v0
+.end method
+
 .method public static processHardwareBuffer(Landroid/hardware/HardwareBuffer;)V
+    .locals 1
+
+    const/4 v0, 0x0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;Lcom/google/googlex/gcam/ShotMetadata;)V
+    return-void
+.end method
+
+.method public static processHardwareBuffer(Landroid/hardware/HardwareBuffer;Lcom/google/googlex/gcam/ShotMetadata;)V
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processHardwareBuffer(Landroid/hardware/HardwareBuffer;[F)V
+    return-void
+.end method
+
+.method private static processHardwareBuffer(Landroid/hardware/HardwareBuffer;[F)V
     .locals 2
 
     if-nez p0, :cond_not_null
@@ -387,7 +797,9 @@
     return-void
 
     :cond_chk_mode
-    sget v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+    const/16 v1, 0xa
+    aget v1, p1, v1
+    float-to-int v1, v1
 
     # Video = 2, Photo Sphere/Panorama = 4, Portrait = 6, Landscape(LongExposure) = 14, Action Pan = 15
     const/4 v0, 0x2
@@ -426,13 +838,13 @@
     return-void
 
     :cond_chk_active
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
-
-    move-result v0
+    const/4 v0, 0x0
+    aget v0, p1, v0
+    float-to-int v0, v0
 
     if-gtz v0, :cond_active
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasActiveFineTuning()Z
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasCaptureFineTuning([F)Z
 
     move-result v1
 
@@ -445,7 +857,7 @@
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->ensureNativeLoaded()V
 
     :try_start_0
-    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->nativeProcessHardwareBuffer(Landroid/hardware/HardwareBuffer;I)V
+    invoke-static {p0, v0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->nativeProcessHardwareBuffer(Landroid/hardware/HardwareBuffer;I[F)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catch_0
 
@@ -454,7 +866,24 @@
 .end method
 
 .method public static processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;)V
-    .locals 10
+    .locals 1
+
+    const/4 v0, 0x0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
+    return-void
+.end method
+
+.method public static processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;[F)V
+    return-void
+.end method
+
+.method private static processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;[F)V
+    .locals 11
 
     if-nez p0, :cond_start
 
@@ -463,21 +892,21 @@
     :cond_start
     :try_start_proc
     # 1. Quick check: Is a look active or fine-tuning set, or front backlight fix active?
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
-
-    move-result v6
+    const/4 v0, 0x0
+    aget v0, p1, v0
+    float-to-int v6, v0
 
     if-nez v6, :cond_check_ft
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasActiveFineTuning()Z
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasCaptureFineTuning([F)Z
 
     move-result v0
 
     if-nez v0, :cond_check_ft
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontBacklightFixActive()Z
-
-    move-result v0
+    const/16 v0, 0xb
+    aget v0, p1, v0
+    float-to-int v0, v0
 
     if-nez v0, :cond_check_ft
 
@@ -485,7 +914,9 @@
 
     :cond_check_ft
     # 2. Check mode: Video = 2, Photo Sphere/Panorama = 4, Landscape = 14, Action Pan = 15
-    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+    const/16 v0, 0xa
+    aget v0, p1, v0
+    float-to-int v0, v0
 
     const/4 v1, 0x2
 
@@ -536,31 +967,31 @@
     # 4. Extract read view and dimensions
     invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedWriteViewU8;->b()Lcom/google/googlex/gcam/InterleavedReadViewU8;
 
-    move-result-object v7
+    move-result-object v10
 
-    if-nez v7, :cond_extract
+    if-nez v10, :cond_extract
 
     return-void
 
     :cond_extract
     :try_start_view
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->d()I
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->d()I
 
     move-result v2
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->c()I
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->c()I
 
     move-result v3
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
 
     move-result v4
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->f()I
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->f()I
 
     move-result v5
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->g()Laaai;
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->g()Laaai;
 
     move-result-object v0
 
@@ -575,9 +1006,9 @@
     if-eqz v8, :cond_free_view
 
     # Apply front backlight fix if active
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontBacklightFixActive()Z
-
-    move-result v8
+    const/16 v8, 0xb
+    aget v8, p1, v8
+    float-to-int v8, v8
 
     if-eqz v8, :cond_check_raster
 
@@ -586,27 +1017,28 @@
     :cond_check_raster
     if-nez v6, :cond_do_raster
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasActiveFineTuning()Z
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasCaptureFineTuning([F)Z
 
     move-result v8
 
     if-eqz v8, :cond_free_view
 
     :cond_do_raster
-    invoke-static/range {v0 .. v6}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->nativeProcessRasterImage(JIIIII)V
+    move-object v7, p1
+    invoke-static/range {v0 .. v7}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->nativeProcessRasterImage(JIIIII[F)V
 
     :cond_free_view
     :try_end_view
     .catchall {:try_start_view .. :try_end_view} :catchall_view
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->h()V
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->h()V
 
     goto :cond_ret
 
     :catchall_view
     move-exception v0
 
-    invoke-virtual {v7}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->h()V
+    invoke-virtual {v10}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->h()V
 
     throw v0
     :try_end_proc
@@ -618,6 +1050,23 @@
 .end method
 
 .method public static processYuvImage(Lcom/google/googlex/gcam/YuvImage;)V
+    .locals 1
+
+    const/4 v0, 0x0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;Lcom/google/googlex/gcam/ShotMetadata;)V
+    return-void
+.end method
+
+.method public static processYuvImage(Lcom/google/googlex/gcam/YuvImage;Lcom/google/googlex/gcam/ShotMetadata;)V
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processYuvImage(Lcom/google/googlex/gcam/YuvImage;[F)V
+    return-void
+.end method
+
+.method private static processYuvImage(Lcom/google/googlex/gcam/YuvImage;[F)V
     .locals 5
 
     if-nez p0, :cond_start
@@ -626,28 +1075,30 @@
 
     :cond_start
     :try_start_yuv
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+    const/4 v0, 0x0
+    aget v0, p1, v0
+    float-to-int v0, v0
+
+    if-nez v0, :cond_check_ft
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasCaptureFineTuning([F)Z
 
     move-result v0
 
     if-nez v0, :cond_check_ft
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasActiveFineTuning()Z
-
-    move-result v0
-
-    if-nez v0, :cond_check_ft
-
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontBacklightFixActive()Z
-
-    move-result v0
+    const/16 v0, 0xb
+    aget v0, p1, v0
+    float-to-int v0, v0
 
     if-nez v0, :cond_check_ft
 
     return-void
 
     :cond_check_ft
-    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentModeOrdinal:I
+    const/16 v0, 0xa
+    aget v0, p1, v0
+    float-to-int v0, v0
 
     const/4 v1, 0x2
 
@@ -709,7 +1160,7 @@
 
     if-eqz v4, :cond_free_rgb
 
-    invoke-static {v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;)V
+    invoke-static {v3, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;[F)V
 
     invoke-virtual {v2}, Lcom/google/googlex/gcam/InterleavedImageU8;->f()Lcom/google/googlex/gcam/InterleavedReadViewU8;
 
@@ -4994,13 +5445,24 @@
 .end method
 
 .method public static processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V
+    .locals 1
+
+    const/4 v0, 0x0
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->finishJpegYuv(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
+    return-void
+.end method
+
+.method private static finishJpegYuv(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
     .locals 11
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
-    move-result v6
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    const/16 v6, 0x8
+    aget v6, v0, v6
+    const/16 v7, 0x9
+    aget v7, v0, v7
     const/high16 v0, 0x3f800000    # 1.0f
     cmpl-float v0, v6, v0
-    sget v7, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
     if-nez v0, :process
 
     const/4 v0, 0x0
@@ -5074,11 +5536,14 @@
     move-result v8
 
     :timestamp_orientation_done
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCaptureSharpnessFactor()F
-    move-result v0
+    invoke-static {p5}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    const/16 v6, 0x9
+    aget v6, v0, v6
+    const/16 v1, 0x8
+    aget v0, v0, v1
     const/high16 v1, 0x3f800000    # 1.0f
     cmpl-float v1, v0, v1
-    sget v6, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
     if-nez v1, :process
     if-nez v7, :process
 
@@ -5213,9 +5678,15 @@
 .end method
 
 .method public static processJpegRgbCapture(Lcom/google/googlex/gcam/InterleavedReadViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
-    .locals 2
+    .locals 3
 
-    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegRgbEdges(Lcom/google/googlex/gcam/InterleavedReadViewU8;)V
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    const/16 v1, 0x9
+    aget v1, v0, v1
+    const/16 v2, 0x8
+    aget v0, v0, v2
+    invoke-static {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->finishJpegRgb(Lcom/google/googlex/gcam/InterleavedReadViewU8;FF)V
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
     move-result-object v1
     if-eqz v1, :done
@@ -5270,7 +5741,7 @@
 .method public static processJpegYuvCapture(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
     .locals 13
 
-    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processJpegYuvEdges(Lcom/google/googlex/gcam/YuvReadView;)V
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->finishJpegYuv(Lcom/google/googlex/gcam/YuvReadView;Lcom/google/googlex/gcam/ShotMetadata;)V
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
     move-result-object v10
     if-eqz p0, :done
@@ -6532,10 +7003,24 @@
 .method public static getFlagOverride(Ljava/lang/String;)I
     .locals 3
 
-    if-nez p0, :cond_check_cottage
+    if-nez p0, :cond_check_guided_frame
 
     const/4 v0, -0x1
 
+    return v0
+
+    :cond_check_guided_frame
+    const-string v0, "camera.hotshot"
+    invoke-virtual {p0, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-nez v0, :cond_hide_guided_frame
+    const-string v0, "camera.hotshot_malatao"
+    invoke-virtual {p0, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v0
+    if-eqz v0, :cond_check_cottage
+
+    :cond_hide_guided_frame
+    const/4 v0, 0x0
     return v0
 
     :cond_check_cottage

@@ -4385,7 +4385,7 @@ def patch_qus_smali():
         print("    [+] qus.smali: b() returns real qwj Look State Provider unconditionally.")
 
 def patch_qxg_smali():
-    print("[*] Patching qxg.smali (Notifying TomteInitHelper and unlocking all 13 Looks)...")
+    print("[*] Patching qxg.smali (Camera Looks selection and persistence)...")
     qxg_path = os.path.join(APKTOOL_DIR, "smali_classes2", "qxg.smali")
     if not os.path.exists(qxg_path):
         print("    [!] Warning: qxg.smali not found.")
@@ -4393,64 +4393,23 @@ def patch_qxg_smali():
     with open(qxg_path, "r", encoding="utf-8") as f:
         content = f.read()
 
-    # 1. Unlock all 9 Presets (Editorial, Velvet, Classic, Digi, Black Tie, Minimal, Flat, Buffalo, Dijon)
-    preset_nine_builder = """    new-instance p2, Ladpp;
+    # Keep the stock six creative presets, including on a previously patched APK.
+    removed_presets = ("qvd", "qvg", "qvi")
+    for look in removed_presets:
+        addition = f"""    sget-object p4, L{look};->a:L{look};
 
-    const/16 p4, 0x10
+    invoke-interface {{p2, p4}}, Ljava/util/List;->add(Ljava/lang/Object;)Z
 
-    invoke-direct {p2, p4}, Ladpp;-><init>(I)V
+"""
+        content = content.replace(addition, "")
 
-    sget-object p4, Lquz;->a:Lquz;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqvh;->a:Lqvh;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqve;->a:Lqve;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lquy;->a:Lquy;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lquw;->a:Lquw;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqva;->a:Lqva;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqvd;->a:Lqvd;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqvg;->a:Lqvg;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lqvi;->a:Lqvi;
-
-    invoke-interface {p2, p4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
-
-    sget-object p4, Lkqi;->a:Lkpr;
-
-    invoke-virtual {p2}, Ladpp;->f()Ljava/util/List;
-
-    move-result-object p2
-
-    iput-object p2, p0, Lqxg;->h:Ljava/util/List;"""
-
+    # Recover old decoded builds whose creative list was replaced with the base styles.
     old_bad_replacement = """    invoke-static {}, Lqtk;->h()Lyqc;
 
     move-result-object p2
 
     iput-object p2, p0, Lqxg;->h:Ljava/util/List;"""
-
-    preset_target = """    new-instance p2, Ladpp;
+    stock_presets = """    new-instance p2, Ladpp;
 
     const/16 p4, 0xa
 
@@ -4488,14 +4447,16 @@ def patch_qxg_smali():
 
     iput-object p2, p0, Lqxg;->h:Ljava/util/List;"""
 
-    if old_bad_replacement in content:
-        content = content.replace(old_bad_replacement, preset_nine_builder)
-        print("    [+] qxg.smali: replaced erroneous qtk.h() with full 9-preset builder.")
-    elif preset_target in content:
-        content = content.replace(preset_target, preset_nine_builder)
-        print("    [+] qxg.smali: unlocked all 9 Looks presets (including Flat, Buffalo, Dijon).")
-    elif "sget-object p4, Lqvd;->a:Lqvd;" in content:
-        print("    [+] qxg.smali: already unlocked with all 9 Looks presets.")
+    content = content.replace(old_bad_replacement, stock_presets)
+
+    # Older stored selections of Flat, Buffalo, or Dijon resolve to Original.
+    qtk_path = Path(APKTOOL_DIR) / "smali" / "qtk.smali"
+    selection_lookup = qtk_path.read_text(encoding="utf-8")
+    for look in removed_presets:
+        selection_lookup = selection_lookup.replace(
+            f"sget-object p0, L{look};->a:L{look};", "sget-object p0, Lqux;->a:Lqux;"
+        )
+    qtk_path.write_text(selection_lookup, encoding="utf-8")
 
     # 2. Force j(Ltbp;)Z and k(Ltbp;)Z to always return 1 so Looks styles and presets are always active
     j_target = """.method private static final j(Ltbp;)Z
@@ -5376,7 +5337,7 @@ def patch_ndf_smali():
         content = f.read()
 
     # Hook processInterleavedImage at method entry for still photo look & warmth/vibrance grading
-    if "invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;)V" not in content:
+    if "TomteInitHelper;->processInterleavedImage(" not in content:
         method_target = """.method public final a(Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
     .locals 9"""
         method_repl = """.method public final a(Lcom/google/googlex/gcam/InterleavedWriteViewU8;Lcom/google/googlex/gcam/ShotMetadata;)V
@@ -5449,6 +5410,130 @@ def patch_ndf_smali():
                 with open(rop_path, "w", encoding="utf-8") as f:
                     f.write(rop_content)
                 print("    [+] rop.smali: TomteInitHelper.processYuvImage / processHardwareBuffer hooked for front camera & YUV captures.")
+
+def patch_capture_look_state():
+    """Keep a photo's Look attached to its own request and metadata."""
+    decoded = Path(APKTOOL_DIR)
+    helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
+    metadata = "Lcom/google/googlex/gcam/ShotMetadata;"
+
+    def replace_in_method(relative_path, signature, replacements, field=None):
+        path = decoded / relative_path
+        content = path.read_text(encoding="utf-8")
+        start = content.index(signature)
+        end = content.index(".end method", start)
+        original = content[start:end]
+        code = original
+        for target, replacement in replacements:
+            if replacement in code:
+                continue
+            if target not in code:
+                raise ValueError(f"Missing capture Look hook in {path.name}: {target}")
+            code = code.replace(target, replacement, 1)
+        content = content[:start] + code + content[end:]
+        if field and ".field public patchCaptureLook:[F" not in content:
+            pos = content.index(".method")
+            content = content[:pos] + field + "\n\n" + content[pos:]
+        path.write_text(content, encoding="utf-8")
+
+    replace_in_method(
+        "smali/uec.smali",
+        ".method public constructor <init>(Lpcl;Lrbo;Lpjp;Lpjq;)V",
+        [
+            ("    .locals 0", "    .locals 1"),
+            (
+                "    iput-object p1, p0, Luec;->b:Ljava/lang/Object;",
+                f"""    invoke-static {{p1}}, {helper}->captureLookForPhoto(Lpcl;)[F
+    move-result-object v0
+    iput-object v0, p0, Luec;->patchCaptureLook:[F
+
+    iput-object p1, p0, Luec;->b:Ljava/lang/Object;""",
+            ),
+        ],
+        ".field public patchCaptureLook:[F",
+    )
+
+    replace_in_method(
+        "smali_classes3/com/google/googlex/gcam/ShotMetadata.smali",
+        f".method public constructor <init>({metadata})V",
+        [(
+            "    return-void",
+            f"""    iget-object v0, p1, {metadata}->patchCaptureLook:[F
+    iput-object v0, p0, {metadata}->patchCaptureLook:[F
+
+    return-void""",
+        )],
+        ".field public patchCaptureLook:[F",
+    )
+
+    replace_in_method(
+        "smali_classes2/mwb.smali",
+        f".method public final a(IJ{metadata}Laaab;)V",
+        [(
+            "    iget v0, p0, Lmwb;->b:I",
+            f"""    iget-object v0, p0, Lmwb;->a:Lmwd;
+    iget-object v0, v0, Lmwd;->G:Luec;
+    invoke-static {{p4, v0}}, {helper}->attachCaptureLook({metadata}Luec;)V
+
+    iget v0, p0, Lmwb;->b:I""",
+        )],
+    )
+
+    replace_in_method(
+        "smali/ndf.smali",
+        f".method public final a(Lcom/google/googlex/gcam/InterleavedWriteViewU8;{metadata})V",
+        [(
+            f"    invoke-static {{p1}}, {helper}->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;)V",
+            f"    invoke-static {{p1, p2}}, {helper}->processInterleavedImage(Lcom/google/googlex/gcam/InterleavedWriteViewU8;{metadata})V",
+        )],
+    )
+
+    saver_refs = [
+        (
+            "    .locals 13",
+            f"""    .locals 13
+
+    iget-object v0, p1, Lmwt;->d:{metadata}
+    iget-object v1, p1, Lmwt;->u:Luec;
+    invoke-static {{v0, v1}}, {helper}->attachCaptureLook({metadata}Luec;)V""",
+        ),
+    ]
+    for target, image in (
+        ("processYuvImage", "Lcom/google/googlex/gcam/YuvImage;"),
+        ("processHardwareBuffer", "Landroid/hardware/HardwareBuffer;"),
+    ):
+        saver_refs.append((
+            f"    invoke-static {{v0}}, {helper}->{target}({image})V",
+            f"""    iget-object v1, p1, Lmwt;->d:{metadata}
+    invoke-static {{v0, v1}}, {helper}->{target}({image}{metadata})V""",
+        ))
+    replace_in_method("smali/rop.smali", ".method public final S(Lmwt;Lmur;)V", saver_refs)
+
+
+    metadata_refs = [
+        (
+            f"    invoke-static {{v8}}, {helper}->getEffectiveQwk(Lqwk;)Lqwk;",
+            f"""    iget-object v11, v2, Lmwd;->G:Luec;
+    invoke-static {{v8, v11}}, {helper}->captureLookControls(Lqwk;Luec;)Lqwk;""",
+        ),
+        (
+            f"    invoke-static {{v9}}, {helper}->getNativeTomteMetadataType(I)I",
+            f"""    iget-object v13, v2, Lmwd;->G:Luec;
+    invoke-static {{v9, v13}}, {helper}->captureNativeLookType(ILuec;)I""",
+        ),
+    ]
+    for kind, (register, method) in enumerate((
+        ("v10", "applyEffectiveToneVector"),
+        ("v11", "applyEffectiveColorVector"),
+        ("v8", "applyEffectiveCapsVector"),
+    )):
+        metadata_refs.append((
+            f"    invoke-static {{{register}}}, {helper}->{method}([F)[F",
+            f"""    const/4 v12, {kind:#x}
+    invoke-static {{{register}, v13, v12}}, {helper}->applyCaptureLookVector([FLuec;I)[F""",
+        ))
+    replace_in_method("smali/mtt.smali", ".method public final q(Lmwd;", metadata_refs)
+
 
 def patch_capture_jpeg_edges():
     print("[*] Hooking Edge Sharpness at the still JPEG encoders...")
@@ -9783,107 +9868,24 @@ def patch_sauce_onboarding():
         else:
             print("    [!] Warning: rxh.smali target not found.")
 
-    # 3. Patch isu.smali: Hook Camera Looks '?' help button (:pswitch_2) to launch SauceOnboarding (qls) directly
-    isu_path = os.path.join(APKTOOL_DIR, "smali", "isu.smali")
-    if os.path.exists(isu_path):
-        with open(isu_path, "r", encoding="utf-8") as f:
-            content = f.read()
-        old_pswitch = """:pswitch_2
-    new-instance p1, Landroid/content/Intent;
-
-    const-string v0, "https://g.co/pixeltips/tips_camera_looks"
-
-    invoke-static {v0}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-
-    invoke-direct {p1, v2, v0}, Landroid/content/Intent;-><init>(Ljava/lang/String;Landroid/net/Uri;)V
-
-    const/high16 v0, 0x10000000
-
-    invoke-virtual {p1, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
-
-    iget-object p0, p0, Lizl;->a:Ljava/lang/Object;
+    # The Camera Looks help button lives in izt.onClick on this base version.
+    help_path = Path(APKTOOL_DIR) / "smali" / "izt.smali"
+    content = help_path.read_text(encoding="utf-8")
+    original = r'(?m)^    :pswitch_2\n    new-instance p1, Landroid/content/Intent;\n\n    const-string v0, "https://g.co/pixeltips/tips_camera_looks"\n.*?^    return-void'
+    local_help = """    :pswitch_2
+    iget-object p0, p0, Lizt;->a:Ljava/lang/Object;
 
     check-cast p0, Landroid/content/Context;
 
-    invoke-virtual {p0, p1}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->showCameraLooksHelp(Landroid/content/Context;)V
 
     return-void"""
+    if "->showCameraLooksHelp(" not in content:
+        content, count = re.subn(original, local_help, content, count=1, flags=re.DOTALL)
+        if count != 1:
+            raise ValueError("Camera Looks help button was not found in izt.smali")
+        help_path.write_text(content, encoding="utf-8")
 
-        new_pswitch = """:pswitch_2
-    iget-object p1, p0, Lizl;->a:Ljava/lang/Object;
-
-    instance-of v0, p1, Lbe;
-
-    if-eqz v0, :cond_orig_tips
-
-    check-cast p1, Lbe;
-
-    invoke-virtual {p1}, Lbe;->gt()Lbx;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_orig_tips
-
-    new-instance p1, Lqls;
-
-    invoke-direct {p1}, Lqls;-><init>()V
-
-    new-instance v1, Landroid/os/Bundle;
-
-    invoke-direct {v1}, Landroid/os/Bundle;-><init>()V
-
-    const-string v2, "initial_sauce_type"
-
-    const/4 v3, 0x0
-
-    invoke-virtual {v1, v2, v3}, Landroid/os/Bundle;->putInt(Ljava/lang/String;I)V
-
-    invoke-virtual {p1, v1}, Lbb;->X(Landroid/os/Bundle;)V
-
-    const-string v1, "SauceOnboarding"
-
-    invoke-virtual {p1, v0, v1}, Lar;->m(Lbx;Ljava/lang/String;)V
-
-    return-void
-
-    :cond_orig_tips
-    new-instance p1, Landroid/content/Intent;
-
-    const-string v0, "https://g.co/pixeltips/tips_camera_looks"
-
-    invoke-static {v0}, Landroid/net/Uri;->parse(Ljava/lang/String;)Landroid/net/Uri;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
-
-    invoke-direct {p1, v2, v0}, Landroid/content/Intent;-><init>(Ljava/lang/String;Landroid/net/Uri;)V
-
-    const/high16 v0, 0x10000000
-
-    invoke-virtual {p1, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
-
-    iget-object p0, p0, Lizl;->a:Ljava/lang/Object;
-
-    check-cast p0, Landroid/content/Context;
-
-    invoke-virtual {p0, p1}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
-
-    return-void"""
-
-        if old_pswitch in content:
-            content = content.replace(old_pswitch, new_pswitch, 1)
-            with open(isu_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] isu.smali: Hooked Camera Looks '?' help button to launch SauceOnboarding (qls) directly.")
-        elif "SauceOnboarding" in content:
-            print("    [+] isu.smali: already patched.")
-        else:
-            print("    [!] Warning: isu.smali target not found.")
 
 def patch_creator_suite_smali():
     print("[*] Patching Creator Suite (Granite, Biotite, Mica, Slate, Basalt, Project Album)...")
@@ -10372,30 +10374,13 @@ def patch_dual_exposure_viewfinder():
 def patch_dual_ev_ctrl_and_slider_sync():
     print("[*] Patching DualEvCtrl (ptm, pzj) and Slider Sync (lts) for full dynamic exposure range & sync...")
     
-    # 1. ptm.smali: Force ptm.g = false so DualEvCtrl connects to Camera2 HAL request pipeline
-    ptm_path = os.path.join(APKTOOL_DIR, "smali", "ptm.smali")
-    if os.path.exists(ptm_path):
-        with open(ptm_path, "r", encoding="utf-8") as f:
-            content = f.read()
-        target_ptm = """    invoke-virtual {p6, p1}, Lksf;->q(Lkps;)Z
-
-    move-result p1
-
-    iput-boolean p1, p0, Lptm;->g:Z"""
-        replacement_ptm = """    invoke-virtual {p6, p1}, Lksf;->q(Lkps;)Z
-
-    const/4 p1, 0x0
-
-    iput-boolean p1, p0, Lptm;->g:Z"""
-        if target_ptm in content:
-            content = content.replace(target_ptm, replacement_ptm)
-            with open(ptm_path, "w", encoding="utf-8") as f:
-                f.write(content)
-            print("    [+] ptm.smali: ptm.g forced to false (DualEvCtrl enabled).")
-        elif "const/4 p1, 0x0\\n\\n    iput-boolean p1, p0, Lptm;->g:Z" in content:
-            print("    [+] ptm.smali: already patched.")
-        else:
-            print("    [!] Warning: ptm.smali target not found.")
+    # Use Camera's session flag to select one exposure path. Older sessions
+    # with Twilight disabled can still use the legacy controller.
+    ptm_path = Path(APKTOOL_DIR) / "smali" / "ptm.smali"
+    ptm = ptm_path.read_text(encoding="utf-8")
+    forced_legacy = "    const/4 p1, 0x0\n\n    iput-boolean p1, p0, Lptm;->g:Z"
+    stock_selection = "    move-result p1\n\n    iput-boolean p1, p0, Lptm;->g:Z"
+    ptm_path.write_text(ptm.replace(forced_legacy, stock_selection, 1), encoding="utf-8")
 
     # 2. pzj.smali: Linear shadow exponent (1.0f), forced i()Z return true, and g()V unconditional set
     pzj_path = os.path.join(APKTOOL_DIR, "smali", "pzj.smali")
@@ -10771,26 +10756,8 @@ def patch_dual_ev_ctrl_and_slider_sync():
         with open(lts_path, "r", encoding="utf-8") as f:
             content = f.read()
 
-        # 3a. rem-int/lit8 v0, v0, 0x2
-        target_ordinal = """:cond_3
-    invoke-virtual {p2}, Llsz;->ordinal()I
-
-    move-result v0
-
-    const/high16 v1, -0x40800000    # -1.0f"""
-        replacement_ordinal = """:cond_3
-    invoke-virtual {p2}, Llsz;->ordinal()I
-
-    move-result v0
-
-    rem-int/lit8 v0, v0, 0x2
-
-    const/high16 v1, -0x40800000    # -1.0f"""
-        if target_ordinal in content:
-            content = content.replace(target_ordinal, replacement_ordinal)
-            print("    [+] lts.smali: rem-int/lit8 v0, v0, 0x2 injected.")
-        elif "rem-int/lit8 v0, v0, 0x2" in content:
-            print("    [+] lts.smali: ordinal already modulo-2 mapped.")
+        # Twilight EVC and brightness-bias are separate enum cases.
+        content = content.replace("    rem-int/lit8 v0, v0, 0x2\n\n", "", 1)
 
         # Reset baseline in h()
         target_lts_reset = """    iget-object v2, p0, Llts;->v:Lusf;
@@ -10803,67 +10770,17 @@ def patch_dual_ev_ctrl_and_slider_sync():
             content = content.replace(target_lts_reset, repl_lts_reset)
             print("    [+] lts.smali: Reset baseline set to 0.5f.")
 
-        # 3b. Sync in :cond_6 (Shadow knob)
-        target_c6 = """    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->v:Lusf;"""
-        replacement_c6 = """    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v0, p0, Llts;->f:Lusf;
-
-    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->v:Lusf;"""
-        if target_c6 in content and "iget-object v0, p0, Llts;->f:Lusf;" not in content:
-            content = content.replace(target_c6, replacement_c6)
-            print("    [+] lts.smali: :cond_6 updated with Twilight EVC sync.")
-
-        target_c6_uninit = """    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    goto :goto_0
-
-    :cond_7"""
-        replacement_c6_uninit = """    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->g:Lusf;
-
-    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    goto :goto_0
-
-    :cond_7"""
-        if target_c6_uninit in content and "iget-object p1, p0, Llts;->g:Lusf;" not in content:
-            content = content.replace(target_c6_uninit, replacement_c6_uninit)
-            print("    [+] lts.smali: :cond_6 updated with Twilight Brightness sync.")
-
-        # 3c. Sync in :cond_7 (Brightness knob)
-        target_c7 = """    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->w:Lusf;"""
-        replacement_c7 = """    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v0, p0, Llts;->g:Lusf;
-
-    invoke-interface {v0, p1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->w:Lusf;"""
-        if target_c7 in content and replacement_c7 not in content:
-            content = content.replace(target_c7, replacement_c7)
-            print("    [+] lts.smali: :cond_7 updated with Twilight Brightness sync.")
-
-        target_c7_uninit = """    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_8"""
-        replacement_c7_uninit = """    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object p1, p0, Llts;->f:Lusf;
-
-    invoke-interface {p1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_8"""
-        if target_c7_uninit in content and replacement_c7_uninit not in content:
-            content = content.replace(target_c7_uninit, replacement_c7_uninit)
-            print("    [+] lts.smali: :cond_7 updated with Twilight EVC sync.")
+        # Remove the extra Twilight writes previously added to the legacy branches.
+        start_dual = content.index("    :cond_6\n", content.index(".method public final n(FLlsz;)V"))
+        end_dual = content.index("    :goto_0\n", start_dual)
+        legacy_dual = content[start_dual:end_dual]
+        legacy_dual = re.sub(
+            r"    iget-object ([vp]\d+), p0, Llts;->[fg]:Lusf;\n\n"
+            r"    invoke-interface \{\1, [vp]\d+\}, Lusf;->a\(Ljava/lang/Object;\)V\n\n",
+            "",
+            legacy_dual,
+        )
+        content = content[:start_dual] + legacy_dual + content[end_dual:]
 
         target_single = """    invoke-direct {p0}, Llts;->i()Z
 
@@ -11549,273 +11466,35 @@ def patch_viewfinder_qac_exposure_and_shadows():
         with open(oar_path, "w", encoding="utf-8") as f:
             f.write(content)
 
-    # 6. Patch oal.smali (Shadows slider): Bridge p1 (0.0 to 1.0) directly to pco.d
-    oal_path = os.path.join(APKTOOL_DIR, "smali", "oal.smali")
-    if os.path.exists(oal_path):
-        with open(oal_path, "r", encoding="utf-8") as f:
-            content = f.read()
+    # Use the stock Twilight inputs for Shadows (pco.f) and Exposure (pco.g).
+    # Keep live dragging and remove the cross-writes from existing decoded trees.
+    for controller, end_labels in (
+        ("oal", ("cond_skip_pcod", "cond_res_pcod")),
+        ("oao", ("cond_skip_pco", "cond_skip_pco_res")),
+    ):
+        path = Path(APKTOOL_DIR) / "smali" / f"{controller}.smali"
+        content = path.read_text(encoding="utf-8")
+        owner = f"L{controller};->pco:Lpco;"
+        content = content.replace(".field public pco:Lpco;\n\n", "")
+        content = content.replace(f"    iput-object p1, p0, {owner}\n\n", "")
+        for end_label in end_labels:
+            content = re.sub(
+                rf"    iget-object v\d+, p0, {re.escape(owner)}\n"
+                rf"(?:(?!^\.end method).)*?    :{end_label}\n\n",
+                "",
+                content,
+                count=1,
+                flags=re.DOTALL | re.MULTILINE,
+            )
+        content = re.sub(
+            r"(\.method public final s\(FZLsyz;\)V\n    \.locals \d+\n\n)"
+            r"    if-nez p2, :cond_0\n\n    return-void\n\n",
+            r"\1",
+            content,
+            count=1,
+        )
+        path.write_text(content, encoding="utf-8")
 
-        # Add pco field if not present
-        if ".field public pco:Lpco;" not in content:
-            content = content.replace(".field private final u:Lrpr;", ".field private final u:Lrpr;\n\n.field public pco:Lpco;")
-
-        # Save pco in constructor
-        target_oal_ctor = """    invoke-direct {p0}, Lqrl;-><init>()V
-
-    iput-object p2, p0, Loal;->l:Lusf;"""
-        repl_oal_ctor = """    invoke-direct {p0}, Lqrl;-><init>()V
-
-    iput-object p1, p0, Loal;->pco:Lpco;
-
-    iput-object p2, p0, Loal;->l:Lusf;"""
-        if target_oal_ctor in content and "iput-object p1, p0, Loal;->pco:Lpco;" not in content:
-            content = content.replace(target_oal_ctor, repl_oal_ctor)
-
-        # Hook Loal.s(FZLsyz;)V: write p1 (already boxed in v0) directly to pco.d
-        target_oal_s = """    :cond_0
-    iget-object p2, p0, Loal;->q:Lusf;
-
-    invoke-static {p1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v0
-
-    invoke-interface {p2, v0}, Lusf;->a(Ljava/lang/Object;)V"""
-
-        repl_oal_s = """    :cond_0
-    iget-object p2, p0, Loal;->q:Lusf;
-
-    invoke-static {p1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v0
-
-    invoke-interface {p2, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v1, p0, Loal;->pco:Lpco;
-
-    if-eqz v1, :cond_skip_pcod
-
-    iget-object v1, v1, Lpco;->d:Lusf;
-
-    if-eqz v1, :cond_skip_pcod
-
-    invoke-interface {v1, v0}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_skip_pcod"""
-
-        if target_oal_s in content and ":cond_skip_pcod" not in content:
-            content = content.replace(target_oal_s, repl_oal_s)
-            print("    [+] oal.smali: Shadows slider hooked to update pco.d.")
-
-        # Hook Loal.e() (reset): write neutral 0.5f (already boxed in v2) to pco.d
-        target_oal_e = """    iget v0, p0, Loal;->r:F
-
-    iget-object v1, p0, Loal;->q:Lusf;
-
-    invoke-static {v0}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v2
-
-    invoke-interface {v1, v2}, Lusf;->a(Ljava/lang/Object;)V"""
-
-        repl_oal_e = """    iget v0, p0, Loal;->r:F
-
-    iget-object v1, p0, Loal;->q:Lusf;
-
-    invoke-static {v0}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v2
-
-    invoke-interface {v1, v2}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v1, p0, Loal;->pco:Lpco;
-
-    if-eqz v1, :cond_res_pcod
-
-    iget-object v1, v1, Lpco;->d:Lusf;
-
-    if-eqz v1, :cond_res_pcod
-
-    invoke-interface {v1, v2}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_res_pcod"""
-
-        if target_oal_e in content and ":cond_res_pcod" not in content:
-            content = content.replace(target_oal_e, repl_oal_e)
-            print("    [+] oal.smali: Shadows reset hooked to reset pco.d to 0.5f.")
-
-        # Remove drag suppression in oal.smali so Shadows update live
-        target_oal_drag = """.method public final s(FZLsyz;)V
-    .locals 4
-
-    if-nez p2, :cond_0
-
-    return-void
-
-    :cond_0"""
-        repl_oal_drag = """.method public final s(FZLsyz;)V
-    .locals 4
-
-    :cond_0"""
-        if target_oal_drag in content:
-            content = content.replace(target_oal_drag, repl_oal_drag)
-            print("    [+] oal.smali: Drag suppression removed for Shadows.")
-
-        with open(oal_path, "w", encoding="utf-8") as f:
-            f.write(content)
-
-    # 7. Patch oao.smali (Exposure slider): Bridge p1 (0.0 to 1.0) directly to pco.c and pco.f
-    oao_path = os.path.join(APKTOOL_DIR, "smali", "oao.smali")
-    if os.path.exists(oao_path):
-        with open(oao_path, "r", encoding="utf-8") as f:
-            content = f.read()
-
-        # Add pco field if not present
-        if ".field public pco:Lpco;" not in content:
-            content = content.replace(".field private final q:Lrpr;", ".field private final q:Lrpr;\n\n.field public pco:Lpco;")
-
-        # Save pco in constructor
-        target_oao_ctor = """    invoke-direct {p2, p3}, Lekj;-><init>(Ljava/lang/Object;)V
-
-    iput-object p2, p0, Loao;->m:Lekk;
-
-    iget-object p1, p1, Lpco;->g:Lusf;"""
-        repl_oao_ctor = """    invoke-direct {p2, p3}, Lekj;-><init>(Ljava/lang/Object;)V
-
-    iput-object p2, p0, Loao;->m:Lekk;
-
-    iput-object p1, p0, Loao;->pco:Lpco;
-
-    iget-object p1, p1, Lpco;->g:Lusf;"""
-        if target_oao_ctor in content and "iput-object p1, p0, Loao;->pco:Lpco;" not in content:
-            content = content.replace(target_oao_ctor, repl_oao_ctor)
-
-        # Hook Loao.s(FZLsyz;)V: remove drag suppression and write p1 directly to pco.c (Brightness) and pco.f (Exposure Comp)
-        target_oao_s = """.method public final s(FZLsyz;)V
-    .locals 3
-
-    if-nez p2, :cond_0
-
-    return-void
-
-    :cond_0"""
-        repl_oao_s = """.method public final s(FZLsyz;)V
-    .locals 5
-
-    :cond_0"""
-        if target_oao_s in content:
-            content = content.replace(target_oao_s, repl_oao_s)
-
-        target_oao_sync = """    iget-object p2, p0, Loao;->n:Lusf;
-
-    invoke-static {p1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v1
-
-    invoke-interface {p2, v1}, Lusf;->a(Ljava/lang/Object;)V"""
-
-        repl_oao_sync = """    iget-object p2, p0, Loao;->n:Lusf;
-
-    invoke-static {p1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v1
-
-    invoke-interface {p2, v1}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v3, p0, Loao;->pco:Lpco;
-
-    if-eqz v3, :cond_skip_pco
-
-    iget-object v4, v3, Lpco;->c:Lusf;
-
-    if-eqz v4, :cond_sync_f
-
-    invoke-interface {v4, v1}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_sync_f
-    iget-object v3, v3, Lpco;->f:Lusf;
-
-    if-eqz v3, :cond_skip_pco
-
-    invoke-interface {v3, v1}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_skip_pco"""
-
-        if target_oao_sync in content and ":cond_skip_pco" not in content:
-            content = content.replace(target_oao_sync, repl_oao_sync)
-            print("    [+] oao.smali: Exposure slider hooked to update pco.c and pco.f.")
-
-        # Hook Loao.e() (reset): write neutral 0.5f to pco.c and pco.f
-        target_oao_e = """.method public final e()V
-    .locals 3
-
-    iget-object v0, p0, Loao;->m:Lekk;
-
-    const/4 v1, 0x0
-
-    invoke-static {v1}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Lekk;->i(Ljava/lang/Object;)V
-
-    iget-object v0, p0, Loao;->n:Lusf;
-
-    const/high16 v1, 0x3f000000    # 0.5f
-
-    invoke-static {v1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v2
-
-    invoke-interface {v0, v2}, Lusf;->a(Ljava/lang/Object;)V"""
-
-        repl_oao_e = """.method public final e()V
-    .locals 4
-
-    iget-object v0, p0, Loao;->m:Lekk;
-
-    const/4 v1, 0x0
-
-    invoke-static {v1}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Lekk;->i(Ljava/lang/Object;)V
-
-    iget-object v0, p0, Loao;->n:Lusf;
-
-    const/high16 v1, 0x3f000000    # 0.5f
-
-    invoke-static {v1}, Ljava/lang/Float;->valueOf(F)Ljava/lang/Float;
-
-    move-result-object v2
-
-    invoke-interface {v0, v2}, Lusf;->a(Ljava/lang/Object;)V
-
-    iget-object v0, p0, Loao;->pco:Lpco;
-
-    if-eqz v0, :cond_skip_pco_res
-
-    iget-object v3, v0, Lpco;->c:Lusf;
-
-    if-eqz v3, :cond_res_f
-
-    invoke-interface {v3, v2}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_res_f
-    iget-object v0, v0, Lpco;->f:Lusf;
-
-    if-eqz v0, :cond_skip_pco_res
-
-    invoke-interface {v0, v2}, Lusf;->a(Ljava/lang/Object;)V
-
-    :cond_skip_pco_res"""
-
-        if target_oao_e in content and ":cond_skip_pco_res" not in content:
-            content = content.replace(target_oao_e, repl_oao_e)
-            print("    [+] oao.smali: Exposure reset hooked to reset pco.c and pco.f to 0.5f.")
-
-        with open(oao_path, "w", encoding="utf-8") as f:
-            f.write(content)
 
 def inject_splits():
     print("[*] Injecting dynamic native libraries and neural assets from feature splits...")
@@ -14081,6 +13760,75 @@ def patch_viewfinder_and_hires_fix():
     # Preserved as clean no-op: viewfinder and stream resolutions are handled natively by stock CameraCharacteristics
     pass
 
+def patch_disabled_capture_features():
+    # These flags also drive the stock settings screen's unsupported-preference list.
+    disabled_flags = (
+        "camera.hotshot",
+        "camera.hotshot_malatao",
+        "camera.hotshot_malatao_totem",
+        "camera.hotshot_malatao_totem_non_tb",
+        "camera.catcher_enabled",
+        "camera.catcher_sentry_mode",
+    )
+    checks = "".join(
+        f'    const-string v1, "{flag}"\n\n'
+        "    invoke-virtual {v0, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z\n\n"
+        "    move-result v1\n\n"
+        "    if-nez v1, :disabled_capture_feature\n\n"
+        for flag in disabled_flags
+    )
+    gate = checks + """    goto :check_other_capture_flags
+
+    :disabled_capture_feature
+    const/4 v0, 0x0
+
+    return v0
+
+    :check_other_capture_flags
+
+"""
+    flags_path = Path(APKTOOL_DIR) / "smali_classes2" / "ksf.smali"
+    flags = flags_path.read_text(encoding="utf-8")
+    for method, fallback in (("q", "cond_check_orig"), ("x", "cond_check_orig_x")):
+        start = flags.index(f".method public final {method}(Lkps;)Z\n")
+        end = flags.index(".end method", start)
+        body = flags[start:end].replace(gate, "")
+        anchor = f"    if-eqz v0, :{fallback}\n\n"
+        if body.count(anchor) != 1:
+            raise ValueError(f"Unexpected Boolean flag reader in ksf.{method}")
+        flags = flags[:start] + body.replace(anchor, anchor + gate, 1) + flags[end:]
+    flags_path.write_text(flags, encoding="utf-8")
+
+    # Camera stores booleans as "0"/"1". The legacy palm-timer enum uses 2 for Off.
+    off_preferences = {
+        "pref_hotshot_key": "0",
+        "pref_hotshot_non_talkback_key": "0",
+        "pref_camera_catcher_sentry_mode_key": "0",
+        "pref_camera_catcher_key": "2",
+    }
+    preferences_path = Path(APKTOOL_DIR) / "smali" / "rdo.smali"
+    preferences = preferences_path.read_text(encoding="utf-8")
+    anchor = "    iput-object p2, p0, Lrdo;->a:Landroid/content/SharedPreferences;\n\n"
+    persist_off = (
+        "    invoke-interface {p2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;\n\n"
+        "    move-result-object v0\n\n"
+    )
+    for key, value in off_preferences.items():
+        persist_off += (
+            f'    const-string v1, "{key}"\n\n'
+            f'    const-string v2, "{value}"\n\n'
+            "    invoke-interface {v0, v1, v2}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;\n\n"
+        )
+    persist_off += "    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V\n\n"
+    if persist_off not in preferences:
+        constructor = ".method public constructor <init>(Lksf;Landroid/content/SharedPreferences;)V\n    .locals "
+        if preferences.count(anchor) != 1 or constructor + "2\n" not in preferences:
+            raise ValueError("Unexpected Camera preference store constructor")
+        preferences = preferences.replace(constructor + "2\n", constructor + "3\n", 1)
+        preferences_path.write_text(preferences.replace(anchor, anchor + persist_off, 1), encoding="utf-8")
+    print("    [+] Guided Frame and Palm Timer disabled and removed from settings.")
+
+
 def main():
     clear_apktool_build_cache()
     patch_manifest()
@@ -14101,6 +13849,7 @@ def main():
     patch_qwv_smali()
     patch_qvj_smali()
     patch_ksf_smali()
+    patch_disabled_capture_features()
     patch_rop_smali()
     patch_fzf_smali()
     patch_izk_smali()
@@ -14117,6 +13866,7 @@ def main():
     patch_rva_smali()
     patch_ozw_smali()
     patch_mtt_smali()
+    patch_capture_look_state()
     patch_jue_smali()
     patch_jii_smali()
     patch_pyp_smali()
