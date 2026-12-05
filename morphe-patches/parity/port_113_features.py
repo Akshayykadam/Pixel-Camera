@@ -56,11 +56,22 @@ DISABLE_FLAGS = (
     "camera.cyclops_use_tpu",
     "camera.use_eclipse",
     "camera.gouda.depth_use_opencl",
+    "camera.gouda.cl_seg",
+    "camera.gouda.portrait_depth_use_tpu",
+    "camera.gouda.portrait_matting_use_tpu",
+    "camera.gouda.hair_matting_use_tpu",
+    "camera.gouda.portrait_segmenter_use_tpu",
+    "segmenter_use_darwinn_tpu_delegate",
     "camera.gouda.rear_rgbpd",
     "camera.gouda.front_learned",
     "camera.video_prewarm",
     "camera.lobster.default",
 )
+
+PORTRAIT_SEGMENTER = "1c33c30c31a74d99b66f54c22014a27a/1c33c30c31a74d99b66f54c22014a27a.uncompressed"
+PORTRAIT_DEPTH_MODEL = "midasnet_mobilenetv2_dptmqn_dec256_sep_082421_384_384_fp16_opt.tflite.uncompressed"
+PORTRAIT_MATTING_MODEL = "portrait_matting_mask_1024_768.tflite.uncompressed"
+PORTRAIT_HAIR_MODEL = "matting_v2_768.f16.tflite.uncompressed"
 
 INT_OVERRIDES = {
     "camera.video_zoom_animation_duration": 700,
@@ -104,6 +115,7 @@ def patch_native_flags(decoded):
         raise ValueError("Expected both 11.3 Boolean flag readers")
     checks = "".join(test(name, "enable_native_controls") for name in ENABLE_FLAGS)
     checks += "".join(test(name, "force_disable_flag") for name in DISABLE_FLAGS)
+    checks += test("segmenter_force_cpu_inference", "enable_native_controls")
     checks += test("enable_camera_raw_folder_burst", "raw_folder_preference")
     checks += """    const-string v1, "camera.cottage_"
     invoke-virtual {v0, v1}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
@@ -738,6 +750,68 @@ def patch_capture(decoded):
         f"    invoke-static {{v15}}, {HELPER}->getShotParamsTomteType(I)I\n"
         "    move-result v15\n\n" + shot_type
     ), ".method final K(FILppg;")
+
+
+def patch_portrait(decoded):
+    models = decoded / "smali_classes2/qjf.smali"
+    # Port the 1.1.5 software models to 11.3's Portrait asset provider.
+    for flag, field, model in (
+        ("o", "f", PORTRAIT_DEPTH_MODEL),
+        ("q", "h", PORTRAIT_MATTING_MODEL),
+        ("e", "i", PORTRAIT_SEGMENTER),
+        ("u", "l", PORTRAIT_HAIR_MODEL),
+        ("t", "m", PORTRAIT_HAIR_MODEL),
+        ("s", "n", PORTRAIT_HAIR_MODEL),
+    ):
+        assignment = f"    iput-object p2, p0, Lqjf;->{field}:Ljava/lang/String;"
+        replace_once(models, (
+            f"    sget-object p2, Lkrv;->{flag}:Lkqi;\n\n"
+            "    invoke-virtual {p1, p2}, Lksv;->b(Lkqi;)Ljava/lang/String;\n\n"
+            "    move-result-object p2\n\n"
+            "    invoke-static {p2}, Lxzh;->aH(Ljava/lang/String;)Ljava/lang/String;\n\n"
+            "    move-result-object p2\n\n" + assignment
+        ), f'    const-string p2, "{model}"\n\n' + assignment)
+
+    # Always load the software depth model for the rear camera. For the front
+    # camera, keep the app's model-loading condition and depth selection.
+    processor = decoded / "smali_classes2/qiy.smali"
+    replace_once(processor, (
+        "    iget-boolean v7, v15, Lqiq;->J:Z\n"
+        "    :try_end_2\n"
+        "    .catch Ljava/lang/Exception; {:try_start_2 .. :try_end_2} :catch_1\n\n"
+        "    move/from16 v17, v7\n\n"
+        "    iget-object v7, v0, Lqiy;->q:Lphq;\n\n"
+        "    if-eqz v17, :cond_2\n\n"
+        "    move-object/from16 v17, v7"
+    ), (
+        "    :try_end_2\n"
+        "    .catch Ljava/lang/Exception; {:try_start_2 .. :try_end_2} :catch_1\n\n"
+        "    iget-object v7, v0, Lqiy;->q:Lphq;\n\n"
+        "    move-object/from16 v17, v7"
+    ))
+    replace_once(processor, "    if-ne v7, v8, :cond_3\n\n    iget-object v7, v14, Lqjf;->f:Ljava/lang/String;", (
+        "    if-ne v7, v8, :load_software_depth\n\n"
+        "    iget-boolean v7, v15, Lqiq;->J:Z\n\n"
+        "    if-eqz v7, :cond_3\n\n"
+        "    :load_software_depth\n"
+        "    iget-object v7, v14, Lqjf;->f:Ljava/lang/String;"
+    ))
+    replace_once(processor, "    :cond_2\n    move-object/from16 v17, v7\n\n    move-wide/from16 v20, v8\n\n    :cond_3",
+                 "    :cond_3")
+    request = decoded / "smali_classes2/ngi.smali"
+    # The rear request used a TPU-only learned depth fallback when stereo failed.
+    # Select the software monocular path before configuring the native processors.
+    replace_once(request, "    :goto_7\n    sget-object v3, Lkrv;->R:Lkqi;", (
+        "    :goto_7\n"
+        "    invoke-virtual/range {v23 .. v23}, Lvkz;->m()Lvky;\n\n"
+        "    move-result-object v3\n\n"
+        "    sget-object v7, Lvky;->a:Lvky;\n\n"
+        "    if-eq v3, v7, :configure_depth_backend\n\n"
+        "    sget-object v3, Laadq;->e:Laadq;\n\n"
+        f"    invoke-virtual {{v11, v3}}, {GCAM}PortraitRequest;->d(Laadq;)V\n\n"
+        "    :configure_depth_backend\n"
+        "    sget-object v3, Lkrv;->R:Lkqi;"
+    ))
 
 
 def patch_camera_metadata(decoded):

@@ -82,6 +82,10 @@ val pixelCamera113Patch = rawResourcePatch(
             "lib/arm64-v8a/libgcastartup.so",
             "assets/pecan-p23-custom_op.tflite.uncompressed",
             "assets/pecan-p26-custom_op.tflite.uncompressed",
+            "assets/1c33c30c31a74d99b66f54c22014a27a/1c33c30c31a74d99b66f54c22014a27a.uncompressed",
+            "assets/midasnet_mobilenetv2_dptmqn_dec256_sep_082421_384_384_fp16_opt.tflite.uncompressed",
+            "assets/portrait_matting_mask_1024_768.tflite.uncompressed",
+            "assets/matting_v2_768.f16.tflite.uncompressed",
         )
         val missing = required.firstOrNull { it !in entries }
         if (missing != null) throw PatchException("Missing $missing. Select the complete Pixel Camera 11.3 APKM.")

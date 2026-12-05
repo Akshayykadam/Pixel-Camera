@@ -13,12 +13,17 @@ import tempfile
 from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from port_113_features import (
+    PORTRAIT_DEPTH_MODEL,
+    PORTRAIT_HAIR_MODEL,
+    PORTRAIT_MATTING_MODEL,
+    PORTRAIT_SEGMENTER,
     patch_camera_metadata,
     patch_capture,
     patch_compatibility_and_immersive,
     patch_content_provider_and_pro_and_creator,
     patch_looks,
     patch_native_flags,
+    patch_portrait,
     patch_video,
     patch_zoom_and_focal_cycling,
 )
@@ -55,6 +60,7 @@ def patch_smali(decoded, package_name):
     camera.patch_disabled_capture_features("ksv", "kqi", "kqg", ("n", "u"), "rgt")
 
     patch_native_flags(decoded)
+    patch_portrait(decoded)
     patch_camera_metadata(decoded)
     patch_looks(decoded, camera)
     patch_capture(decoded)
@@ -317,6 +323,9 @@ def build_signed_eng_apk(args, stock_merged, res_eng_apk, dex_dir, output_apk, l
 
 
 def build(args):
+    with ZipFile(args.stock_merged) as stock:
+        for model in (PORTRAIT_SEGMENTER, PORTRAIT_DEPTH_MODEL, PORTRAIT_MATTING_MODEL, PORTRAIT_HAIR_MODEL):
+            stock.getinfo(f"assets/{model}")
     looks_library = read_looks_library()
     with tempfile.TemporaryDirectory(prefix="camera-113-", dir=args.output.parent) as temporary:
         temp = Path(temporary).resolve()
