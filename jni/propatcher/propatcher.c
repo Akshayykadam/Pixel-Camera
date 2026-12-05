@@ -1458,10 +1458,10 @@ static void read_edge_luma(uint8_t* luma, const uint8_t* row, int width, int cha
     }
 }
 
-// Move luma toward the local blur for softer edges, or away from it for sharper
-// edges. Bound the correction and only process regions with a visible edge.
+// Adjust visible edges and optionally smooth small luma variations in flat areas.
 // All three RGB channels receive the same delta, with shared clipping limits.
-static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels, int stride, int strength) {
+static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels, int stride,
+                              int strength, int denoise) {
     uint8_t* rows = malloc((size_t)width * 3);
     if (!rows) return;
     const uint8x8_t scale = vdup_n_u8((uint8_t)abs(strength));
@@ -1485,10 +1485,20 @@ static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels
             uint8x8_t blur = vrshrn_n_u16(sum, 2);
             uint8x8_t edge = vmax_u8(vabd_u8(left, right), vabd_u8(top, bottom));
             uint8x8_t active = vcge_u8(edge, vdup_n_u8(14));
-            uint8x8_t amount = vmin_u8(vabd_u8(blur, mid), vdup_n_u8(16));
+            uint8x8_t residual = vabd_u8(blur, mid);
+            uint8x8_t amount = vmin_u8(residual, vdup_n_u8(16));
             amount = vshrn_n_u16(vmull_u8(amount, scale), 7);
             amount = vand_u8(amount, active);
             uint8x8_t brighten = veor_u8(vcgt_u8(blur, mid), sharpen);
+            if (denoise) {
+                uint8x8_t horizontal = vmax_u8(vabd_u8(left, mid), vabd_u8(right, mid));
+                uint8x8_t vertical = vmax_u8(vabd_u8(top, mid), vabd_u8(bottom, mid));
+                uint8x8_t flat = vcge_u8(vdup_n_u8(10), vmax_u8(horizontal, vertical));
+                flat = vbic_u8(flat, active);
+                uint8x8_t smooth = vrshr_n_u8(vmin_u8(residual, vdup_n_u8(8)), 1);
+                amount = vbsl_u8(flat, smooth, amount);
+                brighten = vbsl_u8(flat, vcgt_u8(blur, mid), brighten);
+            }
             uint8_t* pixels = row + (size_t)x * channels;
             if (channels == 1) {
                 vst1_u8(pixels, vbsl_u8(brighten, vqadd_u8(mid, amount), vqsub_u8(mid, amount)));
@@ -1515,12 +1525,19 @@ static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels
             }
         }
         for (; x < width - 1; x++) {
-            if (abs(center[x - 1] - center[x + 1]) < 14 && abs(above[x] - below[x]) < 14) continue;
+            int edge = abs(center[x - 1] - center[x + 1]) >= 14 || abs(above[x] - below[x]) >= 14;
             int delta = ((center[x - 1] + center[x + 1] + above[x] + below[x] + 2) >> 2) - center[x];
-            int amount = abs(delta);
-            if (amount > 16) amount = 16;
-            amount = amount * abs(strength) / 128;
-            if (strength < 0) delta = -delta;
+            int amount = 0;
+            if (edge) {
+                amount = abs(delta) < 16 ? abs(delta) : 16;
+                amount = amount * abs(strength) / 128;
+                if (strength < 0) delta = -delta;
+            } else if (denoise && abs(center[x] - center[x - 1]) <= 10 &&
+                       abs(center[x] - center[x + 1]) <= 10 && abs(center[x] - above[x]) <= 10 &&
+                       abs(center[x] - below[x]) <= 10) {
+                amount = (abs(delta) < 8 ? abs(delta) + 1 : 8) / 2;
+            }
+            if (!amount) continue;
             uint8_t* p = row + (size_t)x * channels;
             const int color_channels = channels == 1 ? 1 : 3;
             for (int c = 0; c < color_channels; c++) {
@@ -1611,22 +1628,35 @@ static void add_jpeg_grain(uint8_t* data, int width, int height, int channels, i
     }
 }
 
-JNIEXPORT void JNICALL
-Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishJpeg(
-    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride,
-    jfloat sharpness, jfloat grain) {
-    (void)env; (void)clazz;
+static void finish_jpeg(jlong ptr, jint width, jint height, jint channels, jint stride,
+                        jfloat sharpness, jfloat grain, jboolean denoise) {
     if (!ptr || width <= 0 || height <= 0 || stride <= 0 ||
         (channels != 1 && channels != 3 && channels != 4) || width > stride / channels) return;
     uint8_t* pixels = (uint8_t*)(uintptr_t)ptr;
     int edge_strength = (int)roundf((1.0f - fminf(fmaxf(sharpness, 0.0f), 1.5f)) * 128.0f);
-    if (edge_strength && width >= 3 && height >= 3) {
-        adjust_jpeg_edges(pixels, width, height, channels, stride, edge_strength);
+    if ((edge_strength || denoise) && width >= 3 && height >= 3) {
+        adjust_jpeg_edges(pixels, width, height, channels, stride, edge_strength, denoise);
     }
     int grain_strength = grain >= 2.5f ? 20 : grain >= 1.5f ? 12 : grain >= 0.5f ? 6 : 0;
     if (grain_strength) {
         add_jpeg_grain(pixels, width, height, channels, stride, grain_strength);
     }
+}
+
+JNIEXPORT void JNICALL
+Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishJpeg(
+    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride,
+    jfloat sharpness, jfloat grain) {
+    (void)env; (void)clazz;
+    finish_jpeg(ptr, width, height, channels, stride, sharpness, grain, JNI_FALSE);
+}
+
+JNIEXPORT void JNICALL
+Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeFinishPhotoJpeg(
+    JNIEnv* env, jclass clazz, jlong ptr, jint width, jint height, jint channels, jint stride,
+    jfloat sharpness, jfloat grain, jboolean denoise) {
+    (void)env; (void)clazz;
+    finish_jpeg(ptr, width, height, channels, stride, sharpness, grain, denoise);
 }
 
 // Map upright display coordinates to JPEG source coordinates using EXIF orientation.

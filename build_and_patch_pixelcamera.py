@@ -5112,9 +5112,12 @@ def patch_photo_viewfinder_config():
         f.write(content)
 
 
-def patch_surface_control_buffer_flinger():
+def patch_surface_control_buffer_flinger(
+    dex_dir="smali",
+    package="com/google/android/apps/camera/viewfindereffects/bufferflinger",
+):
     print("[*] Hooking GPU Look grading at the final viewfinder display...")
-    smali_path = os.path.join(APKTOOL_DIR, "smali", "com", "google", "android", "apps", "camera", "viewfindereffects", "bufferflinger", "SurfaceControlBufferFlinger.smali")
+    smali_path = Path(APKTOOL_DIR) / dex_dir / package / "SurfaceControlBufferFlinger.smali"
     with open(smali_path, encoding="utf-8") as f:
         content = f.read()
     helper = "Lcom/google/android/patch/cameralooks/TomteInitHelper;"
@@ -5131,8 +5134,8 @@ def patch_surface_control_buffer_flinger():
         content = content.replace(old_hook, "", 1)
 
     target = (
-        "    invoke-static/range {v2 .. v16}, Lcom/google/android/apps/camera/viewfindereffects/"
-        "bufferflinger/SurfaceControlBufferFlinger;->nativeDisplayBuffer(JLandroid/hardware/HardwareBuffer;IIIIIIIIIIJ)Z\n\n"
+        f"    invoke-static/range {{v2 .. v16}}, L{package}/"
+        "SurfaceControlBufferFlinger;->nativeDisplayBuffer(JLandroid/hardware/HardwareBuffer;IIIIIIIIIIJ)Z\n\n"
         "    move-result v0"
     )
     grade = (
@@ -13760,7 +13763,13 @@ def patch_viewfinder_and_hires_fix():
     # Preserved as clean no-op: viewfinder and stream resolutions are handled natively by stock CameraCharacteristics
     pass
 
-def patch_disabled_capture_features():
+def patch_disabled_capture_features(
+    flag_class="ksf",
+    flag_type="kps",
+    flag_key_class="kpq",
+    flag_methods=("q", "x"),
+    preference_class="rdo",
+):
     # These flags also drive the stock settings screen's unsupported-preference list.
     disabled_flags = (
         "camera.hotshot",
@@ -13787,16 +13796,27 @@ def patch_disabled_capture_features():
     :check_other_capture_flags
 
 """
-    flags_path = Path(APKTOOL_DIR) / "smali_classes2" / "ksf.smali"
+    flags_path = Path(APKTOOL_DIR) / "smali_classes2" / f"{flag_class}.smali"
     flags = flags_path.read_text(encoding="utf-8")
-    for method, fallback in (("q", "cond_check_orig"), ("x", "cond_check_orig_x")):
-        start = flags.index(f".method public final {method}(Lkps;)Z\n")
+    for method in flag_methods:
+        start = flags.index(f".method public final {method}(L{flag_type};)Z\n")
         end = flags.index(".end method", start)
         body = flags[start:end].replace(gate, "")
-        anchor = f"    if-eqz v0, :{fallback}\n\n"
-        if body.count(anchor) != 1:
-            raise ValueError(f"Unexpected Boolean flag reader in ksf.{method}")
-        flags = flags[:start] + body.replace(anchor, anchor + gate, 1) + flags[end:]
+        key_load = f"    iget-object v0, p1, L{flag_key_class};->a:Ljava/lang/String;\n\n"
+        null_check = re.search(r"    if-eqz v0, :[\w_]+\n\n", body[body.find(key_load) + len(key_load):])
+        if key_load in body and null_check and null_check.start() == 0:
+            anchor = key_load + null_check.group()
+            body = body.replace(anchor, anchor + gate, 1)
+        else:
+            # Stock readers do not load the key at entry. Preserve their local registers.
+            declaration, locals_line, instructions = body.split("\n", 2)
+            locals_count = int(locals_line.split()[-1])
+            body = (
+                f"{declaration}\n    .locals {max(2, locals_count)}\n\n"
+                f"{key_load}    if-eqz v0, :check_other_capture_flags\n\n"
+                + gate + instructions.lstrip("\n")
+            )
+        flags = flags[:start] + body + flags[end:]
     flags_path.write_text(flags, encoding="utf-8")
 
     # Camera stores booleans as "0"/"1". The legacy palm-timer enum uses 2 for Off.
@@ -13806,9 +13826,9 @@ def patch_disabled_capture_features():
         "pref_camera_catcher_sentry_mode_key": "0",
         "pref_camera_catcher_key": "2",
     }
-    preferences_path = Path(APKTOOL_DIR) / "smali" / "rdo.smali"
+    preferences_path = Path(APKTOOL_DIR) / "smali" / f"{preference_class}.smali"
     preferences = preferences_path.read_text(encoding="utf-8")
-    anchor = "    iput-object p2, p0, Lrdo;->a:Landroid/content/SharedPreferences;\n\n"
+    anchor = f"    iput-object p2, p0, L{preference_class};->a:Landroid/content/SharedPreferences;\n\n"
     persist_off = (
         "    invoke-interface {p2}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;\n\n"
         "    move-result-object v0\n\n"
@@ -13821,7 +13841,7 @@ def patch_disabled_capture_features():
         )
     persist_off += "    invoke-interface {v0}, Landroid/content/SharedPreferences$Editor;->apply()V\n\n"
     if persist_off not in preferences:
-        constructor = ".method public constructor <init>(Lksf;Landroid/content/SharedPreferences;)V\n    .locals "
+        constructor = f".method public constructor <init>(L{flag_class};Landroid/content/SharedPreferences;)V\n    .locals "
         if preferences.count(anchor) != 1 or constructor + "2\n" not in preferences:
             raise ValueError("Unexpected Camera preference store constructor")
         preferences = preferences.replace(constructor + "2\n", constructor + "3\n", 1)
