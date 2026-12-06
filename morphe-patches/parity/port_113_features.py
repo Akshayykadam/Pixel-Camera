@@ -83,11 +83,11 @@ INT_OVERRIDES = {
 
 PIXEL_8 = ("shiba", "husky", "akita")
 PIXEL_6_7 = ("oriole", "raven", "bluejay", "panther", "cheetah", "lynx")
-PIXEL_9_THROUGH_11 = (
+PIXEL_9_10 = (
     "tokay", "caiman", "komodo", "comet", "tegu",
     "frankel", "blazer", "mustang", "rango", "stallion",
-    "cubs", "grizzly", "kodiak", "yogi",
 )
+PIXEL_11 = ("cubs", "grizzly", "kodiak", "yogi")
 
 
 def replace_once(path, original, replacement, signature=None):
@@ -129,15 +129,19 @@ def patch_native_flags(decoded):
 """
     checks += "".join(test(device, "add_me_pixel_8", "v2") for device in PIXEL_8)
     checks += "".join(test(device, "add_me_old_pixel", "v2") for device in PIXEL_6_7)
-    checks += "".join(test(device, "add_me_native_pixel", "v2") for device in PIXEL_9_THROUGH_11)
+    checks += "".join(test(device, "add_me_cpu_pixel", "v2") for device in PIXEL_9_10)
+    checks += "".join(test(device, "add_me_native_pixel", "v2") for device in PIXEL_11)
     checks += "    goto :check_other_capture_flags\n\n    :add_me_native_pixel\n"
     checks += test("camera.cottage_enabled", "enable_native_controls")
     checks += "    goto :check_other_capture_flags\n\n    :add_me_old_pixel\n"
     checks += test("camera.cottage_enabled", "disabled_capture_feature")
     checks += "    goto :check_other_capture_flags\n\n    :add_me_pixel_8\n"
+    checks += test("camera.cottage_arcore_reliability_check", "disabled_capture_feature")
+    # Use the stock CPU models in the repackaged app, which runs outside the
+    # stock camera's accelerator context. Keep the 9/10 ARCore checks.
+    checks += "    :add_me_cpu_pixel\n"
     checks += test("camera.cottage_enabled", "enable_native_controls")
     checks += test("camera.cottage_use_tpu", "disabled_capture_feature")
-    checks += test("camera.cottage_arcore_reliability_check", "disabled_capture_feature")
     checks += (
         "    goto :check_other_capture_flags\n\n"
         "    :force_disable_flag\n    const/4 v0, 0x0\n    return v0\n\n"
