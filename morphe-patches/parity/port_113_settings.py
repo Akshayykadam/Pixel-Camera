@@ -1,6 +1,8 @@
 """Settings rows for controls supplied by the 11.3 port."""
 
-from port_113_features import HELPER, HELPER_PACKAGE, replace_once
+from pathlib import Path
+
+from port_113_features import HELPER, HELPER_PACKAGE, PHOTO_VIEWER, replace_once
 
 PREF = "Landroidx/preference/Preference;"
 GROUP = "Landroidx/preference/PreferenceGroup;"
@@ -14,11 +16,13 @@ LISTENER = f"L{HELPER_PACKAGE}/TomteTimestampVisibility;"
 TEXT = "Ljava/lang/CharSequence;"
 STRING = "Ljava/lang/String;"
 BOOLEAN = "Ljava/lang/Boolean;"
+DATE_ICON_ID = 0x7F0806A8
 ICONS = {
     "brightness": 0x7F0802BC,
     "detail": 0x7F0802DF,
     "quality": 0x7F080310,
     "camera": 0x7F08033C,
+    "photo_viewer": 0x7F08033D,  # gs_photo_library_vd_24
     "raw": 0x7F080340,
     "texture": 0x7F080368,
     "time": 0x7F080378,
@@ -26,10 +30,40 @@ ICONS = {
     "video": 0x7F080384,
     "model": 0x7F08054D,
     "info": 0x7F0805D2,
-    "date": 0x01080046,  # android.R.drawable.ic_menu_my_calendar
+    "date": DATE_ICON_ID,
 }
 PHOTO_CATEGORY = "pref_category_resolution_camera"
 VIDEO_CATEGORY = "pref_category_resolution_video"
+RESTART_TUNING_KEYS = (
+    "pref_camera_noise_reduction_key",
+    "pref_camera_sharpness_key",
+    "pref_video_sharpness_key",
+    "pref_video_noise_reduction_key",
+    "pref_video_bitrate_key",
+    "pref_video_stabilization_mode_key",
+)
+
+
+def patch_settings_resources(res):
+    name = "tomte_settings_calendar_24"
+    public = res / "values/public.xml"
+    values = public.read_text(encoding="utf-8")
+    if f'id="{DATE_ICON_ID:#x}"' in values:
+        raise ValueError("Date icon resource ID is already in use")
+    public.write_text(values.replace(
+        "</resources>",
+        f'    <public type="drawable" name="{name}" id="{DATE_ICON_ID:#x}" />\n</resources>',
+    ), encoding="utf-8")
+    (res / f"drawable/{name}.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <path android:strokeColor="@android:color/white" android:strokeWidth="2"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M6,5H18Q20,5 20,7V19Q20,21 18,21H6Q4,21 4,19V7Q4,5 6,5Z M8,3V7 M16,3V7 M4,10H20" />
+    <path android:fillColor="@android:color/white" android:pathData="M8,13H11V16H8Z" />
+</vector>
+""", encoding="utf-8")
 
 
 def config(key, title, description, icon):
@@ -97,6 +131,23 @@ def add_category(key, title, after, offset):
 
 
 def patch_settings(decoded, stock_version, patch_version):
+    list_preference = decoded / "smali_classes2/androidx/preference/ListPreference.smali"
+    setter = f".method public final o({STRING})V"
+    # Preserve the initialized flag from before the write. Preference setup
+    # also calls this setter to restore the saved value or set the default.
+    replace_once(
+        list_preference, "    .locals 2\n",
+        f"    .locals 3\n\n    iget-boolean v2, p0, {LIST}->E:Z\n",
+        setter,
+    )
+    notify = f"    invoke-virtual {{p0}}, {PREF}->d()V"
+    replace_once(
+        list_preference, notify,
+        notify + "\n\n    if-eqz v2, :cond_1\n\n"
+        f"    invoke-static {{p0}}, {SETTINGS}->restartForTuning({PREF})V",
+        setter,
+    )
+
     fragment = decoded / "smali_classes2/rix.smali"
     # Stock adjusts category orders at runtime. Read the resulting hierarchy
     # after those adjustments and before the settings fragment handles deep links.
@@ -177,8 +228,34 @@ def patch_settings(decoded, stock_version, patch_version):
         "    iget-object v0, p0, Lrgx;->b:Ljava/lang/Object;",
     )
 
+    tuning_checks = "".join(
+        f'    const-string v1, "{key}"\n'
+        f"    invoke-virtual {{v1, v0}}, {STRING}->equals(Ljava/lang/Object;)Z\n"
+        "    move-result v1\n"
+        "    if-nez v1, :restart\n"
+        for key in RESTART_TUNING_KEYS
+    )
     prefs = f""".class public final {SETTINGS}
 .super Ljava/lang/Object;
+
+.method public static restartForTuning({PREF})V
+    .locals 3
+    iget-object v0, p0, {PREF}->r:{STRING}
+{tuning_checks}
+    return-void
+
+    :restart
+    iget-object v0, p0, {PREF}->j:{CTX}
+    invoke-virtual {{v0}}, {CTX}->getPackageName(){STRING}
+    move-result-object v1
+    const-string v2, "com.android.camera.CameraLauncher"
+    new-instance p0, Landroid/content/ComponentName;
+    invoke-direct {{p0, v1, v2}}, Landroid/content/ComponentName;-><init>({STRING}{STRING})V
+    invoke-static {{p0}}, Landroid/content/Intent;->makeRestartActivityTask(Landroid/content/ComponentName;)Landroid/content/Intent;
+    move-result-object v1
+    invoke-virtual {{v0, v1}}, {CTX}->startActivity(Landroid/content/Intent;)V
+    return-void
+.end method
 
 .method private static configure({PREF}{STRING}{TEXT}{TEXT}I)V
     .locals 4
@@ -349,6 +426,21 @@ def patch_settings(decoded, stock_version, patch_version):
     invoke-static {{p0}}, {SETTINGS}->reserveSectionOrders({GROUP})V
     iget-object v0, p0, {PREF}->j:{CTX}
 
+"""
+    prefs += f"""    const-string v2, "pref_category_general"
+    invoke-virtual {{p0, v2}}, {GROUP}->l({TEXT}){PREF}
+    move-result-object v6
+    check-cast v6, {CATEGORY}
+    if-eqz v6, :skip_photo_viewer
+    new-instance v1, {LIST}
+    invoke-direct {{v1, v0}}, {LIST}-><init>({CTX})V
+"""
+    prefs += config("pref_camera_photo_viewer", "Photo viewer",
+                    "Choose the app that opens photos and videos from the camera thumbnail", "photo_viewer")
+    prefs += f"""    invoke-static {{v1}}, {PHOTO_VIEWER}->populate({LIST})V
+    invoke-virtual {{v6, v1}}, {GROUP}->ai({PREF})V
+
+    :skip_photo_viewer
 """
     prefs += f"""    const-string v2, "pref_advanced_capture"
     invoke-virtual {{p0, v2}}, {GROUP}->l({TEXT}){PREF}
@@ -550,3 +642,5 @@ def patch_settings(decoded, stock_version, patch_version):
     helper_dir = decoded / "smali_classes3" / HELPER_PACKAGE
     (helper_dir / "TomteCameraSettings.smali").write_text(prefs, encoding="utf-8")
     (helper_dir / "TomteTimestampVisibility.smali").write_text(listener, encoding="utf-8")
+    viewer = Path(__file__).with_name("photo_viewer_113.smali").read_text(encoding="utf-8")
+    (helper_dir / "TomtePhotoViewer.smali").write_text(viewer, encoding="utf-8")

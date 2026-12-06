@@ -46,7 +46,7 @@ public final class TomtePhotoTimestamp {
                 date = new SimpleDateFormat(pattern, locale).format(captured);
             }
             if (preferences.getBoolean(TIME, false)) {
-                time = new SimpleDateFormat("h:mm", locale).format(captured);
+                time = new SimpleDateFormat("HH:mm", locale).format(captured);
             }
         }
         String details = date.isEmpty() || time.isEmpty() ? date + time : date + " at " + time;

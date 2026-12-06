@@ -232,7 +232,7 @@
     .line 49
     new-instance p2, Ljava/text/SimpleDateFormat;
 
-    const-string v2, "h:mm"
+    const-string v2, "HH:mm"
 
     invoke-direct {p2, v2, p0}, Ljava/text/SimpleDateFormat;-><init>(Ljava/lang/String;Ljava/util/Locale;)V
 

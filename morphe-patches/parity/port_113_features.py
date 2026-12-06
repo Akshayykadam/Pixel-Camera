@@ -7,6 +7,7 @@ from shutil import copyfile
 ROOT = Path(__file__).resolve().parents[2]
 HELPER_PACKAGE = "com/google/android/patch/cameralooks"
 HELPER = f"L{HELPER_PACKAGE}/TomteInitHelper;"
+PHOTO_VIEWER = f"L{HELPER_PACKAGE}/TomtePhotoViewer;"
 GCAM = "Lcom/google/googlex/gcam/"
 METADATA = GCAM + "ShotMetadata;"
 
@@ -444,6 +445,7 @@ def port_looks_helper(decoded):
     return-object v0
 .end method"""
     entry_points = {
+        "getPrefEntry",
         "<clinit>", "gradePreview", "setCurrentMode", "onLookObjectSelected", "setContext",
         "updateToneFineTuning", "updateColorFineTuning", "updateDetailFineTuning",
         "captureLookForPhoto", "attachCaptureLook", "processJpegRgbCapture", "processJpegYuvCapture",
@@ -1575,11 +1577,60 @@ def patch_compatibility_and_immersive(decoded):
 
 def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google.android.GoogleCamera.morphe"):
     review = decoded / "smali/mbw.smali"
+    thumbnail_signature = ".method public final b(Lj$/util/Optional;)V"
     review_signature = ".method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z"
     review_start = "    iget-object v0, p0, Lmbw;->o:Landroid/content/Context;"
+    # The default flow checks Google Photos before resolving the thumbnail.
+    # A selected viewer can use the same thumbnail flow without that check.
+    replace_once(review, "    .locals 6", "    .locals 7", thumbnail_signature)
+    photos_check = "    iget-object v0, p0, Lmbw;->r:Lthz;"
+    replace_once(review, photos_check, (
+        "    iget-object v0, p0, Lmbw;->b:Lrbv;\n\n"
+        "    invoke-virtual {v0}, Lrbv;->a()Z\n\n"
+        "    move-result v1\n\n"
+        "    iget-object v0, p0, Lmbw;->h:Landroid/app/Activity;\n\n"
+        f"    invoke-static {{v0, v1}}, {PHOTO_VIEWER}->selection(Landroid/app/Activity;Z)Ljava/lang/String;\n\n"
+        "    move-result-object v6\n\n"
+        "    if-eqz v6, :check_google_photos\n\n"
+        "    const/4 v4, 0x6\n\n"
+        "    goto/16 :cond_2\n\n"
+        "    :check_google_photos\n" + photos_check
+    ), thumbnail_signature)
+    # Other viewers cannot complete the Photos shared-element animation.
+    # Resolve the same latest image while keeping the thumbnail in place
+    # until Android starts the selected viewer's window transition.
+    replace_once(
+        review,
+        "    :cond_6\n    iget-object p1, p0, Lmbw;->s:Lset;",
+        "    :cond_6\n    if-nez v6, :launch_without_filmstrip\n\n"
+        "    iget-object p1, p0, Lmbw;->s:Lset;",
+        thumbnail_signature,
+    )
+    replace_once(
+        review,
+        "    new-instance p1, Lmbs;",
+        "    :launch_without_filmstrip\n    new-instance p1, Lmbs;",
+        thumbnail_signature,
+    )
     # The read grant on the review intent applies to data and ClipData, and
     # the processing URI used by Photos otherwise exists only in an extra.
     replace_once(review, review_start, (
+        "    iget-object v0, p0, Lmbw;->b:Lrbv;\n\n"
+        "    invoke-virtual {v0}, Lrbv;->a()Z\n\n"
+        "    move-result v1\n\n"
+        "    iget-object v0, p0, Lmbw;->h:Landroid/app/Activity;\n\n"
+        f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->open(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
+        "    move-result v0\n\n"
+        "    if-eqz v0, :default_review\n\n"
+        "    iget-object v1, p0, Lmbw;->e:Lcom/google/android/apps/camera/filmstrip/transition/FilmstripTransitionLayout;\n\n"
+        "    const/4 v2, 0x4\n\n"
+        "    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V\n\n"
+        "    const/4 v1, 0x0\n\n"
+        "    invoke-virtual {p2, v1}, Landroid/view/View;->setVisibility(I)V\n\n"
+        # The result tracks the Photos transition, which an external viewer
+        # (or the pending-image toast) has already handled without it.
+        "    return v1\n\n"
+        "    :default_review\n"
         '    const-string v0, "processing_uri_intent_extra"\n\n'
         "    const-class v1, Landroid/net/Uri;\n\n"
         "    invoke-virtual {p1, v0, v1}, Landroid/content/Intent;->getParcelableExtra(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;\n\n"

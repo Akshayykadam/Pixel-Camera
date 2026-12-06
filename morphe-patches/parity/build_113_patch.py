@@ -28,7 +28,7 @@ from port_113_features import (
     patch_video,
     patch_zoom_and_focal_cycling,
 )
-from port_113_settings import patch_settings
+from port_113_settings import patch_settings, patch_settings_resources
 
 
 HERE = Path(__file__).resolve().parent
@@ -120,6 +120,7 @@ def patch_resources(res_dir):
         camera.APKTOOL_DIR = previous
 
     distinguish_shadows_look(res_dir)
+    patch_settings_resources(res_dir / "res")
 
     styles_xml = res_dir / "res/values/styles.xml"
     if styles_xml.exists():
@@ -147,6 +148,12 @@ def patch_resources(res_dir):
 
 def patch_manifest_for_package(manifest_path, target_package):
     content = manifest_path.read_text(encoding="utf-8")
+    content = content.replace("    <queries>\n", """    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:scheme="content" android:mimeType="image/*"/>
+        </intent>
+""", 1)
     content = content.replace(f'package="{STOCK_PACKAGE}"', f'package="{target_package}"')
     content = content.replace(
         f'android:name="{STOCK_PACKAGE}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"',
