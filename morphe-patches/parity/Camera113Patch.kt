@@ -78,10 +78,10 @@ val pixelCamera113Patch = rawResourcePatch(
     compatibleWith(stockPackage to setOf("11.3.038.1025013078.20"))
     execute {
         val entries = listApkEntries().toSet()
+        // Keep the input's stock, device-specific models. The patch only
+        // requires the camera library and the Portrait models it selects.
         val required = listOf(
             "lib/arm64-v8a/libgcastartup.so",
-            "assets/pecan-p23-custom_op.tflite.uncompressed",
-            "assets/pecan-p26-custom_op.tflite.uncompressed",
             "assets/1c33c30c31a74d99b66f54c22014a27a/1c33c30c31a74d99b66f54c22014a27a.uncompressed",
             "assets/midasnet_mobilenetv2_dptmqn_dec256_sep_082421_384_384_fp16_opt.tflite.uncompressed",
             "assets/portrait_matting_mask_1024_768.tflite.uncompressed",
