@@ -15,7 +15,6 @@ ENABLE_FLAGS = (
     "camera.getting_started_enabled",
     "camera.quick_access_customization_enabled",
     "camera.quick_access_tick_sliders_enabled",
-    "camera.dualev.singleKnob",
     "camera.sauce_enabled",
     "camera.sauce_eligible",
     "camera.sauce_onboarding_enabled",
@@ -29,8 +28,6 @@ ENABLE_FLAGS = (
     "camera.ark_lens_selector_available",
     "camera.ark_lens_selector",
     "camera.ark_edge_hex",
-    "camera.crawfish_enabled",
-    "camera.crawfish_use_wide_virtual",
     "camera.biotite_auto_scroll",
     "camera.biotite_auto_scroll_eligibility",
     "camera.biotite_auto_scroll_discovery",
@@ -55,6 +52,12 @@ DISABLE_FLAGS = (
     "camera.almond_use_tpu",
     "camera.cyclops_use_tpu",
     "camera.use_eclipse",
+    # HDRnet modes need the paired controller. The single exposure knob
+    # sends Camera2 compensation, which the HDRnet session skips.
+    "camera.dualev.singleKnob",
+    # Use the standard-resolution Portrait pipeline. Photo has its own gate.
+    "camera.crawfish_enabled",
+    "camera.crawfish_use_wide_virtual",
     "camera.gouda.depth_use_opencl",
     "camera.gouda.cl_seg",
     "camera.gouda.portrait_depth_use_tpu",
@@ -752,11 +755,164 @@ def patch_capture(decoded):
     ), ".method final K(FILppg;")
 
 
+def patch_quick_access(decoded):
+    controller = decoded / "smali_classes2/qul.smali"
+    # Keep the existing slot usable in sessions that fall back to Camera2 AE.
+    anchor = "    invoke-static {p0}, Locx;->a(I)Locx;\n\n    move-result-object p0"
+    replace_once(controller, anchor, """    invoke-static {p0}, Locx;->a(I)Locx;
+
+    move-result-object p1
+
+    sget-object p0, Locx;->h:Locx;
+
+    if-ne p1, p0, :selected_control
+
+    iget-object p0, v0, Lqul;->c:Luwc;
+
+    invoke-interface {p0}, Luwc;->d()Ljava/lang/Object;
+
+    move-result-object p0
+
+    sget-object p1, Llvx;->a:Llvx;
+
+    if-ne p0, p1, :paired_exposure
+
+    sget-object p0, Locx;->m:Locx;
+
+    goto :goto_0
+
+    :paired_exposure
+    sget-object p1, Locx;->h:Locx;
+
+    :selected_control
+    move-object p0, p1""", ".method private final j(Lrhe;)Locx;")
+    replace_once(controller, "    .locals 0\n\n    iget-object p0, p0, Lqul;->D:Lrgt;", (
+        "    .locals 1\n\n"
+        "    move-object v0, p0\n\n"
+        "    iget-object p0, p0, Lqul;->D:Lrgt;"
+    ), ".method private final j(Lrhe;)Locx;")
+
+    # Before Quick access settings have populated the slots, use the native
+    # viewfinder defaults and select the paired controls for this build.
+    anchor = "    if-eqz v0, :cond_3\n\n    const/4 v0, 0x2\n\n    new-array v2, v0, [Locx;"
+    replace_once(controller, anchor, (
+        "    if-eqz v0, :cond_3\n\n"
+        "    iget-object v0, p0, Lqul;->D:Lrgt;\n\n"
+        "    sget-object v2, Lrgo;->bF:Lrhc;\n\n"
+        "    invoke-virtual {v0, v2}, Lrgt;->b(Lrgl;)Ljava/lang/Object;\n\n"
+        "    move-result-object v0\n\n"
+        "    check-cast v0, Ljava/lang/Boolean;\n\n"
+        "    invoke-virtual {v0}, Ljava/lang/Boolean;->booleanValue()Z\n\n"
+        "    move-result v0\n\n" + anchor
+    ), ".method public final g(J)V")
+    for previous, paired in (("j", "h"), ("i", "b")):
+        replace_once(controller, f"    sget-object v2, Locx;->{previous}:Locx;",
+                     f"    sget-object v2, Locx;->{paired}:Locx;", ".method static constructor <clinit>()V")
+
+    prefs = decoded / "smali/rgt.smali"
+    anchor = "    iput-object p2, p0, Lrgt;->a:Landroid/content/SharedPreferences;"
+    replace_once(prefs, anchor, anchor + "\n\n"
+        "    invoke-static {p1, p2}, Lrgt;->migrateQuickAccessExposure(Lksv;Landroid/content/SharedPreferences;)V",
+        ".method public constructor <init>(Lksv;Landroid/content/SharedPreferences;)V")
+
+    # The prior release stored the single Exposure control as 12. Upgrade
+    # its slot to Brightness (7) and place Shadows (1) in the first free slot.
+    with prefs.open("a", encoding="utf-8") as smali:
+        smali.write("""
+.method private static migrateQuickAccessExposure(Lksv;Landroid/content/SharedPreferences;)V
+    .locals 11
+
+    sget-object v0, Lkqx;->ad:Lkqi;
+    invoke-virtual {p0, v0}, Lksv;->n(Lkqi;)Z
+    move-result v0
+    if-eqz v0, :done
+
+    const-string v0, "pref_quick_access_slot_right_2_id"
+    const-string v1, "pref_quick_access_slot_right_1_id"
+    const-string v2, "pref_quick_access_slot_left_2_id"
+    const-string v3, "pref_quick_access_slot_left_1_id"
+    filled-new-array {v0, v1, v2, v3}, [Ljava/lang/String;
+    move-result-object v0
+
+    const/4 v1, 0x0
+    const/4 v2, 0x0
+    const/4 v3, 0x0
+    const/4 v4, 0x0
+    const-string v5, "-1"
+    const-string v6, "1"
+    const-string v7, "12"
+
+    :slot
+    array-length v8, v0
+    if-ge v1, v8, :slots_read
+
+    aget-object v8, v0, v1
+    invoke-interface {p1, v8, v5}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
+    move-result-object v9
+    invoke-virtual {v7, v9}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v10
+    if-eqz v10, :check_shadow
+
+    if-nez v2, :write_brightness
+    invoke-interface {p1}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
+    move-result-object v2
+
+    :write_brightness
+    const-string v9, "7"
+    invoke-interface {v2, v8, v9}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+    goto :next_slot
+
+    :check_shadow
+    invoke-virtual {v6, v9}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v10
+    if-eqz v10, :check_free_slot
+
+    const/4 v4, 0x1
+    goto :next_slot
+
+    :check_free_slot
+    if-nez v3, :next_slot
+    invoke-virtual {v5, v9}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v10
+    if-eqz v10, :next_slot
+    move-object v3, v8
+
+    :next_slot
+    add-int/lit8 v1, v1, 0x1
+    goto :slot
+
+    :slots_read
+    if-eqz v2, :done
+    if-eqz v3, :save
+    if-nez v4, :save
+    invoke-interface {v2, v3, v6}, Landroid/content/SharedPreferences$Editor;->putString(Ljava/lang/String;Ljava/lang/String;)Landroid/content/SharedPreferences$Editor;
+
+    :save
+    invoke-interface {v2}, Landroid/content/SharedPreferences$Editor;->apply()V
+
+    :done
+    return-void
+.end method
+""")
+
+
 def patch_portrait(decoded):
+    # Use the existing single-page settings path in Portrait. It hides the
+    # tabs, removes the second page and stops horizontal paging.
+    settings = decoded / "smali/prv.smali"
+    anchor = "    if-eqz v9, :cond_1c\n\n    iget-object v9, v0, Lprv;->v:Lyvx;"
+    replace_once(settings, anchor, (
+        "    if-eqz v9, :cond_1c\n\n"
+        "    sget-object v9, Ltfc;->g:Ltfc;\n\n"
+        "    if-eq v7, v9, :cond_19\n\n"
+        "    iget-object v9, v0, Lprv;->v:Lyvx;"
+    ), ".method public final P(ILpse;)V")
+
     models = decoded / "smali_classes2/qjf.smali"
     # Port the 1.1.5 software models to 11.3's Portrait asset provider.
     for flag, field, model in (
         ("o", "f", PORTRAIT_DEPTH_MODEL),
+        ("p", "g", ""),
         ("q", "h", PORTRAIT_MATTING_MODEL),
         ("e", "i", PORTRAIT_SEGMENTER),
         ("u", "l", PORTRAIT_HAIR_MODEL),
@@ -775,6 +931,16 @@ def patch_portrait(decoded):
     # Always load the software depth model for the rear camera. For the front
     # camera, keep the app's model-loading condition and depth selection.
     processor = decoded / "smali_classes2/qiy.smali"
+    # The native Portrait pass creates fresh output metadata. Carry the
+    # shutter-time Look into the same JPEG finishers used for normal photos.
+    output = f"    iput-object v0, v9, Lqiz;->d:{METADATA}"
+    replace_once(processor, output, (
+        f"    iget-object v2, v9, Lqiz;->q:{METADATA}\n\n"
+        "    if-eqz v2, :store_portrait_metadata\n\n"
+        f"    iget-object v2, v2, {METADATA}->patchCaptureLook:[F\n\n"
+        f"    iput-object v2, v0, {METADATA}->patchCaptureLook:[F\n\n"
+        "    :store_portrait_metadata\n" + output
+    ))
     replace_once(processor, (
         "    iget-boolean v7, v15, Lqiq;->J:Z\n"
         "    :try_end_2\n"
@@ -1404,6 +1570,33 @@ def patch_compatibility_and_immersive(decoded):
 
 
 def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google.android.GoogleCamera.morphe"):
+    review = decoded / "smali/mbw.smali"
+    review_signature = ".method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z"
+    review_start = "    iget-object v0, p0, Lmbw;->o:Landroid/content/Context;"
+    # The read grant on the review intent applies to data and ClipData, and
+    # the processing URI used by Photos otherwise exists only in an extra.
+    replace_once(review, review_start, (
+        '    const-string v0, "processing_uri_intent_extra"\n\n'
+        "    const-class v1, Landroid/net/Uri;\n\n"
+        "    invoke-virtual {p1, v0, v1}, Landroid/content/Intent;->getParcelableExtra(Ljava/lang/String;Ljava/lang/Class;)Ljava/lang/Object;\n\n"
+        "    move-result-object v0\n\n"
+        "    check-cast v0, Landroid/net/Uri;\n\n"
+        "    if-eqz v0, :resolve_gallery\n\n"
+        "    invoke-virtual {p1}, Landroid/content/Intent;->getClipData()Landroid/content/ClipData;\n\n"
+        "    move-result-object v1\n\n"
+        "    if-nez v1, :add_processing_uri\n\n"
+        '    const-string v2, "Camera processing"\n\n'
+        "    invoke-static {v2, v0}, Landroid/content/ClipData;->newRawUri(Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;\n\n"
+        "    move-result-object v1\n\n"
+        "    invoke-virtual {p1, v1}, Landroid/content/Intent;->setClipData(Landroid/content/ClipData;)V\n\n"
+        "    goto :resolve_gallery\n\n"
+        "    :add_processing_uri\n"
+        "    new-instance v2, Landroid/content/ClipData$Item;\n\n"
+        "    invoke-direct {v2, v0}, Landroid/content/ClipData$Item;-><init>(Landroid/net/Uri;)V\n\n"
+        "    invoke-virtual {v1, v2}, Landroid/content/ClipData;->addItem(Landroid/content/ClipData$Item;)V\n\n"
+        "    :resolve_gallery\n" + review_start
+    ), review_signature)
+
     # 1. SpecialTypesProvider authority aligned to target package
     mjs = decoded / "smali_classes2/mjs.smali"
     replace_once(

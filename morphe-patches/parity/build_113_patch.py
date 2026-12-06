@@ -24,6 +24,7 @@ from port_113_features import (
     patch_looks,
     patch_native_flags,
     patch_portrait,
+    patch_quick_access,
     patch_video,
     patch_zoom_and_focal_cycling,
 )
@@ -61,6 +62,7 @@ def patch_smali(decoded, package_name):
 
     patch_native_flags(decoded)
     patch_portrait(decoded)
+    patch_quick_access(decoded)
     patch_camera_metadata(decoded)
     patch_looks(decoded, camera)
     patch_capture(decoded)
