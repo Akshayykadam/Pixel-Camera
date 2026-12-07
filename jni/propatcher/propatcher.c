@@ -437,18 +437,17 @@ static void user_lut_grade_raster_mt(const UserLutSlot* slot,
         uint32_t ye = (t == num_threads - 1) ? height : ys + chunk;
         args[t] = (UserLutWorkerArgs){slot, &tables, data, width, ys, ye, channels, stride, intensity_q8};
         if (t < num_threads - 1) {
-            if (pthread_create(&threads[t], NULL, user_lut_worker_main, &args[t]) == 0) {
+            if (pthread_create(&threads[launched], NULL, user_lut_worker_main, &args[t]) == 0) {
                 launched++;
             } else {
                 user_lut_worker_main(&args[t]);
-                threads[t] = 0;
             }
         } else {
             user_lut_worker_main(&args[t]);
         }
     }
     for (int t = 0; t < launched; t++) {
-        if (threads[t]) pthread_join(threads[t], NULL);
+        pthread_join(threads[t], NULL);
     }
 }
 

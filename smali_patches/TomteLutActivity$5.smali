@@ -26,13 +26,14 @@
 # direct methods
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
     .locals 0
+    .param p1, "this$0"    # Lcom/google/android/patch/cameralooks/TomteLutActivity;
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
         }
     .end annotation
 
-    .line 500
+    .line 502
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -45,15 +46,16 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .locals 1
+    .locals 2
+    .param p1, "v"    # Landroid/view/View;
 
-    .line 503
-    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    .line 505
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mpromptRename(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$400(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 504
+    .line 506
     return-void
 .end method

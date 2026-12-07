@@ -4220,7 +4220,11 @@ def inject_tomte_init_helper():
     os.makedirs(helper_dst_dir, exist_ok=True)
 
     import glob
-    for smali_file in glob.glob(os.path.join(ROOT_DIR, "smali_patches", "Tomte*.smali")):
+    source_dir = os.path.join(ROOT_DIR, "smali_patches")
+    for old_file in glob.glob(os.path.join(helper_dst_dir, "TomteLut*.smali")):
+        if not os.path.exists(os.path.join(source_dir, os.path.basename(old_file))):
+            os.unlink(old_file)
+    for smali_file in glob.glob(os.path.join(source_dir, "Tomte*.smali")):
         dst = os.path.join(helper_dst_dir, os.path.basename(smali_file))
         shutil.copyfile(smali_file, dst)
         print(f"    [+] Injected {os.path.basename(smali_file)}")

@@ -6,7 +6,6 @@ import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
-import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
@@ -26,6 +25,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.IOException;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -354,7 +354,7 @@ public final class TomteLutActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
-        mExecutor.shutdownNow();
+        mExecutor.shutdown();
     }
 
     private void openLookPicker() {
@@ -382,6 +382,7 @@ public final class TomteLutActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (isFinishing() || isDestroyed()) return;
                             mAddButton.setEnabled(true);
                             Toast.makeText(TomteLutActivity.this,
                                     "Added \"" + entry.name + "\" to Looks",
@@ -393,9 +394,10 @@ public final class TomteLutActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
+                            if (isFinishing() || isDestroyed()) return;
                             mAddButton.setEnabled(true);
                             refreshUi();
-                            showErrorDialog(t);
+                            showErrorDialog("Couldn't add look", t);
                         }
                     });
                 }
@@ -403,9 +405,9 @@ public final class TomteLutActivity extends Activity {
         });
     }
 
-    private void showErrorDialog(Throwable t) {
+    private void showErrorDialog(String title, Throwable t) {
         new AlertDialog.Builder(this, dialogTheme())
-                .setTitle("Couldn't add look")
+                .setTitle(title)
                 .setMessage(t.getMessage() != null ? t.getMessage() : t.toString())
                 .setPositiveButton("OK", null)
                 .show();
@@ -523,18 +525,34 @@ public final class TomteLutActivity extends Activity {
     }
 
     private void loadThumbnailAsync(final ImageView target, final TomteLutManager.LutEntry entry) {
-        mExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                final Bitmap bm = TomteLutManager.loadSampleThumbnail(TomteLutActivity.this, entry);
-                if (bm != null) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            target.setImageBitmap(bm);
-                        }
-                    });
+        TomteLutManager.requestSampleThumbnail(this, entry, bitmap -> {
+            if (bitmap == null) return;
+            runOnUiThread(() -> {
+                if (!isFinishing() && !isDestroyed() && target.isAttachedToWindow()) {
+                    target.setImageBitmap(bitmap);
+                } else {
+                    bitmap.recycle();
                 }
+            });
+        });
+    }
+
+    private interface LookEdit {
+        void save() throws IOException;
+    }
+
+    private void runLookEdit(String errorTitle, LookEdit edit, Runnable onSaved) {
+        mExecutor.execute(() -> {
+            try {
+                edit.save();
+                runOnUiThread(() -> {
+                    if (onSaved != null) onSaved.run();
+                    if (!isFinishing() && !isDestroyed()) refreshUi();
+                });
+            } catch (IOException ex) {
+                runOnUiThread(() -> {
+                    if (!isFinishing() && !isDestroyed()) showErrorDialog(errorTitle, ex);
+                });
             }
         });
     }
@@ -560,9 +578,10 @@ public final class TomteLutActivity extends Activity {
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        TomteLutManager.renameEntry(
-                                TomteLutActivity.this, entry.id, input.getText().toString());
-                        refreshUi();
+                        String name = input.getText().toString();
+                        runLookEdit("Couldn't rename look",
+                                () -> TomteLutManager.renameEntry(TomteLutActivity.this, entry.id, name),
+                                null);
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -576,9 +595,9 @@ public final class TomteLutActivity extends Activity {
                 .setPositiveButton("Remove", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        TomteInitHelper.onUserLutDeleted(TomteLutActivity.this, entry.id);
-                        TomteLutManager.deleteEntry(TomteLutActivity.this, entry.id);
-                        refreshUi();
+                        runLookEdit("Couldn't remove look",
+                                () -> TomteLutManager.deleteEntry(TomteLutActivity.this, entry.id),
+                                () -> TomteInitHelper.onUserLutDeleted(TomteLutActivity.this, entry.id));
                     }
                 })
                 .setNegativeButton("Cancel", null)

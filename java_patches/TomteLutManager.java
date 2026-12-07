@@ -10,6 +10,7 @@ import android.net.Uri;
 import android.provider.OpenableColumns;
 
 import org.json.JSONArray;
+import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
@@ -32,10 +33,14 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.WeakHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * Manages user-imported .cube 3D LUT presets, native synchronization,
@@ -59,6 +64,10 @@ public final class TomteLutManager {
     private static volatile boolean sSyncingNative;
     private static volatile boolean sDirtyForUi;
     private static final List<LutEntry> sEntries = new ArrayList<>();
+    private static long sLastPreviewVersion;
+    private static final ExecutorService PREVIEW_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final Map<Integer, Long> sPendingPreviews = new HashMap<>();
+    private static final boolean[] sBaseDownloadAttempted = new boolean[SCENE_COUNT];
     private static final WeakHashMap<Object, IdentityHashMap<Object, Object>> sFallbackLookMaps =
             new WeakHashMap<>();
 
@@ -216,19 +225,16 @@ public final class TomteLutManager {
         LutEntry e = findEntryLocked(lookId);
         if (ctx != null && e != null) {
             File file = previewFile(ctx, e.id, e.version, clampedScene);
-            if (!file.exists()) {
-                generatePreviewsLocked(ctx, e);
-            }
             if (file.exists()) {
                 return Uri.fromFile(file);
             }
+            enqueuePreviewsLocked(ctx, e);
         }
         return Uri.parse("https://www.gstatic.com/aiux/gca/sauce/v1/sauce_onboarding_"
                 + clampedScene + "_s0.jpeg");
     }
 
     public static ParsedCube parseCubeUri(Context ctx, Uri uri) throws IOException {
-        ensureInitialized(ctx);
         String displayName = queryDisplayName(ctx, uri);
         ContentResolver cr = ctx.getContentResolver();
         try (InputStream is = cr.openInputStream(uri)) {
@@ -262,69 +268,93 @@ public final class TomteLutManager {
 
         float[] data = parsed.rgbData;
         int accent = computeAccentColor(parsed.size, data);
-        long ver = System.currentTimeMillis();
         LutEntry entry = new LutEntry(
                 freeId, finalName, parsed.size, 1.0f,
-                parsed.domainMin, parsed.domainMax, ver, accent);
+                parsed.domainMin.clone(), parsed.domainMax.clone(), nextPreviewVersionLocked(), accent);
 
-        writeBinaryLut(ctx, entry, data);
-        sEntries.add(entry);
-        saveMetadataLocked(ctx);
-        pushSlotToNativeSafe(entry, data);
-        generatePreviewsLocked(ctx, entry);
+        boolean saved = false;
+        try {
+            writeBinaryLut(ctx, entry, data);
+            sEntries.add(entry);
+            saveMetadataLocked(ctx);
+            saved = true;
+        } finally {
+            if (!saved) {
+                sEntries.remove(entry);
+                binFile(ctx, freeId).delete();
+            }
+        }
+        if (!pushSlotToNativeSafe(entry, data)) sNativeSynced = false;
+        enqueuePreviewsLocked(ctx.getApplicationContext(), entry);
         sDirtyForUi = true;
         return entry;
     }
 
-    public static synchronized LutEntry importCubeUri(Context ctx, Uri uri) throws IOException {
+    public static LutEntry importCubeUri(Context ctx, Uri uri) throws IOException {
         ParsedCube parsed = parseCubeUri(ctx, uri);
         return commitParsedCube(ctx, parsed, null);
     }
 
-    public static synchronized void updateIntensity(Context ctx, int lookId, float intensity, boolean rebuildPreviews) {
+    public static synchronized void updateIntensity(Context ctx, int lookId, float intensity,
+                                                    boolean rebuildPreviews) throws IOException {
         ensureInitialized(ctx);
         LutEntry e = findEntryLocked(lookId);
-        if (e == null) return;
+        if (e == null || Float.isNaN(intensity)) return;
         float clamped = Math.max(0.0f, Math.min(1.0f, intensity));
+        float previousIntensity = e.intensity;
+        long previousVersion = e.version;
         e.intensity = clamped;
+        if (rebuildPreviews) e.version = nextPreviewVersionLocked();
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            e.intensity = previousIntensity;
+            e.version = previousVersion;
+            throw ex;
+        }
         try {
             nativeSetUserLutIntensity(lookId, clamped);
         } catch (Throwable ignored) {}
         if (rebuildPreviews) {
             deletePreviewsForId(ctx, lookId);
-            e.version = System.currentTimeMillis();
-            saveMetadataLocked(ctx);
-            generatePreviewsLocked(ctx, e);
+            enqueuePreviewsLocked(ctx.getApplicationContext(), e);
             sDirtyForUi = true;
-        } else {
-            saveMetadataLocked(ctx);
         }
     }
 
-    public static synchronized void renameEntry(Context ctx, int lookId, String newName) {
+    public static synchronized void renameEntry(Context ctx, int lookId, String newName) throws IOException {
         ensureInitialized(ctx);
         LutEntry e = findEntryLocked(lookId);
         if (e == null || newName == null) return;
         String trimmed = newName.trim();
         if (trimmed.isEmpty()) return;
         if (trimmed.length() > 28) trimmed = trimmed.substring(0, 28);
+        String previousName = e.name;
         e.name = trimmed;
-        saveMetadataLocked(ctx);
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            e.name = previousName;
+            throw ex;
+        }
         sDirtyForUi = true;
     }
 
-    public static synchronized void deleteEntry(Context ctx, int lookId) {
+    public static synchronized void deleteEntry(Context ctx, int lookId) throws IOException {
         ensureInitialized(ctx);
-        for (int i = 0; i < sEntries.size(); i++) {
-            if (sEntries.get(i).id == lookId) {
-                sEntries.remove(i);
-                break;
-            }
+        LutEntry entry = findEntryLocked(lookId);
+        if (entry == null) return;
+        int index = sEntries.indexOf(entry);
+        sEntries.remove(index);
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            sEntries.add(index, entry);
+            throw ex;
         }
         File bin = binFile(ctx, lookId);
         if (bin.exists()) bin.delete();
         deletePreviewsForId(ctx, lookId);
-        saveMetadataLocked(ctx);
         try {
             nativeClearUserLut(lookId);
         } catch (Throwable ignored) {}
@@ -370,9 +400,16 @@ public final class TomteLutManager {
             } else if (line.startsWith("LUT_1D_SIZE")) {
                 throw new IOException("1D .cube LUTs are not supported. Select a 3D LUT (LUT_3D_SIZE).");
             } else if (line.startsWith("LUT_3D_SIZE")) {
+                if (size != -1) throw new IOException("Duplicate LUT_3D_SIZE in .cube file.");
                 String[] parts = line.split("\\s+");
-                if (parts.length < 2) throw new IOException("Invalid LUT_3D_SIZE line.");
-                size = Integer.parseInt(parts[1]);
+                if (parts.length != 2 || !parts[0].equals("LUT_3D_SIZE")) {
+                    throw new IOException("Invalid LUT_3D_SIZE line.");
+                }
+                try {
+                    size = Integer.parseInt(parts[1]);
+                } catch (NumberFormatException ex) {
+                    throw new IOException("Invalid LUT_3D_SIZE line.", ex);
+                }
                 if (size < MIN_CUBE_SIZE || size > MAX_CUBE_SIZE) {
                     throw new IOException("Unsupported 3D LUT size " + size + " (must be 2..65).");
                 }
@@ -386,7 +423,8 @@ public final class TomteLutManager {
         if (size < MIN_CUBE_SIZE || data == null) {
             throw new IOException("No valid LUT_3D_SIZE table found in file.");
         }
-        if (floatCursor != expectedFloats) {
+        expectedFloats = size * size * size * 3;
+        if (data.length != expectedFloats || floatCursor != expectedFloats) {
             throw new IOException("Expected " + (expectedFloats / 3) + " RGB entries for size "
                     + size + ", found " + (floatCursor / 3) + ".");
         }
@@ -487,23 +525,22 @@ public final class TomteLutManager {
         return new File(lutDir(ctx), "lut_" + lookId + ".bin");
     }
 
-    private static File previewDir(Context ctx) {
-        File dir = new File(ctx.getCacheDir(), "user_luts/previews");
-        if (!dir.exists()) dir.mkdirs();
-        return dir;
-    }
-
     private static File previewFile(Context ctx, int lookId, long version, int scene) {
-        return new File(previewDir(ctx), "lut_" + lookId + "_v" + version + "_s" + scene + ".jpg");
+        return new File(ctx.getCacheDir(), "user_luts/previews/lut_" + lookId + "_v" + version + "_s" + scene + ".jpg");
     }
 
     private static void deletePreviewsForId(Context ctx, int lookId) {
-        File[] files = previewDir(ctx).listFiles();
+        File[] files = new File(ctx.getCacheDir(), "user_luts/previews").listFiles();
         if (files == null) return;
         String prefix = "lut_" + lookId + "_";
         for (File f : files) {
             if (f.getName().startsWith(prefix)) f.delete();
         }
+    }
+
+    private static long nextPreviewVersionLocked() {
+        sLastPreviewVersion = Math.max(System.currentTimeMillis(), sLastPreviewVersion + 1);
+        return sLastPreviewVersion;
     }
 
     private static void writeBinaryLut(Context ctx, LutEntry entry, float[] rgb) throws IOException {
@@ -565,15 +602,16 @@ public final class TomteLutManager {
                 LutEntry entry = new LutEntry(id, name, size, intensity, dmin, dmax, version, accent);
                 if (binFile(ctx, id).exists()) {
                     sEntries.add(entry);
+                    sLastPreviewVersion = Math.max(sLastPreviewVersion, version);
                 }
             }
         } catch (Throwable ignored) {}
     }
 
-    private static void saveMetadataLocked(Context ctx) {
+    private static void saveMetadataLocked(Context ctx) throws IOException {
         JSONArray arr = new JSONArray();
-        for (LutEntry e : sEntries) {
-            try {
+        try {
+            for (LutEntry e : sEntries) {
                 JSONObject o = new JSONObject();
                 o.put("id", e.id);
                 o.put("name", e.name);
@@ -584,12 +622,17 @@ public final class TomteLutManager {
                 o.put("domMin", toJsonArray(e.domainMin));
                 o.put("domMax", toJsonArray(e.domainMax));
                 arr.put(o);
-            } catch (Throwable ignored) {}
+            }
+        } catch (JSONException ex) {
+            throw new IOException("Could not save custom looks.", ex);
         }
-        ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
-                .putString(KEY_LUTS_JSON, arr.toString())
-                .commit();
+        SharedPreferences prefs = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+        String previous = prefs.getString(KEY_LUTS_JSON, null);
+        if (!prefs.edit().putString(KEY_LUTS_JSON, arr.toString()).commit()) {
+            // SharedPreferences changes its in-memory copy even if the disk write fails.
+            prefs.edit().putString(KEY_LUTS_JSON, previous).apply();
+            throw new IOException("Could not save custom looks.");
+        }
     }
 
     private static float[] readFloatArray(JSONArray a, float defVal) {
@@ -646,50 +689,75 @@ public final class TomteLutManager {
         }
     }
 
-    private static void generatePreviewsLocked(Context ctx, LutEntry entry) {
-        try {
-            TomteInitHelper.ensureNativeLoaded();
-        } catch (Throwable ignored) {}
-        try {
-            float[] data = readBinaryLut(ctx, entry);
-            if (data != null) {
-                pushSlotToNativeSafe(entry, data);
+    private static void enqueuePreviewsLocked(Context ctx, LutEntry entry) {
+        if (ctx == null) return;
+        int id = entry.id;
+        long version = entry.version;
+        if (Long.valueOf(version).equals(sPendingPreviews.get(id))) return;
+        sPendingPreviews.put(id, version);
+        PREVIEW_EXECUTOR.execute(() -> {
+            try {
+                syncIfContextAvailable();
+                for (int scene = 0; scene < SCENE_COUNT; scene++) {
+                    synchronized (TomteLutManager.class) {
+                        if (!isCurrentPreviewVersionLocked(id, version)) return;
+                    }
+                    File dst = previewFile(ctx, id, version, scene);
+                    if (!dst.exists()) generatePreview(ctx, id, version, scene, dst);
+                }
+            } finally {
+                synchronized (TomteLutManager.class) {
+                    sPendingPreviews.remove(id, version);
+                }
             }
-        } catch (Throwable ignored) {}
+        });
+    }
 
-        for (int s = 0; s < SCENE_COUNT; s++) {
-            Bitmap base = loadBaseSampleBitmap(ctx, s);
-            if (base == null) continue;
+    private static boolean isCurrentPreviewVersionLocked(int id, long version) {
+        LutEntry current = findEntryLocked(id);
+        return current != null && current.version == version;
+    }
+
+    private static void generatePreview(Context ctx, int id, long version, int scene, File dst) {
+        Bitmap base = loadBaseSampleBitmap(ctx, scene);
+        if (base == null) return;
+        Bitmap out = null;
+        File temp = null;
+        try {
             int w = base.getWidth();
             int h = base.getHeight();
             int[] pixels = new int[w * h];
             base.getPixels(pixels, 0, w, 0, 0, w, h);
-            try {
-                nativeGradeArgbPixels(entry.id, pixels, pixels.length);
-            } catch (Throwable ignored) {}
-            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            if (!nativeGradeArgbPixels(id, pixels, pixels.length)) return;
+            out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             out.setPixels(pixels, 0, w, 0, 0, w, h);
-            File dst = previewFile(ctx, entry.id, entry.version, s);
-            try (FileOutputStream fos = new FileOutputStream(dst)) {
-                out.compress(Bitmap.CompressFormat.JPEG, 88, fos);
-            } catch (Throwable ignored) {}
-            out.recycle();
+            File dir = dst.getParentFile();
+            dir.mkdirs();
+            temp = File.createTempFile("preview-", ".jpg", dir);
+            try (FileOutputStream fos = new FileOutputStream(temp)) {
+                if (!out.compress(Bitmap.CompressFormat.JPEG, 88, fos)) return;
+            }
+            synchronized (TomteLutManager.class) {
+                if (isCurrentPreviewVersionLocked(id, version) && temp.renameTo(dst)) {
+                    sDirtyForUi = true;
+                }
+            }
+        } catch (IOException | RuntimeException | LinkageError ignored) {
+        } finally {
+            if (temp != null) temp.delete();
+            if (out != null) out.recycle();
             base.recycle();
         }
     }
 
-    public static Bitmap loadSampleThumbnail(Context ctx, LutEntry entry) {
+    public static synchronized void requestSampleThumbnail(Context ctx, LutEntry entry, Consumer<Bitmap> callback) {
         File f = previewFile(ctx, entry.id, entry.version, 0);
-        if (!f.exists()) {
-            synchronized (TomteLutManager.class) {
-                generatePreviewsLocked(ctx, entry);
-            }
+        LutEntry current = findEntryLocked(entry.id);
+        if (current == null || current.version != entry.version) return;
+        if (!f.exists() && sAppContext != null) {
+            enqueuePreviewsLocked(sAppContext, current);
         }
-        if (f.exists()) {
-            Bitmap bm = BitmapFactory.decodeFile(f.getAbsolutePath());
-            if (bm != null) return bm;
-        }
-        return null;
+        PREVIEW_EXECUTOR.execute(() -> callback.accept(BitmapFactory.decodeFile(f.getAbsolutePath())));
     }
 
     private static Bitmap loadBaseSampleBitmap(Context ctx, int scene) {
@@ -700,6 +768,10 @@ public final class TomteLutManager {
             Bitmap bm = BitmapFactory.decodeFile(cached.getAbsolutePath());
             if (bm != null) return bm;
         }
+        // All preview jobs share this worker. A failed download can use the offline sample
+        // for subsequent LUTs without repeating network timeouts for the same scene.
+        if (sBaseDownloadAttempted[scene]) return buildSyntheticSampleBitmap(scene);
+        sBaseDownloadAttempted[scene] = true;
         String[] urls = new String[]{
                 "https://www.gstatic.com/aiux/gca/sauce/v1/sauce_onboarding_" + scene + "_s0.jpeg",
                 "https://www.gstatic.com/aiux/gca/sauce/sauce_onboarding_" + scene + "_s0.jpeg"

@@ -26,6 +26,7 @@
 # direct methods
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/net/Uri;)V
     .locals 0
+    .param p1, "this$0"    # Lcom/google/android/patch/cameralooks/TomteLutActivity;
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
@@ -59,6 +60,7 @@
     move-result-object v0
 
     .line 382
+    .local v0, "entry":Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;
@@ -69,14 +71,16 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 401
+    .line 403
+    .end local v0    # "entry":Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
     goto :goto_0
 
-    .line 392
+    .line 393
     :catchall_0
     move-exception v0
 
-    .line 393
+    .line 394
+    .local v0, "t":Ljava/lang/Throwable;
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$2;
@@ -85,7 +89,8 @@
 
     invoke-virtual {v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->runOnUiThread(Ljava/lang/Runnable;)V
 
-    .line 402
+    .line 404
+    .end local v0    # "t":Ljava/lang/Throwable;
     :goto_0
     return-void
 .end method
