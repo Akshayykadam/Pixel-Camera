@@ -468,6 +468,7 @@ def patch_settings(decoded, stock_version, patch_version):
     :skip_max_brightness
 """
     prefs += add_category("pref_category_advanced_settings", "Advanced photo settings", PHOTO_CATEGORY, 1)
+    prefs += f"    invoke-static {{v6}}, {HELPER}->addLutManagerPreference({CATEGORY})V\n\n"
     prefs += add_switch(
         "pref_camera_focal_length_cycling_key",
         "More zoom choices at 1×",
@@ -512,7 +513,6 @@ def patch_settings(decoded, stock_version, patch_version):
         "Saves RAW photos in Pictures/Raw so you can manage them separately.",
         "raw", False,
     )
-    prefs += f"    invoke-static {{v6}}, {HELPER}->addLutManagerPreference({CATEGORY})V\n\n"
     prefs += add_category("pref_category_advanced_video", "Advanced video settings", VIDEO_CATEGORY, 1)
     prefs += add_list(
         "pref_video_sharpness_key", "Video sharpness",

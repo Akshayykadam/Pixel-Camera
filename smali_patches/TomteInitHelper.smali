@@ -12834,6 +12834,17 @@
     return-void
 
     :cond_build
+    const-string v2, "pref_camera_user_luts_key"
+
+    invoke-virtual {p0, v2}, Landroidx/preference/PreferenceGroup;->l(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+
+    move-result-object v2
+
+    if-eqz v2, :cond_create_pref
+
+    return-void
+
+    :cond_create_pref
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
     new-instance v1, Landroidx/preference/Preference;
@@ -12843,6 +12854,10 @@
     const-string v2, "pref_camera_user_luts_key"
 
     invoke-virtual {v1, v2}, Landroidx/preference/Preference;->J(Ljava/lang/String;)V
+
+    const/4 v2, 0x0
+
+    invoke-virtual {v1, v2}, Landroidx/preference/Preference;->L(I)V
 
     const-string v2, "Custom looks"
 
@@ -12883,7 +12898,7 @@
 
     move-result-object v2
 
-    const-string v3, "gs_palette_vd_theme_24"
+    const-string v3, "gs_colors_vd_theme_24"
 
     const-string v4, "drawable"
 

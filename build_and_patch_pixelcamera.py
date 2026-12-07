@@ -11707,13 +11707,11 @@ def build_and_sign():
     destination = os.path.join(BUILD_DIR, "PixelCamera_signed.apk")
     with tempfile.TemporaryDirectory(prefix=".apk-build-", dir=BUILD_DIR) as staging_dir:
         signed_apk = _build_signed_apk(staging_dir)
-        # A sidecar belongs to one APK and must not survive replacement by itself.
+        # Remove any incremental-install sidecar left by an older build.
         sidecar = destination + ".idsig"
         if os.path.exists(sidecar):
             os.unlink(sidecar)
         os.replace(signed_apk, destination)
-        if os.path.exists(signed_apk + ".idsig"):
-            os.replace(signed_apk + ".idsig", sidecar)
     print(f"    [+] Signed APK ready at {destination}")
     return destination
 
@@ -11749,6 +11747,8 @@ def _build_signed_apk(staging_dir):
         "--v1-signing-enabled", "true",
         "--v2-signing-enabled", "true",
         "--v3-signing-enabled", "true",
+        # Avoid startup timeouts while ART reads DEX from an incremental install.
+        "--v4-signing-enabled", "false",
         "--out", signed_apk,
         aligned_apk
     ]
@@ -11902,7 +11902,7 @@ def install_and_launch(signed_apk):
             print("[!] No physical phone connected yet (only emulators detected). Skipping auto-install.")
             return
     print(f"[*] Installing {signed_apk} on connected device {target_device}...")
-    res = subprocess.run(["adb", "-s", target_device, "install", "-r", "-d", "-g", signed_apk], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    res = subprocess.run(["adb", "-s", target_device, "install", "--no-incremental", "-r", "-d", "-g", signed_apk], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     print(f"    {res.stdout.strip()}")
     if "Success" in res.stdout:
         # Also copy release APK and Morphe .mpp patch to device Download directory
@@ -13113,6 +13113,30 @@ def patch_image_quality_preferences():
             with open(rfl_path, "w", encoding="utf-8") as f:
                 f.write(content)
             print("    [+] rfl.smali: ar() hooked to remove pro preferences on non-pro models.")
+
+        lut_cat_anchor = "    :cond_skip_pro_removal\n    invoke-virtual {p0}, Lrfl;->aw()V"
+        if lut_cat_anchor in content and "pref_category_advanced_settings" not in content:
+            lut_cat_block = """    :cond_skip_pro_removal
+    const-string v0, "pref_category_advanced_settings"
+
+    invoke-virtual {p0, v0}, Lgcm;->a(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+
+    move-result-object v0
+
+    instance-of v2, v0, Landroidx/preference/PreferenceCategory;
+
+    if-eqz v2, :cond_skip_lut_cat
+
+    check-cast v0, Landroidx/preference/PreferenceCategory;
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->addLutManagerPreference(Landroidx/preference/PreferenceCategory;)V
+
+    :cond_skip_lut_cat
+    invoke-virtual {p0}, Lrfl;->aw()V"""
+            content = content.replace(lut_cat_anchor, lut_cat_block, 1)
+            with open(rfl_path, "w", encoding="utf-8") as f:
+                f.write(content)
+            print("    [+] rfl.smali: Custom looks added at top of Advanced photo settings.")
 
     # 11. Patch th.smali (CameraPipe CaptureRequest.Builder -> applyVideoIspToBuilder)
     th_path = os.path.join(APKTOOL_DIR, "smali", "th.smali")

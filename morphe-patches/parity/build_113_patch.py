@@ -329,9 +329,12 @@ def build_signed_eng_apk(args, stock_merged, res_eng_apk, dex_dir, output_apk, l
             "--v1-signing-enabled", "true",
             "--v2-signing-enabled", "true",
             "--v3-signing-enabled", "true",
+            # Avoid startup timeouts while ART reads DEX from an incremental install.
+            "--v4-signing-enabled", "false",
             "--out", str(output_apk),
             str(aligned),
         ], check=True)
+        output_apk.with_suffix(output_apk.suffix + ".idsig").unlink(missing_ok=True)
         aligned.unlink(missing_ok=True)
 
 
