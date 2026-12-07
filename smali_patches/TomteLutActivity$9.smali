@@ -3,12 +3,12 @@
 .source "TomteLutActivity.java"
 
 # interfaces
-.implements Landroid/view/View$OnClickListener;
+.implements Landroid/content/DialogInterface$OnClickListener;
 
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildDeleteButton(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)Landroid/view/View;
+    value = Lcom/google/android/patch/cameralooks/TomteLutActivity;->confirmDelete(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -32,7 +32,7 @@
         }
     .end annotation
 
-    .line 532
+    .line 576
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -44,16 +44,32 @@
 
 
 # virtual methods
-.method public onClick(Landroid/view/View;)V
-    .locals 1
+.method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 0
 
-    .line 535
+    .line 579
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$600(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    iget p2, p2, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
-    .line 536
+    invoke-static {p1, p2}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->onUserLutDeleted(Landroid/content/Context;I)V
+
+    .line 580
+    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+
+    iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    iget p2, p2, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
+
+    invoke-static {p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->deleteEntry(Landroid/content/Context;I)V
+
+    .line 581
+    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mrefreshUi(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+
+    .line 582
     return-void
 .end method

@@ -8,11 +8,17 @@
 
 
 # instance fields
+.field private mAddButton:Landroid/view/View;
+
 .field private mCardColor:I
 
 .field private final mExecutor:Ljava/util/concurrent/ExecutorService;
 
-.field private mImportButton:Landroid/widget/Button;
+.field private mFontBody:Landroid/graphics/Typeface;
+
+.field private mFontHeadline:Landroid/graphics/Typeface;
+
+.field private mFontTitleMedium:Landroid/graphics/Typeface;
 
 .field private mListContainer:Landroid/widget/LinearLayout;
 
@@ -34,6 +40,54 @@
 
 
 # direct methods
+.method static bridge synthetic -$$Nest$fgetmAddButton(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/view/View;
+    .locals 0
+
+    iget-object p0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mAddButton:Landroid/view/View;
+
+    return-object p0
+.end method
+
+.method static bridge synthetic -$$Nest$mconfirmDelete(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    .locals 0
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->confirmDelete(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    return-void
+.end method
+
+.method static bridge synthetic -$$Nest$mopenLookPicker(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+    .locals 0
+
+    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->openLookPicker()V
+
+    return-void
+.end method
+
+.method static bridge synthetic -$$Nest$mpromptRename(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    .locals 0
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->promptRename(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    return-void
+.end method
+
+.method static bridge synthetic -$$Nest$mrefreshUi(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+    .locals 0
+
+    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->refreshUi()V
+
+    return-void
+.end method
+
+.method static bridge synthetic -$$Nest$mshowErrorDialog(Lcom/google/android/patch/cameralooks/TomteLutActivity;Ljava/lang/Throwable;)V
+    .locals 0
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->showErrorDialog(Ljava/lang/Throwable;)V
+
+    return-void
+.end method
+
 .method public constructor <init>()V
     .locals 1
 
@@ -50,509 +104,410 @@
     return-void
 .end method
 
-.method static synthetic access$000(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
-    .locals 0
+.method private applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+    .locals 3
 
-    .line 38
-    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->openCubePicker()V
-
-    return-void
-.end method
-
-.method static synthetic access$100(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/widget/Button;
-    .locals 0
-
-    .line 38
-    iget-object p0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    return-object p0
-.end method
-
-.method static synthetic access$200(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
-    .locals 0
-
-    .line 38
-    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->refreshUi()V
-
-    return-void
-.end method
-
-.method static synthetic access$300(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;)V
-    .locals 0
-
-    .line 38
-    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->promptNameAndCommit(Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;)V
-
-    return-void
-.end method
-
-.method static synthetic access$400(Lcom/google/android/patch/cameralooks/TomteLutActivity;Ljava/lang/Throwable;)V
-    .locals 0
-
-    .line 38
-    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->showErrorDialog(Ljava/lang/Throwable;)V
-
-    return-void
-.end method
-
-.method static synthetic access$500(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)V
-    .locals 0
-
-    .line 38
-    invoke-direct {p0, p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->commitParsedAsync(Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)V
-
-    return-void
-.end method
-
-.method static synthetic access$600(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
-    .locals 0
-
-    .line 38
-    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->confirmDelete(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
-
-    return-void
-.end method
-
-.method private buildCircleBackButton()Landroid/view/View;
-    .locals 7
-
-    .line 263
+    .line 195
+    :try_start_0
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
 
-    const-string v1, "drawable"
+    const-string v1, "style"
 
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getPackageName()Ljava/lang/String;
 
     move-result-object v2
 
-    const-string v3, "gs_arrow_back_vd_theme_24"
+    invoke-virtual {v0, p2, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
 
-    invoke-virtual {v0, v3, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    move-result p2
 
-    move-result v0
+    .line 196
+    if-eqz p2, :cond_0
 
-    .line 264
-    const/16 v1, 0x16
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setTextAppearance(I)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    const/16 v2, 0x2a
+    goto :goto_0
 
-    if-eqz v0, :cond_1
+    .line 197
+    :catchall_0
+    move-exception p2
 
-    .line 265
-    new-instance v3, Landroid/widget/ImageButton;
-
-    invoke-direct {v3, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
-
-    .line 266
-    invoke-virtual {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getDrawable(I)Landroid/graphics/drawable/Drawable;
-
-    move-result-object v0
-
-    .line 267
-    if-eqz v0, :cond_0
-
-    .line 268
-    invoke-virtual {v0}, Landroid/graphics/drawable/Drawable;->mutate()Landroid/graphics/drawable/Drawable;
-
-    move-result-object v0
-
-    .line 269
-    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
-
-    invoke-virtual {v0, v4}, Landroid/graphics/drawable/Drawable;->setTint(I)V
-
-    .line 270
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
-
-    .line 272
     :cond_0
-    sget-object v0, Landroid/widget/ImageView$ScaleType;->CENTER_INSIDE:Landroid/widget/ImageView$ScaleType;
+    :goto_0
+    nop
 
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+    .line 198
+    const/4 p2, 0x2
 
-    .line 273
-    const/16 v0, 0x9
+    invoke-virtual {p1, p2, p3}, Landroid/widget/TextView;->setTextSize(IF)V
 
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 199
+    invoke-virtual {p1, p4}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
 
-    move-result v4
+    .line 200
+    invoke-virtual {p1, p5}, Landroid/widget/TextView;->setTextColor(I)V
 
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 201
+    return-void
+.end method
 
-    move-result v5
+.method private buildAddLookButton()Landroid/view/View;
+    .locals 5
 
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 281
+    new-instance v0, Landroid/widget/LinearLayout;
 
-    move-result v6
+    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v0
-
-    invoke-virtual {v3, v4, v5, v6, v0}, Landroid/widget/ImageButton;->setPadding(IIII)V
-
-    .line 274
-    iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
-
-    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v1
-
-    invoke-direct {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
-
-    move-result-object v0
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 275
-    const-string v0, "Back"
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setContentDescription(Ljava/lang/CharSequence;)V
-
-    .line 276
-    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v1
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
-
-    invoke-direct {v0, v1, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 277
-    new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$3;
-
-    invoke-direct {v0, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$3;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 283
-    return-object v3
-
-    .line 285
-    :cond_1
-    new-instance v0, Landroid/widget/Button;
-
-    invoke-direct {v0, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
-
-    .line 286
-    const-string v3, "\u2190"
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 287
-    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setTextColor(I)V
-
-    .line 288
-    const/high16 v3, 0x41900000    # 18.0f
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setTextSize(F)V
-
-    .line 289
-    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
-
-    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v1
-
-    invoke-direct {p0, v3, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
-
-    move-result-object v1
-
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 290
+    .line 282
     const/4 v1, 0x0
 
-    invoke-virtual {v0, v1, v1, v1, v1}, Landroid/widget/Button;->setPadding(IIII)V
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 291
-    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
+    .line 283
+    const/16 v1, 0x11
 
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    move-result v3
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
-
-    invoke-direct {v1, v3, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 292
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
-
-    invoke-direct {v1, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
-
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 298
-    return-object v0
-.end method
-
-.method private buildDeleteButton(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)Landroid/view/View;
-    .locals 7
-
-    .line 497
-    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
-
-    move-result-object v0
-
-    const-string v1, "drawable"
-
-    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getPackageName()Ljava/lang/String;
-
-    move-result-object v2
-
-    const-string v3, "gs_delete_vd_theme_24"
-
-    invoke-virtual {v0, v3, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
-
-    move-result v0
-
-    .line 498
-    const/16 v1, 0x8
+    .line 284
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryContainerColor:I
 
     const/16 v2, 0x14
 
-    if-eqz v0, :cond_1
-
-    .line 499
-    new-instance v3, Landroid/widget/ImageButton;
-
-    invoke-direct {v3, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
-
-    .line 500
-    invoke-virtual {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getDrawable(I)Landroid/graphics/drawable/Drawable;
-
-    move-result-object v0
-
-    .line 501
-    if-eqz v0, :cond_0
-
-    .line 502
-    invoke-virtual {v0}, Landroid/graphics/drawable/Drawable;->mutate()Landroid/graphics/drawable/Drawable;
-
-    move-result-object v0
-
-    .line 503
-    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
-
-    invoke-virtual {v0, v4}, Landroid/graphics/drawable/Drawable;->setTint(I)V
-
-    .line 504
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
-
-    .line 506
-    :cond_0
-    sget-object v0, Landroid/widget/ImageView$ScaleType;->CENTER_INSIDE:Landroid/widget/ImageView$ScaleType;
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
-
-    .line 507
-    const/16 v0, 0xa
-
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v4
-
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    invoke-direct {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v0
-
-    invoke-virtual {v3, v4, v5, v6, v0}, Landroid/widget/ImageButton;->setPadding(IIII)V
-
-    .line 508
-    iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
-
     invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v2
 
-    invoke-direct {p0, v0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {p0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
 
-    move-result-object v0
+    move-result-object v1
 
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    .line 509
-    new-instance v0, Ljava/lang/StringBuilder;
+    .line 285
+    const/16 v1, 0xe
 
-    invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v2, "Delete "
-
-    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v0
-
-    iget-object v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
-
-    invoke-virtual {v0, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v0
-
-    invoke-virtual {v0}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v0
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setContentDescription(Ljava/lang/CharSequence;)V
-
-    .line 510
-    new-instance v0, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/16 v2, 0x2a
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v4
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
-
-    invoke-direct {v0, v4, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
-
-    .line 511
     invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v1
 
-    iput v1, v0, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
-
-    .line 512
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 513
-    new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$8;
-
-    invoke-direct {v0, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$8;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
-
-    invoke-virtual {v3, v0}, Landroid/widget/ImageButton;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 519
-    return-object v3
-
-    .line 521
-    :cond_1
-    new-instance v0, Landroid/widget/Button;
-
-    invoke-direct {v0, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
-
-    .line 522
-    const-string v3, "Delete"
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 523
-    const/4 v3, 0x0
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setAllCaps(Z)V
-
-    .line 524
-    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setTextColor(I)V
-
-    .line 525
-    const/high16 v3, 0x41500000    # 13.0f
-
-    invoke-virtual {v0, v3}, Landroid/widget/Button;->setTextSize(F)V
-
-    .line 526
-    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
-
-    invoke-direct {p0, v3, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
-
-    move-result-object v2
-
-    invoke-virtual {v0, v2}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 527
-    const/16 v2, 0xe
+    const/16 v2, 0x8
 
     invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    const/4 v4, 0x6
-
-    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
+    const/16 v4, 0x10
 
     invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v4
 
-    invoke-virtual {v0, v3, v5, v2, v4}, Landroid/widget/Button;->setPadding(IIII)V
+    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    .line 528
-    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+    move-result v2
 
-    .line 529
-    const/16 v3, 0x26
+    invoke-virtual {v0, v1, v3, v4, v2}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    .line 286
+    const/16 v1, 0x28
+
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setMinimumHeight(I)V
+
+    .line 287
+    const/4 v1, 0x1
+
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setClickable(Z)V
+
+    .line 288
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setFocusable(Z)V
+
+    .line 290
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v1
+
+    const-string v2, "drawable"
+
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v3
+
+    const-string v4, "gs_add_vd_theme_24"
+
+    invoke-virtual {v1, v4, v2, v3}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v1
+
+    .line 291
+    if-eqz v1, :cond_0
+
+    .line 292
+    invoke-virtual {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getDrawable(I)Landroid/graphics/drawable/Drawable;
+
+    move-result-object v1
+
+    .line 293
+    if-eqz v1, :cond_0
+
+    .line 294
+    new-instance v2, Landroid/widget/ImageView;
+
+    invoke-direct {v2, p0}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
+
+    .line 295
+    invoke-virtual {v1}, Landroid/graphics/drawable/Drawable;->mutate()Landroid/graphics/drawable/Drawable;
+
+    move-result-object v1
+
+    .line 296
+    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnPrimaryContainerColor:I
+
+    invoke-virtual {v1, v3}, Landroid/graphics/drawable/Drawable;->setTint(I)V
+
+    .line 297
+    invoke-virtual {v2, v1}, Landroid/widget/ImageView;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    .line 298
+    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/16 v3, 0x12
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
 
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    const/4 v4, -0x2
+    invoke-direct {v1, v4, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
 
-    invoke-direct {v2, v4, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    .line 299
+    const/4 v3, 0x6
 
-    .line 530
-    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    move-result v1
+    move-result v3
 
-    iput v1, v2, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
+    iput v3, v1, Landroid/widget/LinearLayout$LayoutParams;->rightMargin:I
 
-    .line 531
-    invoke-virtual {v0, v2}, Landroid/widget/Button;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+    .line 300
+    invoke-virtual {v0, v2, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    .line 532
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;
+    .line 304
+    :cond_0
+    new-instance v1, Landroid/widget/TextView;
 
-    invoke-direct {v1, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+    .line 305
+    const-string v2, "Add look"
 
-    .line 538
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 306
+    const/4 v2, 0x2
+
+    const/high16 v3, 0x41600000    # 14.0f
+
+    invoke-virtual {v1, v2, v3}, Landroid/widget/TextView;->setTextSize(IF)V
+
+    .line 307
+    iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontTitleMedium:Landroid/graphics/Typeface;
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+
+    .line 308
+    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnPrimaryContainerColor:I
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
+
+    .line 309
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 311
+    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$3;
+
+    invoke-direct {v1, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$3;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    .line 317
     return-object v0
 .end method
 
-.method public static buildQuickPanelRow(Landroid/content/Context;)Landroid/view/View;
-    .locals 8
+.method private buildCircleIconButton(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILandroid/view/View$OnClickListener;)Landroid/view/View;
+    .locals 3
 
-    .line 66
+    .line 323
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v0
+
+    const-string v1, "drawable"
+
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v0, p1, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result p1
+
+    .line 324
+    if-eqz p1, :cond_1
+
+    .line 325
+    new-instance p2, Landroid/widget/ImageButton;
+
+    invoke-direct {p2, p0}, Landroid/widget/ImageButton;-><init>(Landroid/content/Context;)V
+
+    .line 326
+    invoke-virtual {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getDrawable(I)Landroid/graphics/drawable/Drawable;
+
+    move-result-object p1
+
+    .line 327
+    if-eqz p1, :cond_0
+
+    .line 328
+    invoke-virtual {p1}, Landroid/graphics/drawable/Drawable;->mutate()Landroid/graphics/drawable/Drawable;
+
+    move-result-object p1
+
+    .line 329
+    invoke-virtual {p1, p4}, Landroid/graphics/drawable/Drawable;->setTint(I)V
+
+    .line 330
+    invoke-virtual {p2, p1}, Landroid/widget/ImageButton;->setImageDrawable(Landroid/graphics/drawable/Drawable;)V
+
+    .line 332
+    :cond_0
+    sget-object p1, Landroid/widget/ImageView$ScaleType;->CENTER_INSIDE:Landroid/widget/ImageView$ScaleType;
+
+    invoke-virtual {p2, p1}, Landroid/widget/ImageButton;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+
+    .line 333
+    const/16 p1, 0x9
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result p4
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v0
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result p1
+
+    invoke-virtual {p2, p4, v0, v1, p1}, Landroid/widget/ImageButton;->setPadding(IIII)V
+
+    .line 334
+    iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
+
+    div-int/lit8 p4, p5, 0x2
+
+    invoke-direct {p0, p1, p4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object p1
+
+    invoke-virtual {p2, p1}, Landroid/widget/ImageButton;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    .line 335
+    invoke-virtual {p2, p3}, Landroid/widget/ImageButton;->setContentDescription(Ljava/lang/CharSequence;)V
+
+    .line 336
+    new-instance p1, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {p1, p5, p5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {p2, p1}, Landroid/widget/ImageButton;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 337
+    invoke-virtual {p2, p6}, Landroid/widget/ImageButton;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    .line 338
+    return-object p2
+
+    .line 340
+    :cond_1
+    new-instance p1, Landroid/widget/TextView;
+
+    invoke-direct {p1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 341
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 342
+    invoke-virtual {p1, p4}, Landroid/widget/TextView;->setTextColor(I)V
+
+    .line 343
+    const/high16 p2, 0x41800000    # 16.0f
+
+    const/4 p4, 0x2
+
+    invoke-virtual {p1, p4, p2}, Landroid/widget/TextView;->setTextSize(IF)V
+
+    .line 344
+    const/16 p2, 0x11
+
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setGravity(I)V
+
+    .line 345
+    iget p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
+
+    div-int/lit8 p4, p5, 0x2
+
+    invoke-direct {p0, p2, p4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
+
+    move-result-object p2
+
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setBackground(Landroid/graphics/drawable/Drawable;)V
+
+    .line 346
+    invoke-virtual {p1, p3}, Landroid/widget/TextView;->setContentDescription(Ljava/lang/CharSequence;)V
+
+    .line 347
+    const/4 p2, 0x1
+
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setClickable(Z)V
+
+    .line 348
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setFocusable(Z)V
+
+    .line 349
+    new-instance p2, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {p2, p5, p5}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    invoke-virtual {p1, p2}, Landroid/widget/TextView;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 350
+    invoke-virtual {p1, p6}, Landroid/widget/TextView;->setOnClickListener(Landroid/view/View$OnClickListener;)V
+
+    .line 351
+    return-object p1
+.end method
+
+.method public static buildQuickPanelRow(Landroid/content/Context;)Landroid/view/View;
+    .locals 10
+
+    .line 70
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
@@ -563,7 +518,7 @@
 
     iget v0, v0, Landroid/util/DisplayMetrics;->density:F
 
-    .line 67
+    .line 71
     const/high16 v1, 0x41800000    # 16.0f
 
     mul-float/2addr v1, v0
@@ -572,7 +527,7 @@
 
     move-result v2
 
-    .line 68
+    .line 72
     const/high16 v3, 0x41200000    # 10.0f
 
     mul-float/2addr v3, v0
@@ -581,25 +536,25 @@
 
     move-result v3
 
-    .line 69
+    .line 73
     new-instance v4, Landroid/widget/LinearLayout;
 
     invoke-direct {v4, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 70
+    .line 74
     const/4 v5, 0x0
 
     invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 71
+    .line 75
     const/16 v6, 0x10
 
     invoke-virtual {v4, v6}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    .line 72
+    .line 76
     invoke-virtual {v4, v2, v3, v2, v3}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
-    .line 73
+    .line 77
     const/high16 v2, 0x42500000    # 52.0f
 
     mul-float/2addr v2, v0
@@ -610,12 +565,12 @@
 
     invoke-virtual {v4, v2}, Landroid/widget/LinearLayout;->setMinimumHeight(I)V
 
-    .line 74
+    .line 78
     new-instance v2, Landroid/graphics/drawable/GradientDrawable;
 
     invoke-direct {v2}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
 
-    .line 75
+    .line 79
     const-string v3, "system_surface_container_dark"
 
     const v6, -0xe0ddd7
@@ -626,7 +581,7 @@
 
     invoke-virtual {v2, v3}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    .line 76
+    .line 80
     invoke-static {v1}, Ljava/lang/Math;->round(F)I
 
     move-result v1
@@ -635,10 +590,10 @@
 
     invoke-virtual {v2, v1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
 
-    .line 77
+    .line 81
     invoke-virtual {v4, v2}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    .line 78
+    .line 82
     new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
 
     const/4 v2, -0x1
@@ -647,7 +602,7 @@
 
     invoke-direct {v1, v2, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
 
-    .line 80
+    .line 84
     const/high16 v2, 0x41000000    # 8.0f
 
     mul-float/2addr v2, v0
@@ -658,20 +613,20 @@
 
     iput v2, v1, Landroid/widget/LinearLayout$LayoutParams;->topMargin:I
 
-    .line 81
+    .line 85
     invoke-virtual {v4, v1}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
 
-    .line 83
+    .line 87
     new-instance v1, Landroid/widget/TextView;
 
     invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 84
-    const-string v2, "3D LUTs (.cube)"
+    .line 88
+    const-string v2, "Custom looks"
 
     invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 85
+    .line 89
     const-string v2, "system_on_surface_dark"
 
     const v6, -0x1c1d1a
@@ -682,33 +637,47 @@
 
     invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 86
-    const/high16 v2, 0x41600000    # 14.0f
+    .line 90
+    const/4 v2, 0x2
 
-    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setTextSize(F)V
+    const/high16 v6, 0x41600000    # 14.0f
 
-    .line 87
-    new-instance v6, Landroid/widget/LinearLayout$LayoutParams;
+    invoke-virtual {v1, v2, v6}, Landroid/widget/TextView;->setTextSize(IF)V
 
-    const/high16 v7, 0x3f800000    # 1.0f
+    .line 91
+    const-string v7, "google_sans_text_medium"
 
-    invoke-direct {v6, v5, v3, v7}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    sget-object v8, Landroid/graphics/Typeface;->DEFAULT:Landroid/graphics/Typeface;
 
-    invoke-virtual {v4, v1, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    invoke-static {p0, v7, v8}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->resolveAppFont(Landroid/content/Context;Ljava/lang/String;Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
 
-    .line 89
+    move-result-object v7
+
+    .line 92
+    invoke-virtual {v1, v7}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+
+    .line 93
+    new-instance v8, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/high16 v9, 0x3f800000    # 1.0f
+
+    invoke-direct {v8, v5, v3, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+
+    invoke-virtual {v4, v1, v8}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 95
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getIdsSnapshot()[I
 
     move-result-object v1
 
     array-length v1, v1
 
-    .line 90
+    .line 96
     new-instance v3, Landroid/widget/TextView;
 
     invoke-direct {v3, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
 
-    .line 91
+    .line 97
     if-lez v1, :cond_0
 
     new-instance v5, Ljava/lang/StringBuilder;
@@ -732,12 +701,12 @@
     goto :goto_0
 
     :cond_0
-    const-string v1, "Import"
+    const-string v1, "Add look"
 
     :goto_0
     invoke-virtual {v3, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 92
+    .line 98
     const-string v1, "system_on_primary_container_dark"
 
     const v5, -0xf9d191
@@ -748,28 +717,30 @@
 
     invoke-virtual {v3, v1}, Landroid/widget/TextView;->setTextColor(I)V
 
-    .line 93
+    .line 99
     const/high16 v1, 0x41400000    # 12.0f
 
-    invoke-virtual {v3, v1}, Landroid/widget/TextView;->setTextSize(F)V
+    invoke-virtual {v3, v2, v1}, Landroid/widget/TextView;->setTextSize(IF)V
 
-    .line 94
-    sget-object v1, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
+    .line 100
+    invoke-virtual {v3, v7}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
 
-    invoke-virtual {v3, v1}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
+    .line 101
+    mul-float/2addr v6, v0
 
-    .line 95
+    invoke-static {v6}, Ljava/lang/Math;->round(F)I
+
+    move-result v1
+
+    const/high16 v2, 0x40c00000    # 6.0f
+
     mul-float/2addr v2, v0
 
     invoke-static {v2}, Ljava/lang/Math;->round(F)I
 
-    move-result v1
+    move-result v5
 
-    const/high16 v5, 0x40c00000    # 6.0f
-
-    mul-float/2addr v5, v0
-
-    invoke-static {v5}, Ljava/lang/Math;->round(F)I
+    invoke-static {v6}, Ljava/lang/Math;->round(F)I
 
     move-result v6
 
@@ -777,18 +748,14 @@
 
     move-result v2
 
-    invoke-static {v5}, Ljava/lang/Math;->round(F)I
+    invoke-virtual {v3, v1, v5, v6, v2}, Landroid/widget/TextView;->setPadding(IIII)V
 
-    move-result v5
-
-    invoke-virtual {v3, v1, v6, v2, v5}, Landroid/widget/TextView;->setPadding(IIII)V
-
-    .line 96
+    .line 102
     new-instance v1, Landroid/graphics/drawable/GradientDrawable;
 
     invoke-direct {v1}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
 
-    .line 97
+    .line 103
     const-string v2, "system_primary_container_dark"
 
     const v5, -0x573806
@@ -799,7 +766,7 @@
 
     invoke-virtual {v1, v2}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    .line 98
+    .line 104
     const/high16 v2, 0x41900000    # 18.0f
 
     mul-float/2addr v0, v2
@@ -812,74 +779,74 @@
 
     invoke-virtual {v1, v0}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
 
-    .line 99
+    .line 105
     invoke-virtual {v3, v1}, Landroid/widget/TextView;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    .line 100
+    .line 106
     invoke-virtual {v4, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 102
+    .line 108
     new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;
 
     invoke-direct {v0, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;-><init>(Landroid/content/Context;)V
 
     invoke-virtual {v4, v0}, Landroid/widget/LinearLayout;->setOnClickListener(Landroid/view/View$OnClickListener;)V
 
-    .line 108
+    .line 114
     return-object v4
 .end method
 
 .method private buildSettingsRow(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;ZZ)Landroid/view/View;
-    .locals 11
+    .locals 15
 
-    .line 449
-    new-instance v0, Landroid/widget/LinearLayout;
+    .line 453
+    move-object/from16 v7, p1
 
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    new-instance v8, Landroid/widget/LinearLayout;
 
-    .line 450
-    const/4 v1, 0x0
-
-    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
-
-    .line 451
-    const/16 v2, 0x10
-
-    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->setGravity(I)V
-
-    .line 452
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v3
-
-    const/16 v4, 0xe
-
-    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    const/16 v6, 0xc
-
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v7
-
-    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v4
-
-    invoke-virtual {v0, v3, v5, v7, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+    invoke-direct {v8, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
     .line 454
-    const/16 v3, 0x18
+    const/4 v6, 0x0
+
+    invoke-virtual {v8, v6}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    .line 455
+    const/16 v1, 0x10
+
+    invoke-virtual {v8, v1}, Landroid/widget/LinearLayout;->setGravity(I)V
+
+    .line 456
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    const/16 v3, 0xe
 
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    move-result v3
+    move-result v4
 
-    int-to-float v3, v3
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    .line 455
+    move-result v5
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v9
+
+    invoke-virtual {v8, v2, v4, v5, v9}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    .line 458
+    const/16 v2, 0x18
+
+    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    int-to-float v2, v2
+
+    .line 459
     const/4 v4, 0x4
 
     invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
@@ -888,298 +855,356 @@
 
     int-to-float v5, v5
 
-    .line 456
+    .line 460
     if-eqz p2, :cond_0
 
-    move p2, v3
+    move v9, v2
 
     goto :goto_0
 
     :cond_0
-    move p2, v5
+    move v9, v5
 
-    .line 457
+    .line 461
     :goto_0
     if-eqz p3, :cond_1
 
     goto :goto_1
 
     :cond_1
-    move v3, v5
+    move v2, v5
 
-    .line 458
+    .line 462
     :goto_1
     new-instance v5, Landroid/graphics/drawable/GradientDrawable;
 
     invoke-direct {v5}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
 
-    .line 459
-    iget v7, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mCardColor:I
-
-    invoke-virtual {v5, v7}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
-
-    .line 460
-    const/16 v7, 0x8
-
-    new-array v7, v7, [F
-
-    aput p2, v7, v1
-
-    const/4 v8, 0x1
-
-    aput p2, v7, v8
-
-    const/4 v9, 0x2
-
-    aput p2, v7, v9
-
-    const/4 v10, 0x3
-
-    aput p2, v7, v10
-
-    aput v3, v7, v4
-
-    const/4 p2, 0x5
-
-    aput v3, v7, p2
-
-    const/4 p2, 0x6
-
-    aput v3, v7, p2
-
-    const/4 p2, 0x7
-
-    aput v3, v7, p2
-
-    invoke-virtual {v5, v7}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadii([F)V
-
-    .line 461
-    invoke-virtual {v0, v5}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
     .line 463
-    new-instance p2, Landroid/widget/LinearLayout$LayoutParams;
+    iget v10, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mCardColor:I
 
-    const/4 v3, -0x1
+    invoke-virtual {v5, v10}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    const/4 v4, -0x2
+    .line 464
+    const/16 v10, 0x8
 
-    invoke-direct {p2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    new-array v11, v10, [F
+
+    aput v9, v11, v6
+
+    const/4 v12, 0x1
+
+    aput v9, v11, v12
+
+    const/4 v13, 0x2
+
+    aput v9, v11, v13
+
+    const/4 v14, 0x3
+
+    aput v9, v11, v14
+
+    aput v2, v11, v4
+
+    const/4 v4, 0x5
+
+    aput v2, v11, v4
+
+    const/4 v4, 0x6
+
+    aput v2, v11, v4
+
+    const/4 v4, 0x7
+
+    aput v2, v11, v4
+
+    invoke-virtual {v5, v11}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadii([F)V
 
     .line 465
-    if-nez p3, :cond_2
+    invoke-virtual {v8, v5}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    invoke-direct {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 467
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
 
-    move-result p3
+    const/4 v4, -0x1
 
-    iput p3, p2, Landroid/widget/LinearLayout$LayoutParams;->bottomMargin:I
+    const/4 v9, -0x2
 
-    .line 466
-    :cond_2
-    invoke-virtual {v0, p2}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 468
-    new-instance p2, Landroid/widget/ImageView;
-
-    invoke-direct {p2, p0}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
+    invoke-direct {v2, v4, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
 
     .line 469
-    sget-object p3, Landroid/widget/ImageView$ScaleType;->CENTER_CROP:Landroid/widget/ImageView$ScaleType;
+    if-nez p3, :cond_2
 
-    invoke-virtual {p2, p3}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+    invoke-direct {p0, v13}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
+
+    iput v4, v2, Landroid/widget/LinearLayout$LayoutParams;->bottomMargin:I
 
     .line 470
-    iget p3, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->accentRgb:I
+    :cond_2
+    invoke-virtual {v8, v2}, Landroid/widget/LinearLayout;->setLayoutParams(Landroid/view/ViewGroup$LayoutParams;)V
 
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 472
+    new-instance v2, Landroid/widget/ImageView;
+
+    invoke-direct {v2, p0}, Landroid/widget/ImageView;-><init>(Landroid/content/Context;)V
+
+    .line 473
+    sget-object v4, Landroid/widget/ImageView$ScaleType;->CENTER_CROP:Landroid/widget/ImageView$ScaleType;
+
+    invoke-virtual {v2, v4}, Landroid/widget/ImageView;->setScaleType(Landroid/widget/ImageView$ScaleType;)V
+
+    .line 474
+    iget v4, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->accentRgb:I
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    invoke-direct {p0, p3, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
+    invoke-direct {p0, v4, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
 
-    move-result-object p3
+    move-result-object v3
 
-    invoke-virtual {p2, p3}, Landroid/widget/ImageView;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    invoke-virtual {v2, v3}, Landroid/widget/ImageView;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    .line 471
-    invoke-virtual {p2, v8}, Landroid/widget/ImageView;->setClipToOutline(Z)V
+    .line 475
+    invoke-virtual {v2, v12}, Landroid/widget/ImageView;->setClipToOutline(Z)V
 
-    .line 472
-    new-instance p3, Landroid/widget/LinearLayout$LayoutParams;
+    .line 476
+    new-instance v3, Landroid/widget/LinearLayout$LayoutParams;
 
-    const/16 v3, 0x2e
+    const/16 v4, 0x2c
 
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v5
 
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
+
+    invoke-direct {v3, v5, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    .line 477
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    iput v1, v3, Landroid/widget/LinearLayout$LayoutParams;->rightMargin:I
+
+    .line 478
+    invoke-virtual {v8, v2, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 479
+    invoke-direct {p0, v2, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->loadThumbnailAsync(Landroid/widget/ImageView;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 481
+    new-instance v11, Landroid/widget/LinearLayout;
+
+    invoke-direct {v11, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    .line 482
+    invoke-virtual {v11, v12}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    .line 483
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 484
+    iget-object v2, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 485
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontTitleMedium:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.PreferenceTitle"
+
+    const/high16 v3, 0x41800000    # 16.0f
+
+    move-object v0, p0
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 486
+    invoke-virtual {v11, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 488
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 489
+    const-string v2, "Available in Camera Looks & photos"
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 490
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontBody:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.PreferenceSummary"
+
+    const/high16 v3, 0x41600000    # 14.0f
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 491
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {v2, v9, v9}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    .line 493
+    invoke-direct {p0, v13}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    invoke-direct {p3, v5, v3}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+    iput v3, v2, Landroid/widget/LinearLayout$LayoutParams;->topMargin:I
 
-    .line 473
-    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 494
+    invoke-virtual {v11, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    move-result v2
+    .line 495
+    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
 
-    iput v2, p3, Landroid/widget/LinearLayout$LayoutParams;->rightMargin:I
+    const/high16 v2, 0x3f800000    # 1.0f
 
-    .line 474
-    invoke-virtual {v0, p2, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    invoke-direct {v1, v6, v9, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
 
-    .line 475
-    invoke-direct {p0, p2, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->loadThumbnailAsync(Landroid/widget/ImageView;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-virtual {v8, v11, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    .line 477
-    new-instance p2, Landroid/widget/LinearLayout;
+    .line 497
+    iget-object v1, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
-    invoke-direct {p2, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-
-    .line 478
-    invoke-virtual {p2, v8}, Landroid/widget/LinearLayout;->setOrientation(I)V
-
-    .line 479
-    new-instance p3, Landroid/widget/TextView;
-
-    invoke-direct {p3, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 480
-    iget-object v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
-
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 481
-    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
-
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 482
-    const/high16 v2, 0x41880000    # 17.0f
-
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 483
-    invoke-virtual {p2, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    .line 485
-    new-instance p3, Landroid/widget/TextView;
-
-    invoke-direct {p3, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 486
     new-instance v2, Ljava/lang/StringBuilder;
 
     invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
 
-    iget v3, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
-
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    move-result-object v2
-
-    const-string v3, "\u00d7"
+    const-string v3, "Rename "
 
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v2
 
-    iget v5, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    invoke-virtual {v2, v5}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v1
 
-    move-result-object v2
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
+
+    .line 499
+    const/16 v9, 0x28
+
+    invoke-direct {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v5
+
+    new-instance v6, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
+
+    invoke-direct {v6, p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 497
+    const-string v1, "gs_edit_fill1rond100_vd_theme_24"
+
+    const-string v2, "\u270e"
+
+    invoke-direct/range {v0 .. v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildCircleIconButton(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILandroid/view/View$OnClickListener;)Landroid/view/View;
+
+    move-result-object v1
+
+    .line 506
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+
+    invoke-direct {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    invoke-direct {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
+
+    invoke-direct {v2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    .line 507
+    const/16 v3, 0xa
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    iput v3, v2, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
+
+    .line 508
+    invoke-direct {p0, v10}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    iput v3, v2, Landroid/widget/LinearLayout$LayoutParams;->rightMargin:I
+
+    .line 509
+    invoke-virtual {v8, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 511
+    iget-object v1, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
+
+    new-instance v2, Ljava/lang/StringBuilder;
+
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v3, "Remove "
 
     invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v2
 
-    iget v3, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+    move-result-object v1
 
-    move-result-object v2
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
 
-    const-string v3, " \u00b7 .cube LUT"
+    move-result-object v3
 
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
 
-    move-result-object v2
+    .line 513
+    invoke-direct {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+    move-result v5
 
-    move-result-object v2
+    new-instance v6, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;
 
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+    invoke-direct {v6, p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 487
-    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
+    .line 511
+    const-string v1, "gs_delete_vd_theme_24"
 
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setTextColor(I)V
+    const-string v2, "\u2715"
 
-    .line 488
-    const/high16 v2, 0x41500000    # 13.0f
+    invoke-direct/range {v0 .. v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildCircleIconButton(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILandroid/view/View$OnClickListener;)Landroid/view/View;
 
-    invoke-virtual {p3, v2}, Landroid/widget/TextView;->setTextSize(F)V
+    move-result-object v0
 
-    .line 489
-    invoke-virtual {p2, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    .line 520
+    invoke-virtual {v8, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 490
-    new-instance p3, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/high16 v2, 0x3f800000    # 1.0f
-
-    invoke-direct {p3, v1, v4, v2}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
-
-    invoke-virtual {v0, p2, p3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 492
-    invoke-direct {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildDeleteButton(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)Landroid/view/View;
-
-    move-result-object p1
-
-    invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    .line 493
-    return-object v0
-.end method
-
-.method private commitParsedAsync(Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)V
-    .locals 2
-
-    .line 381
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    const/4 v1, 0x0
-
-    invoke-virtual {v0, v1}, Landroid/widget/Button;->setEnabled(Z)V
-
-    .line 382
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    const-string v1, "Rendering Looks previews..."
-
-    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 383
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mExecutor:Ljava/util/concurrent/ExecutorService;
-
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;
-
-    invoke-direct {v1, p0, p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)V
-
-    invoke-interface {v0, v1}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
-
-    .line 411
-    return-void
+    .line 522
+    return-object v8
 .end method
 
 .method private confirmDelete(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
-    .locals 3
+    .locals 4
 
-    .line 559
+    .line 573
     new-instance v0, Landroid/app/AlertDialog$Builder;
 
     invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dialogTheme()I
@@ -1188,19 +1213,19 @@
 
     invoke-direct {v0, p0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;I)V
 
-    new-instance v1, Ljava/lang/StringBuilder;
+    iget-object v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
-    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+    new-instance v2, Ljava/lang/StringBuilder;
 
-    const-string v2, "Delete \""
+    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
 
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    const-string v3, "Remove \""
 
-    move-result-object v1
+    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
-    iget-object v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
+    move-result-object v2
 
-    invoke-virtual {v1, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+    invoke-virtual {v2, v1}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
     move-result-object v1
 
@@ -1214,23 +1239,30 @@
 
     move-result-object v1
 
-    .line 560
+    .line 574
     invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v0
 
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$11;
+    .line 575
+    const-string v1, "This look will be removed from Camera Looks."
 
-    invoke-direct {v1, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$11;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
-    .line 561
-    const-string p1, "Delete"
+    move-result-object v0
+
+    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;
+
+    invoke-direct {v1, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$9;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 576
+    const-string p1, "Remove"
 
     invoke-virtual {v0, p1, v1}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p1
 
-    .line 569
+    .line 584
     const-string v0, "Cancel"
 
     const/4 v1, 0x0
@@ -1239,17 +1271,51 @@
 
     move-result-object p1
 
-    .line 570
+    .line 585
     invoke-virtual {p1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
-    .line 571
+    .line 586
     return-void
 .end method
 
 .method private dialogTheme()I
-    .locals 2
+    .locals 4
 
-    .line 574
+    .line 590
+    :try_start_0
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v0
+
+    const-string v1, "Theme.DeviceDefault.AlertDialog.SettingsLib.Expressive"
+
+    const-string v2, "style"
+
+    .line 591
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getPackageName()Ljava/lang/String;
+
+    move-result-object v3
+
+    .line 590
+    invoke-virtual {v0, v1, v2, v3}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 592
+    if-eqz v0, :cond_0
+
+    return v0
+
+    .line 593
+    :catchall_0
+    move-exception v0
+
+    :cond_0
+    nop
+
+    .line 594
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
@@ -1264,28 +1330,28 @@
 
     const/16 v1, 0x20
 
-    if-ne v0, v1, :cond_0
+    if-ne v0, v1, :cond_1
 
     const/4 v0, 0x1
 
     goto :goto_0
 
-    :cond_0
+    :cond_1
     const/4 v0, 0x0
 
-    .line 576
+    .line 596
     :goto_0
-    if-eqz v0, :cond_1
+    if-eqz v0, :cond_2
 
     const v0, 0x10302d1
 
     goto :goto_1
 
-    .line 577
-    :cond_1
+    .line 597
+    :cond_2
     const v0, 0x10302d2
 
-    .line 576
+    .line 596
     :goto_1
     return v0
 .end method
@@ -1293,7 +1359,7 @@
 .method private dp(I)I
     .locals 1
 
-    .line 588
+    .line 608
     int-to-float p1, p1
 
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
@@ -1315,10 +1381,10 @@
     return p1
 .end method
 
-.method private initThemePalette()V
+.method private initThemeTokens()V
     .locals 6
 
-    .line 132
+    .line 145
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
@@ -1342,11 +1408,11 @@
     :cond_0
     const/4 v0, 0x0
 
-    .line 134
+    .line 147
     :goto_0
     nop
 
-    .line 137
+    .line 150
     if-eqz v0, :cond_1
 
     const-string v1, "system_surface_container_dark"
@@ -1356,7 +1422,7 @@
     :cond_1
     const-string v1, "system_surface_container_light"
 
-    .line 138
+    .line 151
     :goto_1
     if-eqz v0, :cond_2
 
@@ -1367,7 +1433,7 @@
     :cond_2
     const v2, -0xc1209
 
-    .line 134
+    .line 147
     :goto_2
     const-string v3, "settingslib_materialColorSurfaceContainer"
 
@@ -1377,10 +1443,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceColor:I
 
-    .line 139
+    .line 152
     nop
 
-    .line 142
+    .line 155
     if-eqz v0, :cond_3
 
     const-string v1, "system_surface_bright_dark"
@@ -1390,7 +1456,7 @@
     :cond_3
     const-string v1, "system_surface_bright_light"
 
-    .line 143
+    .line 156
     :goto_3
     if-eqz v0, :cond_4
 
@@ -1401,7 +1467,7 @@
     :cond_4
     const/4 v2, -0x1
 
-    .line 139
+    .line 152
     :goto_4
     const-string v3, "settingslib_materialColorSurfaceBright"
 
@@ -1411,10 +1477,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mCardColor:I
 
-    .line 144
+    .line 157
     nop
 
-    .line 147
+    .line 160
     if-eqz v0, :cond_5
 
     const-string v1, "system_surface_container_highest_dark"
@@ -1424,7 +1490,7 @@
     :cond_5
     const-string v1, "system_surface_container_highest_light"
 
-    .line 148
+    .line 161
     :goto_5
     const v2, -0x191f17
 
@@ -1437,7 +1503,7 @@
     :cond_6
     move v3, v2
 
-    .line 144
+    .line 157
     :goto_6
     const-string v4, "settingslib_materialColorSurfaceContainerHighest"
 
@@ -1447,10 +1513,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceHighColor:I
 
-    .line 149
+    .line 162
     nop
 
-    .line 152
+    .line 165
     if-eqz v0, :cond_7
 
     const-string v1, "system_primary_dark"
@@ -1460,7 +1526,7 @@
     :cond_7
     const-string v1, "system_primary_light"
 
-    .line 153
+    .line 166
     :goto_7
     if-eqz v0, :cond_8
 
@@ -1471,7 +1537,7 @@
     :cond_8
     const v3, -0x98af5c
 
-    .line 149
+    .line 162
     :goto_8
     const-string v4, "settingslib_materialColorPrimary"
 
@@ -1481,10 +1547,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryColor:I
 
-    .line 154
+    .line 167
     nop
 
-    .line 157
+    .line 170
     if-eqz v0, :cond_9
 
     const-string v1, "system_primary_container_dark"
@@ -1494,7 +1560,7 @@
     :cond_9
     const-string v1, "system_primary_container_light"
 
-    .line 158
+    .line 171
     :goto_9
     const v3, -0x152201
 
@@ -1507,7 +1573,7 @@
     :cond_a
     move v4, v3
 
-    .line 154
+    .line 167
     :goto_a
     const-string v5, "settingslib_materialColorPrimaryContainer"
 
@@ -1517,10 +1583,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryContainerColor:I
 
-    .line 159
+    .line 172
     nop
 
-    .line 162
+    .line 175
     if-eqz v0, :cond_b
 
     const-string v1, "system_on_primary_container_dark"
@@ -1530,7 +1596,7 @@
     :cond_b
     const-string v1, "system_on_primary_container_light"
 
-    .line 163
+    .line 176
     :goto_b
     if-eqz v0, :cond_c
 
@@ -1539,7 +1605,7 @@
     :cond_c
     const v3, -0xdeffa3
 
-    .line 159
+    .line 172
     :goto_c
     const-string v4, "settingslib_materialColorOnPrimaryContainer"
 
@@ -1549,10 +1615,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnPrimaryContainerColor:I
 
-    .line 164
+    .line 177
     nop
 
-    .line 167
+    .line 180
     if-eqz v0, :cond_d
 
     const-string v1, "system_on_surface_dark"
@@ -1562,7 +1628,7 @@
     :cond_d
     const-string v1, "system_on_surface_light"
 
-    .line 168
+    .line 181
     :goto_d
     if-eqz v0, :cond_e
 
@@ -1571,7 +1637,7 @@
     :cond_e
     const v2, -0xe2e4e0
 
-    .line 164
+    .line 177
     :goto_e
     const-string v3, "settingslib_materialColorOnSurface"
 
@@ -1581,10 +1647,10 @@
 
     iput v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
 
-    .line 169
+    .line 182
     nop
 
-    .line 172
+    .line 185
     if-eqz v0, :cond_f
 
     const-string v1, "system_on_surface_variant_dark"
@@ -1594,7 +1660,7 @@
     :cond_f
     const-string v1, "system_on_surface_variant_light"
 
-    .line 173
+    .line 186
     :goto_f
     if-eqz v0, :cond_10
 
@@ -1605,7 +1671,7 @@
     :cond_10
     const v0, -0xb6bab1
 
-    .line 169
+    .line 182
     :goto_10
     const-string v2, "settingslib_materialColorOnSurfaceVariant"
 
@@ -1615,19 +1681,52 @@
 
     iput v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
 
-    .line 174
+    .line 188
+    const-string v0, "google_sans"
+
+    sget-object v1, Landroid/graphics/Typeface;->DEFAULT:Landroid/graphics/Typeface;
+
+    invoke-static {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->resolveAppFont(Landroid/content/Context;Ljava/lang/String;Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontHeadline:Landroid/graphics/Typeface;
+
+    .line 189
+    const-string v0, "google_sans_text_medium"
+
+    sget-object v1, Landroid/graphics/Typeface;->DEFAULT:Landroid/graphics/Typeface;
+
+    invoke-static {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->resolveAppFont(Landroid/content/Context;Ljava/lang/String;Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontTitleMedium:Landroid/graphics/Typeface;
+
+    .line 190
+    const-string v0, "google_sans_text"
+
+    sget-object v1, Landroid/graphics/Typeface;->DEFAULT:Landroid/graphics/Typeface;
+
+    invoke-static {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->resolveAppFont(Landroid/content/Context;Ljava/lang/String;Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+
+    move-result-object v0
+
+    iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontBody:Landroid/graphics/Typeface;
+
+    .line 191
     return-void
 .end method
 
 .method public static launch(Landroid/content/Context;)V
     .locals 2
 
-    .line 57
+    .line 61
     if-nez p0, :cond_0
 
     return-void
 
-    .line 58
+    .line 62
     :cond_0
     new-instance v0, Landroid/content/Intent;
 
@@ -1635,217 +1734,213 @@
 
     invoke-direct {v0, p0, v1}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
 
-    .line 59
+    .line 63
     instance-of v1, p0, Landroid/app/Activity;
 
     if-nez v1, :cond_1
 
-    .line 60
+    .line 64
     const/high16 v1, 0x10000000
 
     invoke-virtual {v0, v1}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
 
-    .line 62
+    .line 66
     :cond_1
     invoke-virtual {p0, v0}, Landroid/content/Context;->startActivity(Landroid/content/Intent;)V
 
-    .line 63
+    .line 67
     return-void
 .end method
 
 .method private loadThumbnailAsync(Landroid/widget/ImageView;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
     .locals 2
 
-    .line 542
+    .line 526
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mExecutor:Ljava/util/concurrent/ExecutorService;
 
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;
+    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;
 
-    invoke-direct {v1, p0, p2, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Landroid/widget/ImageView;)V
+    invoke-direct {v1, p0, p2, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Landroid/widget/ImageView;)V
 
     invoke-interface {v0, v1}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
 
-    .line 556
+    .line 540
     return-void
 .end method
 
 .method private makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
     .locals 1
 
-    .line 581
+    .line 601
     new-instance v0, Landroid/graphics/drawable/GradientDrawable;
 
     invoke-direct {v0}, Landroid/graphics/drawable/GradientDrawable;-><init>()V
 
-    .line 582
+    .line 602
     invoke-virtual {v0, p1}, Landroid/graphics/drawable/GradientDrawable;->setColor(I)V
 
-    .line 583
+    .line 603
     int-to-float p1, p2
 
     invoke-virtual {v0, p1}, Landroid/graphics/drawable/GradientDrawable;->setCornerRadius(F)V
 
-    .line 584
+    .line 604
     return-object v0
 .end method
 
-.method private openCubePicker()V
+.method private openLookPicker()V
     .locals 2
 
-    .line 308
+    .line 361
     new-instance v0, Landroid/content/Intent;
 
     const-string v1, "android.intent.action.OPEN_DOCUMENT"
 
     invoke-direct {v0, v1}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
 
-    .line 309
+    .line 362
     const-string v1, "android.intent.category.OPENABLE"
 
     invoke-virtual {v0, v1}, Landroid/content/Intent;->addCategory(Ljava/lang/String;)Landroid/content/Intent;
 
-    .line 310
+    .line 363
     const-string v1, "*/*"
 
     invoke-virtual {v0, v1}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
 
-    .line 311
+    .line 364
     const/16 v1, 0x100b
 
     invoke-virtual {p0, v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->startActivityForResult(Landroid/content/Intent;I)V
 
-    .line 312
+    .line 365
     return-void
 .end method
 
-.method private promptNameAndCommit(Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;)V
-    .locals 7
+.method private promptRename(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    .locals 5
 
-    .line 352
-    iget-object v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
+    .line 543
+    new-instance v0, Landroid/widget/LinearLayout;
 
-    if-eqz v0, :cond_0
+    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    iget-object v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
+    .line 544
+    const/4 v1, 0x1
 
-    invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    move-result v0
+    .line 545
+    const/16 v1, 0x18
 
-    if-nez v0, :cond_0
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    .line 353
-    iget-object v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
+    move-result v2
 
-    goto :goto_0
-
-    :cond_0
-    const-string v0, "Custom LUT"
-
-    .line 354
-    :goto_0
-    new-instance v1, Landroid/widget/LinearLayout;
-
-    invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-
-    .line 355
-    const/4 v2, 0x1
-
-    invoke-virtual {v1, v2}, Landroid/widget/LinearLayout;->setOrientation(I)V
-
-    .line 356
-    const/16 v3, 0x18
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v4
-
-    const/16 v5, 0x8
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
+    const/16 v3, 0x8
 
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    const/4 v6, 0x4
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    move-result v1
 
-    move-result v6
+    const/4 v4, 0x4
 
-    invoke-virtual {v1, v4, v5, v3, v6}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    .line 358
-    new-instance v3, Landroid/widget/EditText;
+    move-result v4
 
-    invoke-direct {v3, p0}, Landroid/widget/EditText;-><init>(Landroid/content/Context;)V
+    invoke-virtual {v0, v2, v3, v1, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
-    .line 359
-    const/16 v4, 0x2001
+    .line 547
+    new-instance v1, Landroid/widget/EditText;
 
-    invoke-virtual {v3, v4}, Landroid/widget/EditText;->setInputType(I)V
+    invoke-direct {v1, p0}, Landroid/widget/EditText;-><init>(Landroid/content/Context;)V
 
-    .line 360
-    invoke-virtual {v3, v0}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
+    .line 548
+    const/16 v2, 0x2001
 
-    .line 361
-    invoke-virtual {v3, v2}, Landroid/widget/EditText;->setSelectAllOnFocus(Z)V
+    invoke-virtual {v1, v2}, Landroid/widget/EditText;->setInputType(I)V
 
-    .line 362
-    const/4 v2, 0x0
+    .line 549
+    iget-object v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
-    invoke-virtual {v0}, Ljava/lang/String;->length()I
+    invoke-virtual {v1, v2}, Landroid/widget/EditText;->setText(Ljava/lang/CharSequence;)V
 
-    move-result v0
+    .line 550
+    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
 
-    invoke-virtual {v3, v2, v0}, Landroid/widget/EditText;->setSelection(II)V
+    invoke-virtual {v1, v2}, Landroid/widget/EditText;->setTextColor(I)V
 
-    .line 363
-    invoke-virtual {v1, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    .line 551
+    iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontBody:Landroid/graphics/Typeface;
 
-    .line 365
-    new-instance v0, Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v1, v2}, Landroid/widget/EditText;->setTypeface(Landroid/graphics/Typeface;)V
 
-    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dialogTheme()I
+    .line 552
+    const/4 v2, 0x2
+
+    const/high16 v3, 0x41800000    # 16.0f
+
+    invoke-virtual {v1, v2, v3}, Landroid/widget/EditText;->setTextSize(IF)V
+
+    .line 553
+    iget-object v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
+
+    invoke-virtual {v2}, Ljava/lang/String;->length()I
 
     move-result v2
 
-    invoke-direct {v0, p0, v2}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;I)V
+    const/4 v3, 0x0
 
-    .line 366
-    const-string v2, "Name this LUT"
+    invoke-virtual {v1, v3, v2}, Landroid/widget/EditText;->setSelection(II)V
 
-    invoke-virtual {v0, v2}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    .line 554
+    invoke-virtual {v0, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 556
+    new-instance v2, Landroid/app/AlertDialog$Builder;
+
+    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dialogTheme()I
+
+    move-result v3
+
+    invoke-direct {v2, p0, v3}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;I)V
+
+    .line 557
+    const-string v3, "Rename look"
+
+    invoke-virtual {v2, v3}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    move-result-object v2
+
+    .line 558
+    const-string v3, "This name is shown in Camera Looks."
+
+    invoke-virtual {v2, v3}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+
+    move-result-object v2
+
+    .line 559
+    invoke-virtual {v2, v0}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v0
 
-    .line 367
-    const-string v2, "This name will be shown in Camera Looks and Looks previews."
+    new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$8;
 
-    invoke-virtual {v0, v2}, Landroid/app/AlertDialog$Builder;->setMessage(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
+    invoke-direct {v2, p0, p1, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$8;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Landroid/widget/EditText;)V
 
-    move-result-object v0
+    .line 560
+    const-string p1, "Save"
 
-    .line 368
-    invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setView(Landroid/view/View;)Landroid/app/AlertDialog$Builder;
-
-    move-result-object v0
-
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;
-
-    invoke-direct {v1, p0, v3, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/widget/EditText;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;)V
-
-    .line 369
-    const-string p1, "Add"
-
-    invoke-virtual {v0, p1, v1}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
+    invoke-virtual {v0, p1, v2}, Landroid/app/AlertDialog$Builder;->setPositiveButton(Ljava/lang/CharSequence;Landroid/content/DialogInterface$OnClickListener;)Landroid/app/AlertDialog$Builder;
 
     move-result-object p1
 
-    .line 376
+    .line 568
     const-string v0, "Cancel"
 
     const/4 v1, 0x0
@@ -1854,127 +1949,92 @@
 
     move-result-object p1
 
-    .line 377
+    .line 569
     invoke-virtual {p1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
-    .line 378
+    .line 570
     return-void
 .end method
 
 .method private refreshUi()V
-    .locals 9
+    .locals 10
 
-    .line 422
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    .line 415
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
 
-    invoke-virtual {v0}, Landroid/widget/LinearLayout;->removeAllViews()V
+    invoke-virtual {v1}, Landroid/widget/LinearLayout;->removeAllViews()V
 
-    .line 423
+    .line 416
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getEntriesSnapshot()Ljava/util/List;
 
-    move-result-object v0
+    move-result-object v1
 
-    .line 425
-    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
+    .line 418
+    iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
 
-    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
-
-    move-result v2
-
-    const/16 v3, 0x14
-
-    if-eqz v2, :cond_0
-
-    .line 426
-    const-string v2, "Imported LUTs"
-
-    goto :goto_0
-
-    .line 427
-    :cond_0
-    new-instance v2, Ljava/lang/StringBuilder;
-
-    invoke-direct {v2}, Ljava/lang/StringBuilder;-><init>()V
-
-    const-string v4, "Imported LUTs \u00b7 "
-
-    invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v2
-
-    invoke-interface {v0}, Ljava/util/List;->size()I
-
-    move-result v4
-
-    invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    move-result-object v2
-
-    const-string v4, " of "
-
-    invoke-virtual {v2, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
-
-    move-result-object v2
-
-    invoke-virtual {v2, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
-
-    move-result-object v2
-
-    invoke-virtual {v2}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
-
-    move-result-object v2
-
-    .line 425
-    :goto_0
-    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 429
-    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
-
-    move-result v1
-
-    if-eqz v1, :cond_1
-
-    .line 430
-    new-instance v0, Landroid/widget/TextView;
-
-    invoke-direct {v0, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 431
-    const-string v1, "No .cube 3D LUTs imported yet.\n\nTap + Import to add a .cube file. Imported LUTs appear in Camera Looks without overriding your current look."
-
-    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 434
-    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
-
-    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 435
-    const/high16 v1, 0x41600000    # 14.0f
-
-    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 436
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v1
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v2
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v4
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-interface {v1}, Ljava/util/List;->isEmpty()Z
 
     move-result v3
 
-    invoke-virtual {v0, v1, v2, v4, v3}, Landroid/widget/TextView;->setPadding(IIII)V
+    if-eqz v3, :cond_0
 
-    .line 437
+    .line 419
+    const-string v3, "Saved looks"
+
+    goto :goto_0
+
+    .line 420
+    :cond_0
+    invoke-interface {v1}, Ljava/util/List;->size()I
+
+    move-result v3
+
+    new-instance v4, Ljava/lang/StringBuilder;
+
+    invoke-direct {v4}, Ljava/lang/StringBuilder;-><init>()V
+
+    const-string v5, "Saved looks \u00b7 "
+
+    invoke-virtual {v4, v5}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v4
+
+    invoke-virtual {v4, v3}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    const-string v4, " of 20"
+
+    invoke-virtual {v3, v4}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    move-result-object v3
+
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v3
+
+    .line 418
+    :goto_0
+    invoke-virtual {v2, v3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 422
+    invoke-interface {v1}, Ljava/util/List;->isEmpty()Z
+
+    move-result v2
+
+    const/4 v3, 0x1
+
+    if-eqz v2, :cond_1
+
+    .line 423
+    new-instance v6, Landroid/widget/LinearLayout;
+
+    invoke-direct {v6, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    .line 424
+    invoke-virtual {v6, v3}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    .line 425
     iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mCardColor:I
 
     const/16 v2, 0x18
@@ -1987,73 +2047,177 @@
 
     move-result-object v1
 
-    invoke-virtual {v0, v1}, Landroid/widget/TextView;->setBackground(Landroid/graphics/drawable/Drawable;)V
+    invoke-virtual {v6, v1}, Landroid/widget/LinearLayout;->setBackground(Landroid/graphics/drawable/Drawable;)V
 
-    .line 438
-    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    .line 426
+    const/16 v1, 0x14
 
-    invoke-virtual {v1, v0}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    .line 439
-    return-void
+    move-result v2
 
-    .line 442
-    :cond_1
-    invoke-interface {v0}, Ljava/util/List;->size()I
+    const/16 v3, 0x12
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
+
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v1
 
-    .line 443
-    const/4 v2, 0x0
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    move v3, v2
+    move-result v3
+
+    invoke-virtual {v6, v2, v4, v1, v3}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    .line 428
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 429
+    const-string v2, "No custom looks added yet"
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 430
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontTitleMedium:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.PreferenceTitle"
+
+    const/high16 v3, 0x41800000    # 16.0f
+
+    move-object v0, p0
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 431
+    invoke-virtual {v6, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 433
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 434
+    const-string v2, "Tap Add look above to add a color preset. Added looks appear when you scroll Camera Looks without changing your active look."
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 435
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontBody:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceVariantColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.PreferenceSummary"
+
+    const/high16 v3, 0x41600000    # 14.0f
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 436
+    const/4 v2, 0x2
+
+    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    int-to-float v2, v2
+
+    const/high16 v3, 0x3f800000    # 1.0f
+
+    invoke-virtual {v1, v2, v3}, Landroid/widget/TextView;->setLineSpacing(FF)V
+
+    .line 437
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/4 v3, -0x1
+
+    const/4 v4, -0x2
+
+    invoke-direct {v2, v3, v4}, Landroid/widget/LinearLayout$LayoutParams;-><init>(II)V
+
+    .line 439
+    const/4 v3, 0x4
+
+    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    iput v3, v2, Landroid/widget/LinearLayout$LayoutParams;->topMargin:I
+
+    .line 440
+    invoke-virtual {v6, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 442
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+
+    invoke-virtual {v0, v6}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 443
+    return-void
+
+    .line 446
+    :cond_1
+    invoke-interface {v1}, Ljava/util/List;->size()I
+
+    move-result v2
+
+    .line 447
+    const/4 v4, 0x0
+
+    move v5, v4
 
     :goto_1
-    if-ge v3, v1, :cond_4
+    if-ge v5, v2, :cond_4
 
-    .line 444
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    .line 448
+    iget-object v6, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
 
-    invoke-interface {v0, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
+    invoke-interface {v1, v5}, Ljava/util/List;->get(I)Ljava/lang/Object;
 
-    move-result-object v5
+    move-result-object v7
 
-    check-cast v5, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    check-cast v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    const/4 v6, 0x1
+    if-nez v5, :cond_2
 
-    if-nez v3, :cond_2
-
-    move v7, v6
+    move v8, v3
 
     goto :goto_2
 
     :cond_2
-    move v7, v2
+    move v8, v4
 
     :goto_2
-    add-int/lit8 v8, v1, -0x1
+    add-int/lit8 v9, v2, -0x1
 
-    if-ne v3, v8, :cond_3
+    if-ne v5, v9, :cond_3
+
+    move v9, v3
 
     goto :goto_3
 
     :cond_3
-    move v6, v2
+    move v9, v4
 
     :goto_3
-    invoke-direct {p0, v5, v7, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildSettingsRow(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;ZZ)Landroid/view/View;
+    invoke-direct {p0, v7, v8, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildSettingsRow(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;ZZ)Landroid/view/View;
 
-    move-result-object v5
+    move-result-object v7
 
-    invoke-virtual {v4, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-virtual {v6, v7}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 443
-    add-int/lit8 v3, v3, 0x1
+    .line 447
+    add-int/lit8 v5, v5, 0x1
 
     goto :goto_1
 
-    .line 446
+    .line 450
     :cond_4
     return-void
 .end method
@@ -2061,23 +2225,23 @@
 .method private static resolveAppColor(Landroid/content/Context;Ljava/lang/String;Ljava/lang/String;I)I
     .locals 3
 
-    .line 113
-    const-string v0, "color"
-
+    .line 130
     :try_start_0
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
-    move-result-object v1
+    move-result-object v0
+
+    const-string v1, "color"
 
     invoke-virtual {p0}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
 
     move-result-object v2
 
-    invoke-virtual {v1, p1, v0, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    invoke-virtual {v0, p1, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
 
     move-result p1
 
-    .line 114
+    .line 131
     if-eqz p1, :cond_0
 
     invoke-virtual {p0, p1}, Landroid/content/Context;->getColor(I)I
@@ -2088,51 +2252,74 @@
 
     return p0
 
-    .line 115
+    .line 132
     :catchall_0
     move-exception p1
 
     :cond_0
     nop
 
-    .line 117
-    :try_start_1
+    .line 133
+    invoke-static {p0, p2, p3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->resolveSysColor(Landroid/content/Context;Ljava/lang/String;I)I
+
+    move-result p0
+
+    return p0
+.end method
+
+.method private static resolveAppFont(Landroid/content/Context;Ljava/lang/String;Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
+    .locals 3
+
+    .line 119
+    :try_start_0
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
-    move-result-object p1
+    move-result-object v0
 
-    const-string v1, "android"
+    const-string v1, "font"
 
-    invoke-virtual {p1, p2, v0, v1}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+    invoke-virtual {p0}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v2
+
+    invoke-virtual {v0, p1, v1, v2}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
 
     move-result p1
 
-    .line 118
-    if-eqz p1, :cond_1
+    .line 120
+    if-eqz p1, :cond_0
 
-    invoke-virtual {p0, p1}, Landroid/content/Context;->getColor(I)I
+    .line 121
+    invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
-    move-result p0
-    :try_end_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_1
+    move-result-object p0
 
-    return p0
+    invoke-virtual {p0, p1}, Landroid/content/res/Resources;->getFont(I)Landroid/graphics/Typeface;
 
-    .line 119
-    :catchall_1
+    move-result-object p0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 122
+    if-eqz p0, :cond_0
+
+    return-object p0
+
+    .line 124
+    :catchall_0
     move-exception p0
 
-    :cond_1
+    :cond_0
     nop
 
-    .line 120
-    return p3
+    .line 125
+    return-object p2
 .end method
 
 .method private static resolveSysColor(Landroid/content/Context;Ljava/lang/String;I)I
     .locals 3
 
-    .line 125
+    .line 138
     :try_start_0
     invoke-virtual {p0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
@@ -2146,7 +2333,7 @@
 
     move-result p1
 
-    .line 126
+    .line 139
     if-eqz p1, :cond_0
 
     invoke-virtual {p0, p1}, Landroid/content/Context;->getColor(I)I
@@ -2157,21 +2344,21 @@
 
     return p0
 
-    .line 127
+    .line 140
     :catchall_0
     move-exception p0
 
     :cond_0
     nop
 
-    .line 128
+    .line 141
     return p2
 .end method
 
 .method private showErrorDialog(Ljava/lang/Throwable;)V
     .locals 2
 
-    .line 414
+    .line 407
     new-instance v0, Landroid/app/AlertDialog$Builder;
 
     invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dialogTheme()I
@@ -2180,14 +2367,14 @@
 
     invoke-direct {v0, p0, v1}, Landroid/app/AlertDialog$Builder;-><init>(Landroid/content/Context;I)V
 
-    .line 415
-    const-string v1, "Could not import LUT"
+    .line 408
+    const-string v1, "Couldn\'t add look"
 
     invoke-virtual {v0, v1}, Landroid/app/AlertDialog$Builder;->setTitle(Ljava/lang/CharSequence;)Landroid/app/AlertDialog$Builder;
 
     move-result-object v0
 
-    .line 416
+    .line 409
     invoke-virtual {p1}, Ljava/lang/Throwable;->getMessage()Ljava/lang/String;
 
     move-result-object v1
@@ -2210,7 +2397,7 @@
 
     move-result-object p1
 
-    .line 417
+    .line 410
     const-string v0, "OK"
 
     const/4 v1, 0x0
@@ -2219,10 +2406,10 @@
 
     move-result-object p1
 
-    .line 418
+    .line 411
     invoke-virtual {p1}, Landroid/app/AlertDialog$Builder;->show()Landroid/app/AlertDialog;
 
-    .line 419
+    .line 412
     return-void
 .end method
 
@@ -2231,10 +2418,10 @@
 .method protected onActivityResult(IILandroid/content/Intent;)V
     .locals 1
 
-    .line 316
+    .line 369
     invoke-super {p0, p1, p2, p3}, Landroid/app/Activity;->onActivityResult(IILandroid/content/Intent;)V
 
-    .line 317
+    .line 370
     const/16 v0, 0x100b
 
     if-ne p1, v0, :cond_2
@@ -2247,91 +2434,91 @@
 
     goto :goto_0
 
-    .line 318
+    .line 371
     :cond_0
     invoke-virtual {p3}, Landroid/content/Intent;->getData()Landroid/net/Uri;
 
     move-result-object p1
 
-    .line 319
+    .line 372
     if-nez p1, :cond_1
 
     return-void
 
-    .line 321
+    .line 374
     :cond_1
-    iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
+    iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mAddButton:Landroid/view/View;
 
     const/4 p3, 0x0
 
-    invoke-virtual {p2, p3}, Landroid/widget/Button;->setEnabled(Z)V
+    invoke-virtual {p2, p3}, Landroid/view/View;->setEnabled(Z)V
 
-    .line 322
+    .line 375
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
 
-    const-string p3, "Reading .cube 3D LUT..."
+    const-string p3, "Adding look..."
 
     invoke-virtual {p2, p3}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
 
-    .line 323
+    .line 376
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mExecutor:Ljava/util/concurrent/ExecutorService;
 
-    new-instance p3, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
+    new-instance p3, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
 
-    invoke-direct {p3, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/net/Uri;)V
+    invoke-direct {p3, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/net/Uri;)V
 
     invoke-interface {p2, p3}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
 
-    .line 349
+    .line 404
     return-void
 
-    .line 317
+    .line 370
     :cond_2
     :goto_0
     return-void
 .end method
 
 .method protected onCreate(Landroid/os/Bundle;)V
-    .locals 11
+    .locals 14
 
-    .line 178
-    invoke-super {p0, p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
+    .line 205
+    invoke-super/range {p0 .. p1}, Landroid/app/Activity;->onCreate(Landroid/os/Bundle;)V
 
-    .line 179
-    const/4 p1, 0x1
+    .line 206
+    const/4 v7, 0x1
 
-    invoke-virtual {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->requestWindowFeature(I)Z
+    invoke-virtual {p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->requestWindowFeature(I)Z
 
-    .line 180
+    .line 207
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->ensureNativeLoaded()V
 
-    .line 181
+    .line 208
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 182
-    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->initThemePalette()V
+    .line 209
+    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->initThemeTokens()V
 
-    .line 184
+    .line 211
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getWindow()Landroid/view/Window;
 
-    move-result-object v0
+    move-result-object v1
 
-    .line 185
-    const/4 v1, 0x0
+    .line 212
+    const/4 v8, 0x0
 
-    if-eqz v0, :cond_1
+    if-eqz v1, :cond_1
 
-    .line 186
+    .line 213
     iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceColor:I
 
-    invoke-virtual {v0, v2}, Landroid/view/Window;->setStatusBarColor(I)V
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setStatusBarColor(I)V
 
-    .line 187
+    .line 214
     iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceColor:I
 
-    invoke-virtual {v0, v2}, Landroid/view/Window;->setNavigationBarColor(I)V
+    invoke-virtual {v1, v2}, Landroid/view/Window;->setNavigationBarColor(I)V
 
-    .line 188
+    .line 215
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->getResources()Landroid/content/res/Resources;
 
     move-result-object v2
@@ -2348,387 +2535,309 @@
 
     if-ne v2, v3, :cond_0
 
-    move v2, p1
+    move v2, v7
 
     goto :goto_0
 
     :cond_0
-    move v2, v1
+    move v2, v8
 
-    .line 190
+    .line 217
     :goto_0
     if-nez v2, :cond_1
 
-    .line 191
-    invoke-virtual {v0}, Landroid/view/Window;->getDecorView()Landroid/view/View;
+    .line 218
+    invoke-virtual {v1}, Landroid/view/Window;->getDecorView()Landroid/view/View;
 
-    move-result-object v0
+    move-result-object v1
 
     const/16 v2, 0x2010
 
-    invoke-virtual {v0, v2}, Landroid/view/View;->setSystemUiVisibility(I)V
+    invoke-virtual {v1, v2}, Landroid/view/View;->setSystemUiVisibility(I)V
 
-    .line 196
+    .line 223
     :cond_1
-    new-instance v0, Landroid/widget/LinearLayout;
+    new-instance v9, Landroid/widget/LinearLayout;
 
-    invoke-direct {v0, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v9, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 197
-    invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    .line 224
+    invoke-virtual {v9, v7}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 198
-    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceColor:I
+    .line 225
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mSurfaceColor:I
 
-    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->setBackgroundColor(I)V
+    invoke-virtual {v9, v1}, Landroid/widget/LinearLayout;->setBackgroundColor(I)V
 
-    .line 199
-    invoke-virtual {v0, p1}, Landroid/widget/LinearLayout;->setFitsSystemWindows(Z)V
+    .line 226
+    invoke-virtual {v9, v7}, Landroid/widget/LinearLayout;->setFitsSystemWindows(Z)V
 
-    .line 202
-    new-instance v2, Landroid/widget/LinearLayout;
+    .line 229
+    new-instance v10, Landroid/widget/LinearLayout;
 
-    invoke-direct {v2, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v10, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    .line 203
-    invoke-virtual {v2, v1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    .line 230
+    invoke-virtual {v10, v8}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 204
-    const/16 v3, 0x10
+    .line 231
+    const/16 v11, 0x10
 
-    invoke-virtual {v2, v3}, Landroid/widget/LinearLayout;->setGravity(I)V
+    invoke-virtual {v10, v11}, Landroid/widget/LinearLayout;->setGravity(I)V
 
-    .line 205
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    .line 232
+    const/16 v1, 0x40
+
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    invoke-virtual {v10, v1}, Landroid/widget/LinearLayout;->setMinimumHeight(I)V
+
+    .line 233
+    const/16 v1, 0x14
+
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    const/16 v12, 0xc
+
+    invoke-direct {p0, v12}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    invoke-direct {p0, v12}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v4
 
-    const/16 v5, 0xe
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    const/16 v7, 0xa
-
-    invoke-direct {p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v8
-
-    invoke-virtual {v2, v4, v5, v6, v8}, Landroid/widget/LinearLayout;->setPadding(IIII)V
-
-    .line 207
-    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildCircleBackButton()Landroid/view/View;
-
-    move-result-object v4
-
-    invoke-virtual {v2, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
-
-    .line 209
-    new-instance v4, Landroid/widget/TextView;
-
-    invoke-direct {v4, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    .line 210
-    const-string v5, "Custom 3D LUTs"
-
-    invoke-virtual {v4, v5}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
-
-    .line 211
-    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
-
-    invoke-virtual {v4, v5}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 212
-    const/high16 v5, 0x41b00000    # 22.0f
-
-    invoke-virtual {v4, v5}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 213
-    new-instance v5, Landroid/widget/LinearLayout$LayoutParams;
-
-    const/4 v6, -0x2
-
-    const/high16 v8, 0x3f800000    # 1.0f
-
-    invoke-direct {v5, v1, v6, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
-
-    .line 215
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    iput v6, v5, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
-
-    .line 216
-    invoke-virtual {v2, v4, v5}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
-
-    .line 218
-    new-instance v4, Landroid/widget/Button;
-
-    invoke-direct {v4, p0}, Landroid/widget/Button;-><init>(Landroid/content/Context;)V
-
-    iput-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    .line 219
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    const-string v5, "+ Import"
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setText(Ljava/lang/CharSequence;)V
-
-    .line 220
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    invoke-virtual {v4, v1}, Landroid/widget/Button;->setAllCaps(Z)V
-
-    .line 221
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnPrimaryContainerColor:I
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setTextColor(I)V
-
-    .line 222
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    const/high16 v5, 0x41500000    # 13.0f
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setTextSize(F)V
-
-    .line 223
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    sget-object v5, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setTypeface(Landroid/graphics/Typeface;)V
-
-    .line 224
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryContainerColor:I
-
-    const/16 v6, 0x14
-
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    invoke-direct {p0, v5, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->makeRoundedBg(II)Landroid/graphics/drawable/GradientDrawable;
-
-    move-result-object v5
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setBackground(Landroid/graphics/drawable/Drawable;)V
-
-    .line 225
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    const/4 v6, 0x6
-
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v9
-
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v10
-
-    invoke-direct {p0, v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    invoke-virtual {v4, v5, v9, v10, v6}, Landroid/widget/Button;->setPadding(IIII)V
-
-    .line 226
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    const/16 v5, 0x26
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    invoke-virtual {v4, v6}, Landroid/widget/Button;->setMinHeight(I)V
-
-    .line 227
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v5
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setMinimumHeight(I)V
-
-    .line 228
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    new-instance v5, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;
-
-    invoke-direct {v5, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
-
-    invoke-virtual {v4, v5}, Landroid/widget/Button;->setOnClickListener(Landroid/view/View$OnClickListener;)V
-
-    .line 234
-    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mImportButton:Landroid/widget/Button;
-
-    invoke-virtual {v2, v4}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-virtual {v10, v2, v3, v1, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
 
     .line 235
-    invoke-virtual {v0, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
 
     .line 237
-    new-instance v2, Landroid/widget/ScrollView;
+    const/16 v1, 0x28
 
-    invoke-direct {v2, p0}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
-
-    .line 238
-    invoke-virtual {v2, p1}, Landroid/widget/ScrollView;->setFillViewport(Z)V
-
-    .line 239
-    new-instance v4, Landroid/widget/LinearLayout;
-
-    invoke-direct {v4, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
-
-    .line 240
-    invoke-virtual {v4, p1}, Landroid/widget/LinearLayout;->setOrientation(I)V
-
-    .line 241
-    invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v5
 
-    invoke-direct {p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    new-instance v6, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;
 
-    move-result v6
+    invoke-direct {v6, p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+
+    .line 235
+    const-string v1, "gs_arrow_back_vd_theme_24"
+
+    const-string v2, "\u2190"
+
+    const-string v3, "Back"
+
+    move-object v0, p0
+
+    invoke-direct/range {v0 .. v6}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildCircleIconButton(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;IILandroid/view/View$OnClickListener;)Landroid/view/View;
+
+    move-result-object v1
+
+    invoke-virtual {v10, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 245
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    .line 246
+    const-string v2, "Custom looks"
+
+    invoke-virtual {v1, v2}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    .line 247
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontHeadline:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mOnSurfaceColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.TitleLarge.Emphasized"
+
+    const/high16 v3, 0x41b00000    # 22.0f
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 248
+    new-instance v2, Landroid/widget/LinearLayout$LayoutParams;
+
+    const/4 v3, -0x2
+
+    const/high16 v6, 0x3f800000    # 1.0f
+
+    invoke-direct {v2, v8, v3, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+
+    .line 250
+    invoke-direct {p0, v11}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    iput v3, v2, Landroid/widget/LinearLayout$LayoutParams;->leftMargin:I
+
+    .line 251
+    invoke-virtual {v10, v1, v2}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+
+    .line 253
+    invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildAddLookButton()Landroid/view/View;
+
+    move-result-object v1
+
+    iput-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mAddButton:Landroid/view/View;
+
+    .line 254
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mAddButton:Landroid/view/View;
+
+    invoke-virtual {v10, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 255
+    invoke-virtual {v9, v10}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+
+    .line 257
+    new-instance v10, Landroid/widget/ScrollView;
+
+    invoke-direct {v10, p0}, Landroid/widget/ScrollView;-><init>(Landroid/content/Context;)V
+
+    .line 258
+    invoke-virtual {v10, v7}, Landroid/widget/ScrollView;->setFillViewport(Z)V
+
+    .line 259
+    new-instance v13, Landroid/widget/LinearLayout;
+
+    invoke-direct {v13, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+
+    .line 260
+    invoke-virtual {v13, v7}, Landroid/widget/LinearLayout;->setOrientation(I)V
+
+    .line 261
+    invoke-direct {p0, v11}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v1
+
+    const/16 v2, 0x8
+
+    invoke-direct {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    invoke-direct {p0, v11}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v3
+
+    const/16 v4, 0x1c
+
+    invoke-direct {p0, v4}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v4
+
+    invoke-virtual {v13, v1, v2, v3, v4}, Landroid/widget/LinearLayout;->setPadding(IIII)V
+
+    .line 263
+    new-instance v1, Landroid/widget/TextView;
+
+    invoke-direct {v1, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
+
+    iput-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
+
+    .line 264
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
+
+    iget-object v4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mFontTitleMedium:Landroid/graphics/Typeface;
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryColor:I
+
+    const-string v2, "TextAppearance.SettingsLib.BodyMedium"
+
+    const/high16 v3, 0x41600000    # 14.0f
+
+    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->applyTextStyle(Landroid/widget/TextView;Ljava/lang/String;FLandroid/graphics/Typeface;I)V
+
+    .line 265
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
+
+    invoke-direct {p0, v12}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+
+    move-result v2
+
+    const/4 v3, 0x4
 
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v3
 
-    const/16 v7, 0x18
+    invoke-direct {p0, v12}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
-    invoke-direct {p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    move-result v4
 
-    move-result v7
-
-    invoke-virtual {v4, v5, v6, v3, v7}, Landroid/widget/LinearLayout;->setPadding(IIII)V
-
-    .line 243
-    new-instance v3, Landroid/widget/TextView;
-
-    invoke-direct {v3, p0}, Landroid/widget/TextView;-><init>(Landroid/content/Context;)V
-
-    iput-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    .line 244
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mPrimaryColor:I
-
-    invoke-virtual {v3, v5}, Landroid/widget/TextView;->setTextColor(I)V
-
-    .line 245
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    const/high16 v5, 0x41600000    # 14.0f
-
-    invoke-virtual {v3, v5}, Landroid/widget/TextView;->setTextSize(F)V
-
-    .line 246
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    sget-object v5, Landroid/graphics/Typeface;->DEFAULT_BOLD:Landroid/graphics/Typeface;
-
-    invoke-virtual {v3, v5}, Landroid/widget/TextView;->setTypeface(Landroid/graphics/Typeface;)V
-
-    .line 247
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
-
-    const/16 v5, 0xc
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v6
-
-    const/4 v7, 0x4
-
-    invoke-direct {p0, v7}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v7
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
-
-    move-result v9
-
-    invoke-direct {p0, v5}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
+    invoke-direct {p0, v12}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->dp(I)I
 
     move-result v5
 
-    invoke-virtual {v3, v6, v7, v9, v5}, Landroid/widget/TextView;->setPadding(IIII)V
+    invoke-virtual {v1, v2, v3, v4, v5}, Landroid/widget/TextView;->setPadding(IIII)V
 
-    .line 248
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
+    .line 266
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mStatusLabel:Landroid/widget/TextView;
 
-    invoke-virtual {v4, v3}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-virtual {v13, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 250
-    new-instance v3, Landroid/widget/LinearLayout;
+    .line 268
+    new-instance v1, Landroid/widget/LinearLayout;
 
-    invoke-direct {v3, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
+    invoke-direct {v1, p0}, Landroid/widget/LinearLayout;-><init>(Landroid/content/Context;)V
 
-    iput-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    iput-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
 
-    .line 251
-    iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    .line 269
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
 
-    invoke-virtual {v3, p1}, Landroid/widget/LinearLayout;->setOrientation(I)V
+    invoke-virtual {v1, v7}, Landroid/widget/LinearLayout;->setOrientation(I)V
 
-    .line 252
-    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
+    .line 270
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mListContainer:Landroid/widget/LinearLayout;
 
-    invoke-virtual {v4, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
+    invoke-virtual {v13, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;)V
 
-    .line 254
-    invoke-virtual {v2, v4}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V
+    .line 272
+    invoke-virtual {v10, v13}, Landroid/widget/ScrollView;->addView(Landroid/view/View;)V
 
-    .line 255
-    new-instance p1, Landroid/widget/LinearLayout$LayoutParams;
+    .line 273
+    new-instance v1, Landroid/widget/LinearLayout$LayoutParams;
 
-    const/4 v3, -0x1
+    const/4 v2, -0x1
 
-    invoke-direct {p1, v3, v1, v8}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
+    invoke-direct {v1, v2, v8, v6}, Landroid/widget/LinearLayout$LayoutParams;-><init>(IIF)V
 
-    invoke-virtual {v0, v2, p1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
+    invoke-virtual {v9, v10, v1}, Landroid/widget/LinearLayout;->addView(Landroid/view/View;Landroid/view/ViewGroup$LayoutParams;)V
 
-    .line 258
-    invoke-virtual {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->setContentView(Landroid/view/View;)V
+    .line 276
+    invoke-virtual {p0, v9}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->setContentView(Landroid/view/View;)V
 
-    .line 259
+    .line 277
     invoke-direct {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->refreshUi()V
 
-    .line 260
+    .line 278
     return-void
 .end method
 
 .method protected onDestroy()V
     .locals 1
 
-    .line 303
+    .line 356
     invoke-super {p0}, Landroid/app/Activity;->onDestroy()V
 
-    .line 304
+    .line 357
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity;->mExecutor:Ljava/util/concurrent/ExecutorService;
 
     invoke-interface {v0}, Ljava/util/concurrent/ExecutorService;->shutdownNow()Ljava/util/List;
 
-    .line 305
+    .line 358
     return-void
 .end method

@@ -56,6 +56,7 @@ public final class TomteLutManager {
     private static volatile Context sAppContext;
     private static volatile boolean sInitialized;
     private static volatile boolean sNativeSynced;
+    private static volatile boolean sSyncingNative;
     private static volatile boolean sDirtyForUi;
     private static final List<LutEntry> sEntries = new ArrayList<>();
     private static final WeakHashMap<Object, IdentityHashMap<Object, Object>> sFallbackLookMaps =
@@ -139,10 +140,13 @@ public final class TomteLutManager {
             loadMetadataLocked(useCtx);
             sInitialized = true;
         }
-        syncAllToNativeLocked(useCtx);
+        if (!sSyncingNative) {
+            syncAllToNativeLocked(useCtx);
+        }
     }
 
     public static void syncIfContextAvailable() {
+        if (sNativeSynced || sSyncingNative) return;
         Context ctx = sAppContext;
         if (ctx != null) {
             ensureInitialized(ctx);
@@ -607,21 +611,31 @@ public final class TomteLutManager {
     }
 
     private static void syncAllToNativeLocked(Context ctx) {
+        if (sSyncingNative) return;
+        sSyncingNative = true;
         try {
-            TomteInitHelper.ensureNativeLoaded();
-        } catch (Throwable ignored) {}
-        boolean allOk = true;
-        for (LutEntry e : sEntries) {
             try {
-                float[] data = readBinaryLut(ctx, e);
-                if (data != null && !pushSlotToNativeSafe(e, data)) {
+                TomteInitHelper.ensureNativeLoaded();
+            } catch (Throwable ignored) {}
+            if (sEntries.isEmpty()) {
+                sNativeSynced = true;
+                return;
+            }
+            boolean allOk = true;
+            for (LutEntry e : sEntries) {
+                try {
+                    float[] data = readBinaryLut(ctx, e);
+                    if (data != null && !pushSlotToNativeSafe(e, data)) {
+                        allOk = false;
+                    }
+                } catch (Throwable ignored) {
                     allOk = false;
                 }
-            } catch (Throwable ignored) {
-                allOk = false;
             }
+            sNativeSynced = allOk;
+        } finally {
+            sSyncingNative = false;
         }
-        sNativeSynced = allOk;
     }
 
     private static boolean pushSlotToNativeSafe(LutEntry e, float[] data) {

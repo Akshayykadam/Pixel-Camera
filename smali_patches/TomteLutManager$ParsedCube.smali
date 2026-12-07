@@ -30,24 +30,24 @@
 .method constructor <init>(Ljava/lang/String;I[F[F[F)V
     .locals 0
 
-    .line 94
+    .line 95
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
-    .line 95
+    .line 96
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
 
-    .line 96
+    .line 97
     iput p2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->size:I
 
-    .line 97
+    .line 98
     iput-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->domainMin:[F
 
-    .line 98
+    .line 99
     iput-object p4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->domainMax:[F
 
-    .line 99
+    .line 100
     iput-object p5, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->rgbData:[F
 
-    .line 100
+    .line 101
     return-void
 .end method

@@ -2518,6 +2518,8 @@
     :try_end_ensure_load
     .catch Ljava/lang/Throwable; {:try_start_ensure_load .. :try_end_ensure_load} :cond_ret
 
+    goto :cond_ret
+
     :cond_sync_luts
     :try_start_sync_luts
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->syncIfContextAvailable()V
@@ -12842,7 +12844,7 @@
 
     invoke-virtual {v1, v2}, Landroidx/preference/Preference;->J(Ljava/lang/String;)V
 
-    const-string v2, "Custom 3D LUTs (.cube)"
+    const-string v2, "Custom looks"
 
     invoke-virtual {v1, v2}, Landroidx/preference/Preference;->P(Ljava/lang/CharSequence;)V
 
@@ -12860,7 +12862,7 @@
 
     invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
 
-    const-string v2, " imported \u00b7 Tap to import, preview or manage .cube presets"
+    const-string v2, " added \u00b7 Rename or remove looks"
 
     invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
 
@@ -12871,7 +12873,7 @@
     goto :goto_set_sum
 
     :cond_empty_sum
-    const-string v2, "Import .cube 3D LUTs for viewfinder, Looks previews & photos"
+    const-string v2, "Add color looks for Camera Looks and photos"
 
     :goto_set_sum
     invoke-virtual {v1, v2}, Landroidx/preference/Preference;->n(Ljava/lang/CharSequence;)V

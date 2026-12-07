@@ -13,11 +13,11 @@ import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.InputType;
+import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -31,9 +31,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Settings UI for managing user-imported .cube 3D LUTs.
- * Matches CameraGm3SettingsActivity Material 3 Expressive styling with
- * minimal rows (only Delete per LUT) and editable naming at import time.
+ * Settings UI for managing user-added Camera Looks.
+ * Mirrors CameraGm3SettingsActivity Expressive palette, Google Sans typography,
+ * non-technical copy, direct import, and per-row Rename (Edit) + Delete actions.
  */
 public final class TomteLutActivity extends Activity {
 
@@ -42,7 +42,7 @@ public final class TomteLutActivity extends Activity {
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
     private LinearLayout mListContainer;
     private TextView mStatusLabel;
-    private Button mImportButton;
+    private View mAddButton;
 
     private int mSurfaceColor;
     private int mCardColor;
@@ -52,6 +52,10 @@ public final class TomteLutActivity extends Activity {
     private int mOnPrimaryContainerColor;
     private int mOnSurfaceColor;
     private int mOnSurfaceVariantColor;
+
+    private Typeface mFontHeadline;
+    private Typeface mFontTitleMedium;
+    private Typeface mFontBody;
 
     public static void launch(Context ctx) {
         if (ctx == null) return;
@@ -81,17 +85,19 @@ public final class TomteLutActivity extends Activity {
         row.setLayoutParams(rlp);
 
         TextView label = new TextView(ctx);
-        label.setText("3D LUTs (.cube)");
+        label.setText("Custom looks");
         label.setTextColor(resolveSysColor(ctx, "system_on_surface_dark", 0xFFE3E2E6));
-        label.setTextSize(14);
+        label.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        Typeface med = resolveAppFont(ctx, "google_sans_text_medium", Typeface.DEFAULT);
+        label.setTypeface(med);
         row.addView(label, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
         int count = TomteLutManager.getIdsSnapshot().length;
         TextView pill = new TextView(ctx);
-        pill.setText(count > 0 ? (count + " · Manage") : "Import");
+        pill.setText(count > 0 ? (count + " · Manage") : "Add look");
         pill.setTextColor(resolveSysColor(ctx, "system_on_primary_container_dark", 0xFF062E6F));
-        pill.setTextSize(12);
-        pill.setTypeface(Typeface.DEFAULT_BOLD);
+        pill.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        pill.setTypeface(med);
         pill.setPadding(Math.round(14 * d), Math.round(6 * d), Math.round(14 * d), Math.round(6 * d));
         GradientDrawable pillBg = new GradientDrawable();
         pillBg.setColor(resolveSysColor(ctx, "system_primary_container_dark", 0xFFA8C7FA));
@@ -108,16 +114,23 @@ public final class TomteLutActivity extends Activity {
         return row;
     }
 
+    private static Typeface resolveAppFont(Context ctx, String fontName, Typeface fallback) {
+        try {
+            int id = ctx.getResources().getIdentifier(fontName, "font", ctx.getPackageName());
+            if (id != 0) {
+                Typeface tf = ctx.getResources().getFont(id);
+                if (tf != null) return tf;
+            }
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
     private static int resolveAppColor(Context ctx, String appResName, String sysFallbackName, int fallback) {
         try {
             int id = ctx.getResources().getIdentifier(appResName, "color", ctx.getPackageName());
             if (id != 0) return ctx.getColor(id);
         } catch (Throwable ignored) {}
-        try {
-            int id = ctx.getResources().getIdentifier(sysFallbackName, "color", "android");
-            if (id != 0) return ctx.getColor(id);
-        } catch (Throwable ignored) {}
-        return fallback;
+        return resolveSysColor(ctx, sysFallbackName, fallback);
     }
 
     private static int resolveSysColor(Context ctx, String name, int fallback) {
@@ -128,7 +141,7 @@ public final class TomteLutActivity extends Activity {
         return fallback;
     }
 
-    private void initThemePalette() {
+    private void initThemeTokens() {
         boolean dark = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         mSurfaceColor = resolveAppColor(
@@ -171,6 +184,20 @@ public final class TomteLutActivity extends Activity {
                 "settingslib_materialColorOnSurfaceVariant",
                 dark ? "system_on_surface_variant_dark" : "system_on_surface_variant_light",
                 dark ? 0xFFCAC4D0 : 0xFF49454F);
+
+        mFontHeadline = resolveAppFont(this, "google_sans", Typeface.DEFAULT);
+        mFontTitleMedium = resolveAppFont(this, "google_sans_text_medium", Typeface.DEFAULT);
+        mFontBody = resolveAppFont(this, "google_sans_text", Typeface.DEFAULT);
+    }
+
+    private void applyTextStyle(TextView tv, String styleResName, float sp, Typeface tf, int color) {
+        try {
+            int sid = getResources().getIdentifier(styleResName, "style", getPackageName());
+            if (sid != 0) tv.setTextAppearance(sid);
+        } catch (Throwable ignored) {}
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+        tv.setTypeface(tf);
+        tv.setTextColor(color);
     }
 
     @Override
@@ -179,7 +206,7 @@ public final class TomteLutActivity extends Activity {
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         TomteInitHelper.ensureNativeLoaded();
         TomteLutManager.ensureInitialized(this);
-        initThemePalette();
+        initThemeTokens();
 
         Window w = getWindow();
         if (w != null) {
@@ -198,52 +225,43 @@ public final class TomteLutActivity extends Activity {
         root.setBackgroundColor(mSurfaceColor);
         root.setFitsSystemWindows(true);
 
-        // Top bar matching CameraSettingsActivity
+        // Top app bar matching CameraGm3SettingsActivity (64dp bar, 40dp back button, 22sp title)
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        header.setPadding(dp(16), dp(14), dp(16), dp(10));
+        header.setMinimumHeight(dp(64));
+        header.setPadding(dp(20), dp(12), dp(20), dp(12));
 
-        header.addView(buildCircleBackButton());
+        header.addView(buildCircleIconButton(
+                "gs_arrow_back_vd_theme_24", "←",
+                "Back", mOnSurfaceColor, dp(40),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        finish();
+                    }
+                }));
 
         TextView title = new TextView(this);
-        title.setText("Custom 3D LUTs");
-        title.setTextColor(mOnSurfaceColor);
-        title.setTextSize(22);
+        title.setText("Custom looks");
+        applyTextStyle(title, "TextAppearance.SettingsLib.TitleLarge.Emphasized", 22, mFontHeadline, mOnSurfaceColor);
         LinearLayout.LayoutParams titleLp = new LinearLayout.LayoutParams(
                 0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f);
         titleLp.leftMargin = dp(16);
         header.addView(title, titleLp);
 
-        mImportButton = new Button(this);
-        mImportButton.setText("+ Import");
-        mImportButton.setAllCaps(false);
-        mImportButton.setTextColor(mOnPrimaryContainerColor);
-        mImportButton.setTextSize(13);
-        mImportButton.setTypeface(Typeface.DEFAULT_BOLD);
-        mImportButton.setBackground(makeRoundedBg(mPrimaryContainerColor, dp(20)));
-        mImportButton.setPadding(dp(16), dp(6), dp(16), dp(6));
-        mImportButton.setMinHeight(dp(38));
-        mImportButton.setMinimumHeight(dp(38));
-        mImportButton.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                openCubePicker();
-            }
-        });
-        header.addView(mImportButton);
+        mAddButton = buildAddLookButton();
+        header.addView(mAddButton);
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         LinearLayout scrollBody = new LinearLayout(this);
         scrollBody.setOrientation(LinearLayout.VERTICAL);
-        scrollBody.setPadding(dp(16), dp(10), dp(16), dp(24));
+        scrollBody.setPadding(dp(16), dp(8), dp(16), dp(28));
 
         mStatusLabel = new TextView(this);
-        mStatusLabel.setTextColor(mPrimaryColor);
-        mStatusLabel.setTextSize(14);
-        mStatusLabel.setTypeface(Typeface.DEFAULT_BOLD);
+        applyTextStyle(mStatusLabel, "TextAppearance.SettingsLib.BodyMedium", 14, mFontTitleMedium, mPrimaryColor);
         mStatusLabel.setPadding(dp(12), dp(4), dp(12), dp(12));
         scrollBody.addView(mStatusLabel);
 
@@ -259,43 +277,78 @@ public final class TomteLutActivity extends Activity {
         refreshUi();
     }
 
-    private View buildCircleBackButton() {
-        int backId = getResources().getIdentifier("gs_arrow_back_vd_theme_24", "drawable", getPackageName());
-        if (backId != 0) {
+    private View buildAddLookButton() {
+        LinearLayout pill = new LinearLayout(this);
+        pill.setOrientation(LinearLayout.HORIZONTAL);
+        pill.setGravity(Gravity.CENTER);
+        pill.setBackground(makeRoundedBg(mPrimaryContainerColor, dp(20)));
+        pill.setPadding(dp(14), dp(8), dp(16), dp(8));
+        pill.setMinimumHeight(dp(40));
+        pill.setClickable(true);
+        pill.setFocusable(true);
+
+        int addId = getResources().getIdentifier("gs_add_vd_theme_24", "drawable", getPackageName());
+        if (addId != 0) {
+            Drawable d = getDrawable(addId);
+            if (d != null) {
+                ImageView iv = new ImageView(this);
+                d = d.mutate();
+                d.setTint(mOnPrimaryContainerColor);
+                iv.setImageDrawable(d);
+                LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(dp(18), dp(18));
+                ilp.rightMargin = dp(6);
+                pill.addView(iv, ilp);
+            }
+        }
+
+        TextView tv = new TextView(this);
+        tv.setText("Add look");
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
+        tv.setTypeface(mFontTitleMedium);
+        tv.setTextColor(mOnPrimaryContainerColor);
+        pill.addView(tv);
+
+        pill.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                openLookPicker();
+            }
+        });
+        return pill;
+    }
+
+    private View buildCircleIconButton(
+            String drawableName, String fallbackGlyph, String contentDesc,
+            int tintColor, int sizePx, View.OnClickListener listener) {
+        int resId = getResources().getIdentifier(drawableName, "drawable", getPackageName());
+        if (resId != 0) {
             ImageButton ib = new ImageButton(this);
-            Drawable d = getDrawable(backId);
+            Drawable d = getDrawable(resId);
             if (d != null) {
                 d = d.mutate();
-                d.setTint(mOnSurfaceColor);
+                d.setTint(tintColor);
                 ib.setImageDrawable(d);
             }
             ib.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
             ib.setPadding(dp(9), dp(9), dp(9), dp(9));
-            ib.setBackground(makeRoundedBg(mSurfaceHighColor, dp(22)));
-            ib.setContentDescription("Back");
-            ib.setLayoutParams(new LinearLayout.LayoutParams(dp(42), dp(42)));
-            ib.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    finish();
-                }
-            });
+            ib.setBackground(makeRoundedBg(mSurfaceHighColor, sizePx / 2));
+            ib.setContentDescription(contentDesc);
+            ib.setLayoutParams(new LinearLayout.LayoutParams(sizePx, sizePx));
+            ib.setOnClickListener(listener);
             return ib;
         }
-        Button b = new Button(this);
-        b.setText("←");
-        b.setTextColor(mOnSurfaceColor);
-        b.setTextSize(18);
-        b.setBackground(makeRoundedBg(mSurfaceHighColor, dp(22)));
-        b.setPadding(0, 0, 0, 0);
-        b.setLayoutParams(new LinearLayout.LayoutParams(dp(42), dp(42)));
-        b.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                finish();
-            }
-        });
-        return b;
+        TextView tv = new TextView(this);
+        tv.setText(fallbackGlyph);
+        tv.setTextColor(tintColor);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        tv.setGravity(Gravity.CENTER);
+        tv.setBackground(makeRoundedBg(mSurfaceHighColor, sizePx / 2));
+        tv.setContentDescription(contentDesc);
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        tv.setLayoutParams(new LinearLayout.LayoutParams(sizePx, sizePx));
+        tv.setOnClickListener(listener);
+        return tv;
     }
 
     @Override
@@ -304,7 +357,7 @@ public final class TomteLutActivity extends Activity {
         mExecutor.shutdownNow();
     }
 
-    private void openCubePicker() {
+    private void openLookPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
@@ -318,78 +371,18 @@ public final class TomteLutActivity extends Activity {
         final Uri uri = data.getData();
         if (uri == null) return;
 
-        mImportButton.setEnabled(false);
-        mStatusLabel.setText("Reading .cube 3D LUT...");
-        mExecutor.execute(new Runnable() {
-            @Override
-            public void run() {
-                try {
-                    final TomteLutManager.ParsedCube parsed =
-                            TomteLutManager.parseCubeUri(TomteLutActivity.this, uri);
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            mImportButton.setEnabled(true);
-                            refreshUi();
-                            promptNameAndCommit(parsed);
-                        }
-                    });
-                } catch (final Throwable t) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            mImportButton.setEnabled(true);
-                            refreshUi();
-                            showErrorDialog(t);
-                        }
-                    });
-                }
-            }
-        });
-    }
-
-    private void promptNameAndCommit(final TomteLutManager.ParsedCube parsed) {
-        final String suggested = (parsed.title != null && !parsed.title.isEmpty())
-                ? parsed.title : "Custom LUT";
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        box.setPadding(dp(24), dp(8), dp(24), dp(4));
-
-        final EditText input = new EditText(this);
-        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        input.setText(suggested);
-        input.setSelectAllOnFocus(true);
-        input.setSelection(0, suggested.length());
-        box.addView(input);
-
-        new AlertDialog.Builder(this, dialogTheme())
-                .setTitle("Name this LUT")
-                .setMessage("This name will be shown in Camera Looks and Looks previews.")
-                .setView(box)
-                .setPositiveButton("Add", new DialogInterface.OnClickListener() {
-                    @Override
-                    public void onClick(DialogInterface dialog, int which) {
-                        final String chosen = input.getText().toString();
-                        commitParsedAsync(parsed, chosen);
-                    }
-                })
-                .setNegativeButton("Cancel", null)
-                .show();
-    }
-
-    private void commitParsedAsync(final TomteLutManager.ParsedCube parsed, final String chosenName) {
-        mImportButton.setEnabled(false);
-        mStatusLabel.setText("Rendering Looks previews...");
+        mAddButton.setEnabled(false);
+        mStatusLabel.setText("Adding look...");
         mExecutor.execute(new Runnable() {
             @Override
             public void run() {
                 try {
                     final TomteLutManager.LutEntry entry =
-                            TomteLutManager.commitParsedCube(TomteLutActivity.this, parsed, chosenName);
+                            TomteLutManager.importCubeUri(TomteLutActivity.this, uri);
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            mImportButton.setEnabled(true);
+                            mAddButton.setEnabled(true);
                             Toast.makeText(TomteLutActivity.this,
                                     "Added \"" + entry.name + "\" to Looks",
                                     Toast.LENGTH_SHORT).show();
@@ -400,7 +393,7 @@ public final class TomteLutActivity extends Activity {
                     runOnUiThread(new Runnable() {
                         @Override
                         public void run() {
-                            mImportButton.setEnabled(true);
+                            mAddButton.setEnabled(true);
                             refreshUi();
                             showErrorDialog(t);
                         }
@@ -412,7 +405,7 @@ public final class TomteLutActivity extends Activity {
 
     private void showErrorDialog(Throwable t) {
         new AlertDialog.Builder(this, dialogTheme())
-                .setTitle("Could not import LUT")
+                .setTitle("Couldn't add look")
                 .setMessage(t.getMessage() != null ? t.getMessage() : t.toString())
                 .setPositiveButton("OK", null)
                 .show();
@@ -423,19 +416,30 @@ public final class TomteLutActivity extends Activity {
         List<TomteLutManager.LutEntry> entries = TomteLutManager.getEntriesSnapshot();
 
         mStatusLabel.setText(entries.isEmpty()
-                ? "Imported LUTs"
-                : "Imported LUTs · " + entries.size() + " of " + TomteLutManager.MAX_SLOTS);
+                ? "Saved looks"
+                : "Saved looks · " + entries.size() + " of " + TomteLutManager.MAX_SLOTS);
 
         if (entries.isEmpty()) {
-            TextView empty = new TextView(this);
-            empty.setText("No .cube 3D LUTs imported yet.\n\n"
-                    + "Tap + Import to add a .cube file. Imported LUTs appear in Camera Looks "
-                    + "without overriding your current look.");
-            empty.setTextColor(mOnSurfaceVariantColor);
-            empty.setTextSize(14);
-            empty.setPadding(dp(20), dp(20), dp(20), dp(20));
-            empty.setBackground(makeRoundedBg(mCardColor, dp(24)));
-            mListContainer.addView(empty);
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
+            card.setBackground(makeRoundedBg(mCardColor, dp(24)));
+            card.setPadding(dp(20), dp(18), dp(20), dp(18));
+
+            TextView head = new TextView(this);
+            head.setText("No custom looks added yet");
+            applyTextStyle(head, "TextAppearance.SettingsLib.PreferenceTitle", 16, mFontTitleMedium, mOnSurfaceColor);
+            card.addView(head);
+
+            TextView sub = new TextView(this);
+            sub.setText("Tap Add look above to add a color preset. Added looks appear when you scroll Camera Looks without changing your active look.");
+            applyTextStyle(sub, "TextAppearance.SettingsLib.PreferenceSummary", 14, mFontBody, mOnSurfaceVariantColor);
+            sub.setLineSpacing(dp(2), 1.0f);
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            slp.topMargin = dp(4);
+            card.addView(sub, slp);
+
+            mListContainer.addView(card);
             return;
         }
 
@@ -449,7 +453,7 @@ public final class TomteLutActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(14), dp(12), dp(14));
+        row.setPadding(dp(16), dp(14), dp(14), dp(14));
 
         float outer = dp(24);
         float inner = dp(4);
@@ -467,9 +471,9 @@ public final class TomteLutActivity extends Activity {
 
         final ImageView thumb = new ImageView(this);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        thumb.setBackground(makeRoundedBg(entry.accentRgb, dp(12)));
+        thumb.setBackground(makeRoundedBg(entry.accentRgb, dp(14)));
         thumb.setClipToOutline(true);
-        LinearLayout.LayoutParams thumbLp = new LinearLayout.LayoutParams(dp(46), dp(46));
+        LinearLayout.LayoutParams thumbLp = new LinearLayout.LayoutParams(dp(44), dp(44));
         thumbLp.rightMargin = dp(16);
         row.addView(thumb, thumbLp);
         loadThumbnailAsync(thumb, entry);
@@ -478,64 +482,44 @@ public final class TomteLutActivity extends Activity {
         textCol.setOrientation(LinearLayout.VERTICAL);
         TextView titleTv = new TextView(this);
         titleTv.setText(entry.name);
-        titleTv.setTextColor(mOnSurfaceColor);
-        titleTv.setTextSize(17);
+        applyTextStyle(titleTv, "TextAppearance.SettingsLib.PreferenceTitle", 16, mFontTitleMedium, mOnSurfaceColor);
         textCol.addView(titleTv);
 
         TextView subTv = new TextView(this);
-        subTv.setText(entry.size + "×" + entry.size + "×" + entry.size + " · .cube LUT");
-        subTv.setTextColor(mOnSurfaceVariantColor);
-        subTv.setTextSize(13);
-        textCol.addView(subTv);
+        subTv.setText("Available in Camera Looks & photos");
+        applyTextStyle(subTv, "TextAppearance.SettingsLib.PreferenceSummary", 14, mFontBody, mOnSurfaceVariantColor);
+        LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        stLp.topMargin = dp(2);
+        textCol.addView(subTv, stLp);
         row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
 
-        row.addView(buildDeleteButton(entry));
-        return row;
-    }
+        View editBtn = buildCircleIconButton(
+                "gs_edit_fill1rond100_vd_theme_24", "✎",
+                "Rename " + entry.name, mOnSurfaceVariantColor, dp(40),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        promptRename(entry);
+                    }
+                });
+        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        editLp.leftMargin = dp(10);
+        editLp.rightMargin = dp(8);
+        row.addView(editBtn, editLp);
 
-    private View buildDeleteButton(final TomteLutManager.LutEntry entry) {
-        int delId = getResources().getIdentifier("gs_delete_vd_theme_24", "drawable", getPackageName());
-        if (delId != 0) {
-            ImageButton delBtn = new ImageButton(this);
-            Drawable d = getDrawable(delId);
-            if (d != null) {
-                d = d.mutate();
-                d.setTint(mOnSurfaceVariantColor);
-                delBtn.setImageDrawable(d);
-            }
-            delBtn.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
-            delBtn.setPadding(dp(10), dp(10), dp(10), dp(10));
-            delBtn.setBackground(makeRoundedBg(mSurfaceHighColor, dp(20)));
-            delBtn.setContentDescription("Delete " + entry.name);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(42), dp(42));
-            lp.leftMargin = dp(8);
-            delBtn.setLayoutParams(lp);
-            delBtn.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View v) {
-                    confirmDelete(entry);
-                }
-            });
-            return delBtn;
-        }
-        Button delBtn = new Button(this);
-        delBtn.setText("Delete");
-        delBtn.setAllCaps(false);
-        delBtn.setTextColor(mOnSurfaceColor);
-        delBtn.setTextSize(13);
-        delBtn.setBackground(makeRoundedBg(mSurfaceHighColor, dp(20)));
-        delBtn.setPadding(dp(14), dp(6), dp(14), dp(6));
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT, dp(38));
-        lp.leftMargin = dp(8);
-        delBtn.setLayoutParams(lp);
-        delBtn.setOnClickListener(new View.OnClickListener() {
-            @Override
-            public void onClick(View v) {
-                confirmDelete(entry);
-            }
-        });
-        return delBtn;
+        View delBtn = buildCircleIconButton(
+                "gs_delete_vd_theme_24", "✕",
+                "Remove " + entry.name, mOnSurfaceVariantColor, dp(40),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        confirmDelete(entry);
+                    }
+                });
+        row.addView(delBtn);
+
+        return row;
     }
 
     private void loadThumbnailAsync(final ImageView target, final TomteLutManager.LutEntry entry) {
@@ -555,10 +539,41 @@ public final class TomteLutActivity extends Activity {
         });
     }
 
+    private void promptRename(final TomteLutManager.LutEntry entry) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(24), dp(8), dp(24), dp(4));
+
+        final EditText input = new EditText(this);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setText(entry.name);
+        input.setTextColor(mOnSurfaceColor);
+        input.setTypeface(mFontBody);
+        input.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16);
+        input.setSelection(0, entry.name.length());
+        box.addView(input);
+
+        new AlertDialog.Builder(this, dialogTheme())
+                .setTitle("Rename look")
+                .setMessage("This name is shown in Camera Looks.")
+                .setView(box)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        TomteLutManager.renameEntry(
+                                TomteLutActivity.this, entry.id, input.getText().toString());
+                        refreshUi();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
     private void confirmDelete(final TomteLutManager.LutEntry entry) {
         new AlertDialog.Builder(this, dialogTheme())
-                .setTitle("Delete \"" + entry.name + "\"?")
-                .setPositiveButton("Delete", new DialogInterface.OnClickListener() {
+                .setTitle("Remove \"" + entry.name + "\"?")
+                .setMessage("This look will be removed from Camera Looks.")
+                .setPositiveButton("Remove", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
                         TomteInitHelper.onUserLutDeleted(TomteLutActivity.this, entry.id);
@@ -571,6 +586,11 @@ public final class TomteLutActivity extends Activity {
     }
 
     private int dialogTheme() {
+        try {
+            int id = getResources().getIdentifier(
+                    "Theme.DeviceDefault.AlertDialog.SettingsLib.Expressive", "style", getPackageName());
+            if (id != 0) return id;
+        } catch (Throwable ignored) {}
         boolean dark = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
         return dark ? android.R.style.Theme_DeviceDefault_Dialog_Alert
