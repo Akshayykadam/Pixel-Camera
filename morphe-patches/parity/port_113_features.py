@@ -564,6 +564,11 @@ def port_looks_helper(decoded):
         "resolveFixed60FpsRange", "resolve60FpsPreviewRange", "setFacing", "shortenFrontPhotoBurst",
         "gradeCapturedYuv", "captureLookTypeForNative", "captureVectorForNative",
         "jpegSpecialType", "fillJpegSpecialType",
+        "registerLookManager", "getOrCreateCustomLook", "appendCustomLooksToList",
+        "appendCustomLooksToImmutableList", "appendCustomPreviewUris",
+        "getCustomLookDisplayName", "isCustomUserLut", "resolveLookDisplayName",
+        "applyLookSummary", "selectUserLut", "onUserLutDeleted",
+        "refreshLooksIfDirty", "launchLutManager", "addLutManagerPreference",
     }
     pending = [name for name in methods if name.split("(")[0] in entry_points]
     selected = {}
@@ -578,6 +583,8 @@ def port_looks_helper(decoded):
     selectors = (
         ("Lbf;->gm()Lby;", "Lbf;->gz()Lby;"),
         ("Lqtk;->g(I)Lqvj;", "Lqwn;->f(I)Lqym;"),
+        ("Lqtk;->h()Lyqc;", "Lqwn;->g()Lyuu;"),
+        ("Lyzu;->ap(Ljava/util/Collection;)Lyqc;", "Lzek;->ac(Ljava/util/Collection;)Lyuu;"),
         ("Lrfx;->B(Lqvj;)F", "Lqxj;->n(Lqym;)F"),
         ("Lrfx;->A(Lqvj;)F", "Lqxj;->m(Lqym;)F"),
     )
@@ -585,7 +592,7 @@ def port_looks_helper(decoded):
         body = body.replace(old, new)
     replacements = {
         "qvj": "qym", "qtk": "qwn", "qux": "qya", "urt": "uvs",
-        "pcl": "pfv", "yia": "ymt", "uec": "uhf",
+        "pcl": "pfv", "yia": "ymt", "uec": "uhf", "yqc": "yuu", "qxg": "raf",
         "zzo": "aaeb", "aaai": "aaev", "aaao": "aafb", "qvy": "qyz",
         "usv": "uws", "vhe": "vkn", "mqj": "mtm",
     }
@@ -602,6 +609,8 @@ def port_looks_helper(decoded):
     )
     for name in ("TomteProPatcherLoader", "TomtePhotoTimestamp"):
         copyfile(ROOT / f"smali_patches/{name}.smali", class_directory / f"{name}.smali")
+    for lut_smali in sorted((ROOT / "smali_patches").glob("TomteLut*.smali")):
+        copyfile(lut_smali, class_directory / lut_smali.name)
     zoom = (ROOT / "smali_patches/TomteVideoZoom.smali").read_text(encoding="utf-8")
     zoom = zoom.replace("Landroid/animation/TimeInterpolator;", "Landroid/view/animation/Interpolator;")
     zoom = zoom.replace("Lkmo;", "Lknd;").replace("Landroid/animation/ValueAnimator;", "")
@@ -725,6 +734,116 @@ def patch_looks(decoded, camera):
         f"    invoke-static {{v3}}, {HELPER}->shouldEnableKola(Z)Z\n\n"
         "    move-result v3\n\n"
         "    goto :goto_3",
+    )
+
+    patch_user_3d_luts_113(decoded)
+
+
+def patch_user_3d_luts_113(decoded):
+    # 1. Dynamic Look ID resolution and list expansion (Lqwn.f / Lqwn.g)
+    lookup = decoded / "smali/qwn.smali"
+    replace_once(
+        lookup,
+        "    new-instance p0, Ljava/lang/IllegalArgumentException;\n\n"
+        "    invoke-direct {p0}, Ljava/lang/IllegalArgumentException;-><init>()V\n\n"
+        "    throw p0",
+        f"    invoke-static {{p0}}, {HELPER}->getOrCreateCustomLook(I)Lqym;\n\n"
+        "    move-result-object p0\n\n"
+        "    return-object p0",
+        ".method public static final f(I)Lqym;",
+    )
+    replace_once(
+        lookup,
+        "    check-cast v0, Lyuu;\n\n    return-object v0",
+        "    check-cast v0, Lyuu;\n\n"
+        f"    invoke-static {{v0}}, {HELPER}->appendCustomLooksToImmutableList(Lyuu;)Lyuu;\n\n"
+        "    move-result-object v0\n\n"
+        "    return-object v0",
+        ".method public static final g()Lyuu;",
+    )
+
+    # 2. Register LookManager and expand quick-access / carousel preset list (Lraf)
+    manager = decoded / "smali_classes2/raf.smali"
+    replace_once(
+        manager,
+        "    return-void\n.end method\n\n.method private final e()Luwc;",
+        f"    invoke-static {{p0}}, {HELPER}->registerLookManager(Ljava/lang/Object;)V\n\n"
+        "    return-void\n.end method\n\n.method private final e()Luwc;",
+    )
+    replace_once(
+        manager,
+        "    :cond_1\n    iget-object p0, p0, Lraf;->h:Ljava/util/List;",
+        "    :cond_1\n    iget-object p0, p0, Lraf;->h:Ljava/util/List;\n\n"
+        f"    invoke-static {{p0}}, {HELPER}->appendCustomLooksToList(Ljava/util/List;)Ljava/util/List;\n\n"
+        "    move-result-object p0",
+        ".method public final d(Lqym;Lqym;Ltfc;)Lrax;",
+    )
+
+    # 3. Safe fallback string IDs in Lqzc.b (title) and Lqzc.c (description)
+    labels = decoded / "smali_classes2/qzc.smali"
+    replace_once(
+        labels,
+        "    :cond_c\n    new-instance p0, Ladtd;\n\n    invoke-direct {p0}, Ladtd;-><init>()V\n\n    throw p0",
+        "    :cond_c\n    const p0, 0x7f13084c\n\n    return p0",
+        ".method public final b(Lqym;)I",
+    )
+    replace_once(
+        labels,
+        "    :cond_9\n    new-instance p0, Ladtd;\n\n    invoke-direct {p0}, Ladtd;-><init>()V\n\n    throw p0",
+        "    :cond_9\n    const p0, 0x7f13084b\n\n    return p0",
+        ".method public final c(Lqym;)I",
+    )
+
+    # 4. Looks Preview URIs (Lqyp.a) + Settings "Custom 3D LUTs" entry (Lqyx.b) + display names
+    previews = decoded / "smali_classes2/qyp.smali"
+    replace_once(
+        previews,
+        "    :goto_0\n    return-object p0",
+        "    :goto_0\n"
+        f"    invoke-static {{p0}}, {HELPER}->appendCustomPreviewUris(Lyuu;)Lyuu;\n\n"
+        "    move-result-object p0\n\n"
+        "    return-object p0",
+        ".method public static final a(Ljava/lang/String;)Lyuu;",
+    )
+    pref_ctrl = decoded / "smali_classes4/qyx.smali"
+    anchor = "    invoke-virtual {v1, p1}, Landroidx/preference/PreferenceGroup;->ai(Landroidx/preference/Preference;)V"
+    replace_once(
+        pref_ctrl,
+        anchor,
+        anchor + f"\n\n    invoke-static {{v1}}, {HELPER}->addLutManagerPreference(Landroidx/preference/PreferenceCategory;)V",
+        ".method public final b(Landroidx/preference/PreferenceScreen;Lbc;)V",
+    )
+    pref_cb = decoded / "smali_classes2/qyu.smali"
+    replace_once(
+        pref_cb,
+        "    iget-object p0, p0, Lqyx;->b:Lqzd;\n\n"
+        "    invoke-interface {p0, p1}, Lqzd;->b(Lqym;)I\n\n"
+        "    move-result p0\n\n"
+        "    invoke-virtual {p2, p0}, Landroidx/preference/Preference;->M(I)V",
+        "    iget-object p0, p0, Lqyx;->b:Lqzd;\n\n"
+        "    invoke-interface {p0, p1}, Lqzd;->b(Lqym;)I\n\n"
+        "    move-result p0\n\n"
+        f"    invoke-static {{p2, p1, p0}}, {HELPER}->applyLookSummary(Landroidx/preference/Preference;Lqym;I)V",
+    )
+    slider_ctrl = decoded / "smali/qzv.smali"
+    replace_once(
+        slider_ctrl,
+        "    invoke-interface {p3, p1}, Lqzd;->b(Lqym;)I\n\n"
+        "    move-result p3\n\n"
+        "    invoke-virtual {p2, p3}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        "    invoke-interface {p3, p1}, Lqzd;->b(Lqym;)I\n\n"
+        "    move-result p3\n\n"
+        f"    invoke-static {{p2, p1, p3}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+    )
+
+    # 5. Live UI refresh on resume when returning from TomteLutActivity
+    activity = decoded / "smali/com/google/android/apps/camera/activity/main/CameraActivity.smali"
+    resume_anchor = f"    invoke-static {{p0}}, {HELPER}->applyDisplayBrightness(Landroid/app/Activity;)V"
+    replace_once(
+        activity,
+        resume_anchor,
+        resume_anchor + f"\n\n    invoke-static {{}}, {HELPER}->refreshLooksIfDirty()V",
+        ".method protected final onResume()V",
     )
 
 

@@ -19,6 +19,7 @@
 #include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 #include <GLES2/gl2ext.h>
+#include "user_lut_core.h"
 
 #define LOG_TAG "ProPatcher"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -359,6 +360,238 @@ static void update_active_luts(int lookId, GradeTuning tuning) {
     s_active_lut_valid = 1;
 }
 
+static UserLutSlot s_user_luts[MAX_USER_LUTS];
+static uint32_t s_user_lut_gen_counter = 1;
+
+static inline int has_active_grade_tuning(GradeTuning tuning) {
+    return (fabsf(tuning.contrast) > 0.01f ||
+            fabsf(tuning.shadows) > 0.01f ||
+            fabsf(tuning.highlights) > 0.01f ||
+            fabsf(tuning.vibrance) > 0.01f ||
+            fabsf(tuning.tint) > 0.01f ||
+            fabsf(tuning.warmth) > 0.01f ||
+            fabsf(tuning.sharpness - 1.0f) > 0.02f);
+}
+
+static int clone_user_lut_cpu(int look_id, UserLutSlot* dst) {
+    if (!is_user_lut_id(look_id)) return 0;
+    const UserLutSlot* src = &s_user_luts[look_id - USER_LUT_BASE_ID];
+    if (!src->valid || !src->q15_rgb || src->size < USER_LUT_MIN_SIZE || src->size > USER_LUT_MAX_SIZE) {
+        return 0;
+    }
+    const size_t n = (size_t)src->size;
+    const size_t bytes = n * n * n * 3 * sizeof(uint16_t);
+    uint16_t* copy = (uint16_t*)malloc(bytes);
+    if (!copy) return 0;
+    memcpy(copy, src->q15_rgb, bytes);
+    *dst = *src;
+    dst->q15_rgb = copy;
+    dst->atlas_rgba = NULL;
+    return 1;
+}
+
+typedef struct {
+    const UserLutSlot* slot;
+    const UserLutTables* tables;
+    uint8_t* data;
+    uint32_t width;
+    uint32_t y_start;
+    uint32_t y_end;
+    uint32_t channels;
+    uint32_t stride;
+    int intensity_q8;
+} UserLutWorkerArgs;
+
+static void* user_lut_worker_main(void* arg) {
+    UserLutWorkerArgs* w = (UserLutWorkerArgs*)arg;
+    user_lut_grade_rows(w->slot, w->tables, w->data, w->width,
+                        w->y_start, w->y_end, w->channels, w->stride, w->intensity_q8);
+    return NULL;
+}
+
+static void user_lut_grade_raster_mt(const UserLutSlot* slot,
+                                     uint8_t* data,
+                                     uint32_t width,
+                                     uint32_t height,
+                                     uint32_t channels,
+                                     uint32_t stride) {
+    if (!slot || !slot->valid || !slot->q15_rgb || slot->intensity <= 0.001f) return;
+    UserLutTables tables;
+    user_lut_build_tables(slot, &tables);
+    int intensity_q8 = (int)lroundf(clamp01_f(slot->intensity) * 256.0f);
+    if (intensity_q8 <= 0) return;
+    if (intensity_q8 > 256) intensity_q8 = 256;
+
+    if (height < 256 || (size_t)width * height < 262144) {
+        user_lut_grade_rows(slot, &tables, data, width, 0, height, channels, stride, intensity_q8);
+        return;
+    }
+
+    const int num_threads = 4;
+    pthread_t threads[4];
+    UserLutWorkerArgs args[4];
+    uint32_t chunk = height / num_threads;
+    int launched = 0;
+    for (int t = 0; t < num_threads; t++) {
+        uint32_t ys = (uint32_t)t * chunk;
+        uint32_t ye = (t == num_threads - 1) ? height : ys + chunk;
+        args[t] = (UserLutWorkerArgs){slot, &tables, data, width, ys, ye, channels, stride, intensity_q8};
+        if (t < num_threads - 1) {
+            if (pthread_create(&threads[t], NULL, user_lut_worker_main, &args[t]) == 0) {
+                launched++;
+            } else {
+                user_lut_worker_main(&args[t]);
+                threads[t] = 0;
+            }
+        } else {
+            user_lut_worker_main(&args[t]);
+        }
+    }
+    for (int t = 0; t < launched; t++) {
+        if (threads[t]) pthread_join(threads[t], NULL);
+    }
+}
+
+static void user_lut_grade_yuv420(const UserLutSlot* slot,
+                                  uint8_t* y_plane, uint32_t y_stride,
+                                  uint8_t* uv_plane, uint32_t uv_stride,
+                                  uint32_t width, uint32_t height, int is_nv21) {
+    if (!slot || !slot->valid || !slot->q15_rgb || slot->intensity <= 0.001f) return;
+    UserLutTables tables;
+    user_lut_build_tables(slot, &tables);
+    int intensity_q8 = (int)lroundf(clamp01_f(slot->intensity) * 256.0f);
+    if (intensity_q8 <= 0) return;
+    if (intensity_q8 > 256) intensity_q8 = 256;
+
+    for (uint32_t y = 0; y + 1 < height; y += 2) {
+        uint8_t* y_row0 = y_plane + (size_t)y * y_stride;
+        uint8_t* y_row1 = y_plane + (size_t)(y + 1) * y_stride;
+        uint8_t* uv_row = uv_plane + (size_t)(y >> 1) * uv_stride;
+        for (uint32_t x = 0; x + 1 < width; x += 2) {
+            int cb = (int)uv_row[is_nv21 ? x + 1 : x] - 128;
+            int cr = (int)uv_row[is_nv21 ? x : x + 1] - 128;
+            int r_uv = (359 * cr) >> 8;
+            int g_uv = (88 * cb + 183 * cr) >> 8;
+            int b_uv = (454 * cb) >> 8;
+
+            int sum_cb = 0, sum_cr = 0;
+            uint8_t* y_ptrs[4] = { &y_row0[x], &y_row0[x + 1], &y_row1[x], &y_row1[x + 1] };
+            for (int k = 0; k < 4; k++) {
+                int yv = *y_ptrs[k];
+                int r0 = lut_clamp_u8(yv + r_uv);
+                int g0 = lut_clamp_u8(yv - g_uv);
+                int b0 = lut_clamp_u8(yv + b_uv);
+                uint8_t r1, g1, b1;
+                user_lut_eval_rgb(slot, &tables, r0, g0, b0, intensity_q8, &r1, &g1, &b1);
+                *y_ptrs[k] = lut_clamp_u8((77 * r1 + 150 * g1 + 29 * b1 + 128) >> 8);
+                sum_cb += ((-43 * r1 - 85 * g1 + 128 * b1) >> 8) + 128;
+                sum_cr += ((128 * r1 - 107 * g1 - 21 * b1) >> 8) + 128;
+            }
+            uint8_t avg_u = lut_clamp_u8((sum_cb + 2) >> 2);
+            uint8_t avg_v = lut_clamp_u8((sum_cr + 2) >> 2);
+            uv_row[is_nv21 ? x + 1 : x] = avg_u;
+            uv_row[is_nv21 ? x : x + 1] = avg_v;
+        }
+    }
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_google_android_patch_cameralooks_TomteLutManager_nativeSetUserLut(
+    JNIEnv* env, jclass clazz, jint lookId, jint size,
+    jfloatArray domainMin, jfloatArray domainMax, jfloat intensity, jfloatArray rgbData) {
+    (void)clazz;
+    if (!is_user_lut_id(lookId) || !rgbData || size < USER_LUT_MIN_SIZE || size > USER_LUT_MAX_SIZE) {
+        return JNI_FALSE;
+    }
+    jsize expected = size * size * size * 3;
+    if ((*env)->GetArrayLength(env, rgbData) < expected) {
+        return JNI_FALSE;
+    }
+    float dmin[3] = {0.0f, 0.0f, 0.0f};
+    float dmax[3] = {1.0f, 1.0f, 1.0f};
+    if (domainMin && (*env)->GetArrayLength(env, domainMin) >= 3) {
+        (*env)->GetFloatArrayRegion(env, domainMin, 0, 3, dmin);
+    }
+    if (domainMax && (*env)->GetArrayLength(env, domainMax) >= 3) {
+        (*env)->GetFloatArrayRegion(env, domainMax, 0, 3, dmax);
+    }
+    jfloat* data = (*env)->GetFloatArrayElements(env, rgbData, NULL);
+    if (!data) return JNI_FALSE;
+
+    pthread_mutex_lock(&s_grade_lock);
+    uint32_t next_gen = ++s_user_lut_gen_counter;
+    int ok = populate_user_lut_slot(&s_user_luts[lookId - USER_LUT_BASE_ID],
+                                    size, dmin, dmax, intensity, data, next_gen);
+    pthread_mutex_unlock(&s_grade_lock);
+
+    (*env)->ReleaseFloatArrayElements(env, rgbData, data, JNI_ABORT);
+    return ok ? JNI_TRUE : JNI_FALSE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_google_android_patch_cameralooks_TomteLutManager_nativeClearUserLut(
+    JNIEnv* env, jclass clazz, jint lookId) {
+    (void)env; (void)clazz;
+    if (!is_user_lut_id(lookId)) return;
+    pthread_mutex_lock(&s_grade_lock);
+    free_user_lut_slot(&s_user_luts[lookId - USER_LUT_BASE_ID]);
+    s_user_lut_gen_counter++;
+    pthread_mutex_unlock(&s_grade_lock);
+}
+
+JNIEXPORT void JNICALL
+Java_com_google_android_patch_cameralooks_TomteLutManager_nativeSetUserLutIntensity(
+    JNIEnv* env, jclass clazz, jint lookId, jfloat intensity) {
+    (void)env; (void)clazz;
+    if (!is_user_lut_id(lookId)) return;
+    pthread_mutex_lock(&s_grade_lock);
+    UserLutSlot* slot = &s_user_luts[lookId - USER_LUT_BASE_ID];
+    if (slot->valid) {
+        slot->intensity = clamp01_f(intensity);
+    }
+    pthread_mutex_unlock(&s_grade_lock);
+}
+
+JNIEXPORT jboolean JNICALL
+Java_com_google_android_patch_cameralooks_TomteLutManager_nativeGradeArgbPixels(
+    JNIEnv* env, jclass clazz, jint lookId, jintArray pixels, jint count) {
+    (void)clazz;
+    if (!is_user_lut_id(lookId) || !pixels || count <= 0) return JNI_FALSE;
+    if ((*env)->GetArrayLength(env, pixels) < count) return JNI_FALSE;
+
+    UserLutSlot local_slot = {0};
+    pthread_mutex_lock(&s_grade_lock);
+    int ok = clone_user_lut_cpu(lookId, &local_slot);
+    pthread_mutex_unlock(&s_grade_lock);
+    if (!ok) return JNI_FALSE;
+
+    jint* argb = (*env)->GetIntArrayElements(env, pixels, NULL);
+    if (!argb) {
+        free_user_lut_slot(&local_slot);
+        return JNI_FALSE;
+    }
+
+    UserLutTables tables;
+    user_lut_build_tables(&local_slot, &tables);
+    int intensity_q8 = (int)lroundf(clamp01_f(local_slot.intensity) * 256.0f);
+    if (intensity_q8 < 0) intensity_q8 = 0;
+    if (intensity_q8 > 256) intensity_q8 = 256;
+
+    for (jint i = 0; i < count; i++) {
+        uint32_t px = (uint32_t)argb[i];
+        int r = (px >> 16) & 0xFF;
+        int g = (px >> 8) & 0xFF;
+        int b = px & 0xFF;
+        uint8_t rr, gg, bb;
+        user_lut_eval_rgb(&local_slot, &tables, r, g, b, intensity_q8, &rr, &gg, &bb);
+        argb[i] = (jint)((px & 0xFF000000U) | ((uint32_t)rr << 16) | ((uint32_t)gg << 8) | (uint32_t)bb);
+    }
+
+    (*env)->ReleaseIntArrayElements(env, pixels, argb, 0);
+    free_user_lut_slot(&local_slot);
+    return JNI_TRUE;
+}
+
 JNIEXPORT void JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeSetFineTuning(
     JNIEnv *env, jclass clazz, jfloat contrast, jfloat shadows, jfloat highlights, jfloat vibrance, jfloat tint, jfloat warmth, jfloat sharpness) {
@@ -373,6 +606,13 @@ typedef struct {
     EGLContext context;
     EGLSurface surface;
     GLuint program;
+    GLuint lut_program;
+    GLuint lut_texture;
+    int lut_loaded_look_id;
+    uint32_t lut_loaded_gen;
+    int lut_size;
+    int lut_atlas_cols;
+    int lut_atlas_rows;
     jlong output_layer;
     int64_t retry_started_ms;
     PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC native_buffer;
@@ -423,6 +663,69 @@ static GLuint create_preview_program(void) {
         "  vec3 weights = texture2D(curve, vec2((luma * 255.0 + 0.5) / 256.0, 0.5)).rgb;"
         "  float sat = mix(saturation, 1.0, (1.0 - weights.b) * step(1.0, saturation));"
         "  gl_FragColor = vec4(clamp(vec3(weights.r) + (rgb - luma) * sat + tint * weights.g, 0.0, 1.0), 1.0);"
+        "}";
+    GLuint vertex = compile_preview_shader(GL_VERTEX_SHADER, vertex_source);
+    GLuint fragment = compile_preview_shader(GL_FRAGMENT_SHADER, fragment_source);
+    GLuint program = 0;
+    if (vertex && fragment) {
+        program = glCreateProgram();
+        glAttachShader(program, vertex);
+        glAttachShader(program, fragment);
+        glBindAttribLocation(program, 0, "position");
+        glLinkProgram(program);
+        GLint linked;
+        glGetProgramiv(program, GL_LINK_STATUS, &linked);
+        if (!linked) {
+            glDeleteProgram(program);
+            program = 0;
+        }
+    }
+    if (vertex) glDeleteShader(vertex);
+    if (fragment) glDeleteShader(fragment);
+    return program;
+}
+
+static GLuint create_user_lut_preview_program(void) {
+    static const char vertex_source[] =
+        "attribute vec2 position; varying vec2 uv;"
+        "void main() { uv = position * 0.5 + 0.5; gl_Position = vec4(position, 0.0, 1.0); }";
+    static const char fragment_source[] =
+        "#extension GL_OES_EGL_image_external : require\n"
+        "#ifdef GL_FRAGMENT_PRECISION_HIGH\nprecision highp float;\n#else\nprecision mediump float;\n#endif\n"
+        "varying vec2 uv;"
+        "uniform samplerExternalOES frame;"
+        "uniform sampler2D lutAtlas;"
+        "uniform sampler2D curve;"
+        "uniform float lutSize;"
+        "uniform vec2 atlasGrid;"
+        "uniform vec2 atlasInvDim;"
+        "uniform vec3 domMin;"
+        "uniform vec3 domInvRange;"
+        "uniform float lutIntensity;"
+        "uniform float saturation;"
+        "uniform vec3 tint;"
+        "vec3 sampleSlice(float sliceIdx, vec2 rgScaled) {"
+        "  float col = mod(sliceIdx, atlasGrid.x);"
+        "  float row = floor(sliceIdx / atlasGrid.x);"
+        "  vec2 px = vec2(col * lutSize, row * lutSize) + vec2(0.5) + rgScaled;"
+        "  return texture2D(lutAtlas, px * atlasInvDim).rgb;"
+        "}"
+        "void main() {"
+        "  vec3 rgb = texture2D(frame, uv).rgb;"
+        "  vec3 n = clamp((rgb - domMin) * domInvRange, 0.0, 1.0);"
+        "  float maxIdx = lutSize - 1.0;"
+        "  vec2 rgScaled = n.rg * maxIdx;"
+        "  float bScaled = n.b * maxIdx;"
+        "  float b0 = floor(bScaled);"
+        "  float b1 = min(b0 + 1.0, maxIdx);"
+        "  float bf = bScaled - b0;"
+        "  vec3 c0 = sampleSlice(b0, rgScaled);"
+        "  vec3 c1 = sampleSlice(b1, rgScaled);"
+        "  vec3 graded = mix(rgb, mix(c0, c1, bf), lutIntensity);"
+        "  float luma = dot(graded, vec3(0.30078125, 0.5859375, 0.11328125));"
+        "  vec3 weights = texture2D(curve, vec2((luma * 255.0 + 0.5) / 256.0, 0.5)).rgb;"
+        "  float sat = mix(saturation, 1.0, (1.0 - weights.b) * step(1.0, saturation));"
+        "  gl_FragColor = vec4(clamp(vec3(weights.r) + (graded - luma) * sat + tint * weights.g, 0.0, 1.0), 1.0);"
         "}";
     GLuint vertex = compile_preview_shader(GL_VERTEX_SHADER, vertex_source);
     GLuint fragment = compile_preview_shader(GL_FRAGMENT_SHADER, fragment_source);
@@ -500,7 +803,7 @@ JNIEXPORT jobject JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     JNIEnv* env, jclass clazz, jobject source, jint look_id, jint dataspace, jlong output_layer) {
     (void)clazz;
-    if (!source || look_id < 0 || look_id > 12) return source;
+    if (!source || !is_supported_look_id(look_id)) return source;
     const int transfer = (dataspace >> 22) & 31;
     if (transfer == 6 || transfer == 7) return source;  // PQ and HLG are outside the SDR grade.
     AHardwareBuffer* input = AHardwareBuffer_fromHardwareBuffer(env, source);
@@ -520,7 +823,42 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     }
     if (pthread_mutex_trylock(&s_grade_lock) != 0) return retry_preview(renderer, source);
     init_look_luts();
-    update_active_luts(look_id, s_viewfinder_tuning);
+
+    const int use_user_lut = is_user_lut_id(look_id);
+    int lut_size = 0, lut_cols = 0, lut_rows = 0;
+    float lut_dom_min[3] = {0.0f, 0.0f, 0.0f};
+    float lut_dom_inv[3] = {1.0f, 1.0f, 1.0f};
+    float lut_intensity = 1.0f;
+    uint8_t* pending_atlas = NULL;
+    uint32_t lut_gen = 0;
+
+    if (use_user_lut) {
+        const UserLutSlot* slot = &s_user_luts[look_id - USER_LUT_BASE_ID];
+        if (!slot->valid || !slot->atlas_rgba) {
+            pthread_mutex_unlock(&s_grade_lock);
+            return source;
+        }
+        lut_size = slot->size;
+        lut_cols = slot->atlas_cols;
+        lut_rows = slot->atlas_rows;
+        lut_intensity = slot->intensity;
+        lut_gen = slot->generation;
+        for (int c = 0; c < 3; c++) {
+            lut_dom_min[c] = slot->domain_min[c];
+            lut_dom_inv[c] = 1.0f / fmaxf(slot->domain_max[c] - slot->domain_min[c], 1e-5f);
+        }
+        if (renderer->lut_loaded_look_id != look_id || renderer->lut_loaded_gen != lut_gen || !renderer->lut_texture) {
+            size_t atlas_bytes = (size_t)lut_cols * (size_t)lut_size * (size_t)lut_rows * (size_t)lut_size * 4;
+            pending_atlas = (uint8_t*)malloc(atlas_bytes);
+            if (pending_atlas) {
+                memcpy(pending_atlas, slot->atlas_rgba, atlas_bytes);
+            }
+        }
+        update_active_luts(0, s_viewfinder_tuning);
+    } else {
+        update_active_luts(look_id, s_viewfinder_tuning);
+    }
+
     uint8_t curve[256][3];
     for (int i = 0; i < 256; i++) {
         curve[i][0] = s_active_lut_y[i];
@@ -528,7 +866,7 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
         curve[i][2] = s_sat_weight[i];
     }
     const float saturation = s_active_saturation;
-    const int monochrome = s_look_profiles[look_id].is_monochrome;
+    const int monochrome = use_user_lut ? 0 : s_look_profiles[look_id].is_monochrome;
     const float u = monochrome ? 0.0f : s_active_shift_u / 255.0f;
     const float v = monochrome ? 0.0f : s_active_shift_v / 255.0f;
     pthread_mutex_unlock(&s_grade_lock);
@@ -538,15 +876,45 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     EGLSurface previous_draw = eglGetCurrentSurface(EGL_DRAW);
     EGLSurface previous_read = eglGetCurrentSurface(EGL_READ);
     EGLDisplay display = renderer->display;
-    if (!eglMakeCurrent(display, renderer->surface, renderer->surface, renderer->context)) return retry_preview(renderer, source);
+    if (!eglMakeCurrent(display, renderer->surface, renderer->surface, renderer->context)) {
+        free(pending_atlas);
+        return retry_preview(renderer, source);
+    }
 
     jobject graded = NULL;
     AHardwareBuffer* output = NULL;
     GLuint textures[3] = {0};
     GLuint framebuffer = 0;
     EGLImage input_image = EGL_NO_IMAGE, output_image = EGL_NO_IMAGE;
-    if (!renderer->program) renderer->program = create_preview_program();
-    if (!renderer->program) goto cleanup;
+    GLuint active_program = 0;
+    if (use_user_lut) {
+        if (!renderer->lut_program) renderer->lut_program = create_user_lut_preview_program();
+        active_program = renderer->lut_program;
+        if (pending_atlas) {
+            if (!renderer->lut_texture) glGenTextures(1, &renderer->lut_texture);
+            if (renderer->lut_texture) {
+                glBindTexture(GL_TEXTURE_2D, renderer->lut_texture);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, lut_cols * lut_size, lut_rows * lut_size, 0,
+                             GL_RGBA, GL_UNSIGNED_BYTE, pending_atlas);
+                renderer->lut_loaded_look_id = look_id;
+                renderer->lut_loaded_gen = lut_gen;
+                renderer->lut_size = lut_size;
+                renderer->lut_atlas_cols = lut_cols;
+                renderer->lut_atlas_rows = lut_rows;
+            }
+        }
+        if (!renderer->lut_texture) active_program = 0;
+    } else {
+        if (!renderer->program) renderer->program = create_preview_program();
+        active_program = renderer->program;
+    }
+    free(pending_atlas);
+    pending_atlas = NULL;
+    if (!active_program) goto cleanup;
 
     const AHardwareBuffer_Desc output_desc = {
         .width = desc.width, .height = desc.height, .layers = 1,
@@ -567,14 +935,14 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, textures[0], 0);
     if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) goto cleanup;
 
-    glUseProgram(renderer->program);
+    glUseProgram(active_program);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_EXTERNAL_OES, textures[1]);
     glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_EXTERNAL_OES, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     renderer->image_target(GL_TEXTURE_EXTERNAL_OES, input_image);
-    glUniform1i(glGetUniformLocation(renderer->program, "frame"), 0);
+    glUniform1i(glGetUniformLocation(active_program, "frame"), 0);
 
     glActiveTexture(GL_TEXTURE1);
     glBindTexture(GL_TEXTURE_2D, textures[2]);
@@ -582,10 +950,26 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeGradePreview(
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, 256, 1, 0, GL_RGB, GL_UNSIGNED_BYTE, curve);
-    glUniform1i(glGetUniformLocation(renderer->program, "curve"), 1);
-    glUniform1f(glGetUniformLocation(renderer->program, "saturation"), saturation);
-    glUniform3f(glGetUniformLocation(renderer->program, "tint"),
+    glUniform1i(glGetUniformLocation(active_program, "curve"), 1);
+    glUniform1f(glGetUniformLocation(active_program, "saturation"), saturation);
+    glUniform3f(glGetUniformLocation(active_program, "tint"),
                 1.402f * v, -0.344136f * u - 0.714136f * v, 1.772f * u);
+    if (use_user_lut) {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, renderer->lut_texture);
+        glUniform1i(glGetUniformLocation(active_program, "lutAtlas"), 2);
+        glUniform1f(glGetUniformLocation(active_program, "lutSize"), (GLfloat)renderer->lut_size);
+        glUniform2f(glGetUniformLocation(active_program, "atlasGrid"),
+                    (GLfloat)renderer->lut_atlas_cols, (GLfloat)renderer->lut_atlas_rows);
+        glUniform2f(glGetUniformLocation(active_program, "atlasInvDim"),
+                    1.0f / (GLfloat)(renderer->lut_atlas_cols * renderer->lut_size),
+                    1.0f / (GLfloat)(renderer->lut_atlas_rows * renderer->lut_size));
+        glUniform3f(glGetUniformLocation(active_program, "domMin"),
+                    lut_dom_min[0], lut_dom_min[1], lut_dom_min[2]);
+        glUniform3f(glGetUniformLocation(active_program, "domInvRange"),
+                    lut_dom_inv[0], lut_dom_inv[1], lut_dom_inv[2]);
+        glUniform1f(glGetUniformLocation(active_program, "lutIntensity"), lut_intensity);
+    }
     if (glGetError() != GL_NO_ERROR) goto cleanup;
 
     static const GLfloat quad[] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
@@ -1239,19 +1623,20 @@ JNIEXPORT void JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareBuffer(
     JNIEnv *env, jclass clazz, jobject hwBuffer, jint lookId, jfloatArray snapshot) {
     (void)clazz;
-    if (!hwBuffer || lookId < 0 || lookId > 12) return;
+    if (!hwBuffer || !is_supported_look_id(lookId)) return;
 
+    const int use_user_lut = is_user_lut_id(lookId);
+    UserLutSlot user_slot = {0};
     pthread_mutex_lock(&s_grade_lock);
     GradeTuning tuning = capture_grade_tuning(env, snapshot);
-    int has_fine_tuning = (fabsf(tuning.contrast) > 0.01f ||
-                           fabsf(tuning.shadows) > 0.01f ||
-                           fabsf(tuning.highlights) > 0.01f ||
-                           fabsf(tuning.vibrance) > 0.01f ||
-                           fabsf(tuning.tint) > 0.01f ||
-                           fabsf(tuning.warmth) > 0.01f ||
-                           fabsf(tuning.sharpness - 1.0f) > 0.02f);
+    int has_fine_tuning = has_active_grade_tuning(tuning);
 
-    if (lookId == 0 && !has_fine_tuning) {
+    if (use_user_lut) {
+        if (!clone_user_lut_cpu(lookId, &user_slot) && !has_fine_tuning) {
+            pthread_mutex_unlock(&s_grade_lock);
+            return;
+        }
+    } else if (lookId == 0 && !has_fine_tuning) {
         pthread_mutex_unlock(&s_grade_lock);
         return;
     }
@@ -1260,9 +1645,9 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
         init_look_luts();
     }
 
-    update_active_luts(lookId, tuning);
+    update_active_luts(use_user_lut ? 0 : lookId, tuning);
 
-    const LookProfile* prof = (lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
+    const LookProfile* prof = (!use_user_lut && lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
     uint8_t lut_y[256];
     memcpy(lut_y, s_active_lut_y, sizeof(lut_y));
     int16_t scale_uv = (int16_t)roundf(s_active_saturation * 256.0f);
@@ -1272,13 +1657,17 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
     pthread_mutex_unlock(&s_grade_lock);
 
     AHardwareBuffer* buffer = AHardwareBuffer_fromHardwareBuffer(env, hwBuffer);
-    if (!buffer) return;
+    if (!buffer) {
+        free_user_lut_slot(&user_slot);
+        return;
+    }
 
     AHardwareBuffer_Desc desc;
     AHardwareBuffer_describe(buffer, &desc);
 
     // Issue #95 Fix: Ignore PiP minimap / Zoom Stabilization preview buffers (< 640x480)
     if (desc.width < 640 || desc.height < 480) {
+        free_user_lut_slot(&user_slot);
         return;
     }
 
@@ -1302,24 +1691,35 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
             -1, NULL, &virt);
         if (res == 0 && virt) {
             if (is_rgba) {
-                neon_grade_rgba((uint8_t*)virt, desc.width, desc.height, desc.stride * 4,
-                                lut_y, scale_uv, shift_u, shift_v, is_monochrome);
+                if (user_slot.valid) {
+                    user_lut_grade_raster_mt(&user_slot, (uint8_t*)virt, desc.width, desc.height, 4, desc.stride * 4);
+                }
+                if (!user_slot.valid || has_fine_tuning) {
+                    neon_grade_rgba((uint8_t*)virt, desc.width, desc.height, desc.stride * 4,
+                                    lut_y, scale_uv, shift_u, shift_v, is_monochrome);
+                }
             } else {
                 uint32_t y_size = desc.stride * desc.height;
-                neon_grade_y((uint8_t*)virt, desc.width, desc.height, desc.stride, lut_y);
                 uint8_t* uv_data = (uint8_t*)virt + y_size;
                 uint32_t uv_h = desc.height / 2;
-                if (is_monochrome) {
-                    for (uint32_t y = 0; y < uv_h; y++) {
-                        memset(uv_data + y * desc.stride, 128, desc.width);
+                if (user_slot.valid) {
+                    user_lut_grade_yuv420(&user_slot, (uint8_t*)virt, desc.stride, uv_data, desc.stride,
+                                          desc.width, desc.height, 0);
+                }
+                if (!user_slot.valid || has_fine_tuning) {
+                    neon_grade_y((uint8_t*)virt, desc.width, desc.height, desc.stride, lut_y);
+                    if (is_monochrome) {
+                        for (uint32_t y = 0; y < uv_h; y++) {
+                            memset(uv_data + y * desc.stride, 128, desc.width);
+                        }
+                    } else {
+                        neon_grade_uv_nv12(uv_data, desc.width, uv_h, desc.stride, scale_uv, shift_u, shift_v);
                     }
-                } else {
-                    neon_grade_uv_nv12(uv_data, desc.width, uv_h, desc.stride, scale_uv, shift_u, shift_v);
                 }
             }
             AHardwareBuffer_unlock(buffer, NULL);
-            return;
         }
+        free_user_lut_slot(&user_slot);
         return;
     }
 
@@ -1327,79 +1727,98 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessHardwareB
     uint32_t height = desc.height;
 
     if (is_rgba) {
-        neon_grade_rgba((uint8_t*)planes.planes[0].data, width, height,
-                        planes.planes[0].rowStride, lut_y, scale_uv, shift_u, shift_v, is_monochrome);
+        if (user_slot.valid) {
+            user_lut_grade_raster_mt(&user_slot, (uint8_t*)planes.planes[0].data, width, height, 4,
+                                     planes.planes[0].rowStride);
+        }
+        if (!user_slot.valid || has_fine_tuning) {
+            neon_grade_rgba((uint8_t*)planes.planes[0].data, width, height,
+                            planes.planes[0].rowStride, lut_y, scale_uv, shift_u, shift_v, is_monochrome);
+        }
     } else if (planes.planeCount == 1) {
         uint32_t y_size = planes.planes[0].rowStride * height;
-        neon_grade_y((uint8_t*)planes.planes[0].data, width, height,
-                     planes.planes[0].rowStride, lut_y);
         uint8_t* uv_data = (uint8_t*)planes.planes[0].data + y_size;
         uint32_t uv_h = (height + 1) / 2;
-        if (is_monochrome) {
-            for (uint32_t y = 0; y < uv_h; y++) {
-                memset(uv_data + y * planes.planes[0].rowStride, 128, width);
+        if (user_slot.valid) {
+            user_lut_grade_yuv420(&user_slot, (uint8_t*)planes.planes[0].data, planes.planes[0].rowStride,
+                                  uv_data, planes.planes[0].rowStride, width, height, 0);
+        }
+        if (!user_slot.valid || has_fine_tuning) {
+            neon_grade_y((uint8_t*)planes.planes[0].data, width, height,
+                         planes.planes[0].rowStride, lut_y);
+            if (is_monochrome) {
+                for (uint32_t y = 0; y < uv_h; y++) {
+                    memset(uv_data + y * planes.planes[0].rowStride, 128, width);
+                }
+            } else {
+                neon_grade_uv_nv12(uv_data, width, uv_h, planes.planes[0].rowStride, scale_uv, shift_u, shift_v);
             }
-        } else {
-            neon_grade_uv_nv12(uv_data, width, uv_h, planes.planes[0].rowStride, scale_uv, shift_u, shift_v);
         }
     } else {
-        neon_grade_y((uint8_t*)planes.planes[0].data, width, height,
-                     planes.planes[0].rowStride, lut_y);
-
         uint32_t uv_h = (height + 1) / 2;
         int is_interleaved = (planes.planeCount >= 2 && planes.planes[1].pixelStride == 2);
         if (!is_interleaved && planes.planeCount == 2) {
             is_interleaved = 1;
         }
+        uint32_t uv_stride = planes.planes[1].rowStride ? planes.planes[1].rowStride : width;
+        uint8_t* uv_data = (uint8_t*)planes.planes[1].data;
+        int16_t shift_even = shift_u;
+        int16_t shift_odd = shift_v;
+        int is_nv21 = 0;
+        if (planes.planeCount >= 3 && planes.planes[2].data && planes.planes[2].data < planes.planes[1].data) {
+            uv_data = (uint8_t*)planes.planes[2].data;
+            shift_even = shift_v;
+            shift_odd = shift_u;
+            is_nv21 = 1;
+        }
 
-        if (is_interleaved) {
-            uint32_t uv_stride = planes.planes[1].rowStride ? planes.planes[1].rowStride : width;
-            uint8_t* uv_data = (uint8_t*)planes.planes[1].data;
-            int16_t shift_even = shift_u;
-            int16_t shift_odd = shift_v;
-
-            if (planes.planeCount >= 3 && planes.planes[2].data && planes.planes[2].data < planes.planes[1].data) {
-                uv_data = (uint8_t*)planes.planes[2].data;
-                shift_even = shift_v;
-                shift_odd = shift_u;
-            }
-
-            if (is_monochrome) {
-                for (uint32_t y = 0; y < uv_h; y++) {
-                    memset(uv_data + y * uv_stride, 128, width);
+        if (user_slot.valid && is_interleaved) {
+            user_lut_grade_yuv420(&user_slot, (uint8_t*)planes.planes[0].data, planes.planes[0].rowStride,
+                                  uv_data, uv_stride, width, height, is_nv21);
+        }
+        if (!user_slot.valid || has_fine_tuning) {
+            neon_grade_y((uint8_t*)planes.planes[0].data, width, height,
+                         planes.planes[0].rowStride, lut_y);
+            if (is_interleaved) {
+                if (is_monochrome) {
+                    for (uint32_t y = 0; y < uv_h; y++) {
+                        memset(uv_data + y * uv_stride, 128, width);
+                    }
+                } else {
+                    neon_grade_uv_nv12(uv_data, width, uv_h, uv_stride, scale_uv, shift_even, shift_odd);
                 }
-            } else {
-                neon_grade_uv_nv12(uv_data, width, uv_h, uv_stride, scale_uv, shift_even, shift_odd);
             }
         }
     }
 
     AHardwareBuffer_unlock(buffer, NULL);
+    free_user_lut_slot(&user_slot);
 }
 
 JNIEXPORT void JNICALL
 Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterImage(
     JNIEnv *env, jclass clazz, jlong dataPtr, jint width, jint height, jint channels, jint stride, jint lookId, jfloatArray snapshot) {
-    (void)env; (void)clazz;
+    (void)clazz;
     if (dataPtr == 0 || width <= 0 || height <= 0 || (channels != 3 && channels != 4) || stride <= 0) {
         LOGE("nativeProcessRasterImage: invalid arguments (ptr=0x%lx, w=%d, h=%d, ch=%d, stride=%d)",
              (unsigned long)dataPtr, width, height, channels, stride);
         return;
     }
 
-    if (lookId < 0 || lookId > 12) lookId = 0;
+    if (!is_supported_look_id(lookId)) lookId = 0;
+    const int use_user_lut = is_user_lut_id(lookId);
+    UserLutSlot user_slot = {0};
 
     pthread_mutex_lock(&s_grade_lock);
     GradeTuning tuning = capture_grade_tuning(env, snapshot);
-    int has_fine_tuning = (fabsf(tuning.contrast) > 0.01f ||
-                           fabsf(tuning.shadows) > 0.01f ||
-                           fabsf(tuning.highlights) > 0.01f ||
-                           fabsf(tuning.vibrance) > 0.01f ||
-                           fabsf(tuning.tint) > 0.01f ||
-                           fabsf(tuning.warmth) > 0.01f ||
-                           fabsf(tuning.sharpness - 1.0f) > 0.02f);
+    int has_fine_tuning = has_active_grade_tuning(tuning);
 
-    if (lookId == 0 && !has_fine_tuning) {
+    if (use_user_lut) {
+        if (!clone_user_lut_cpu(lookId, &user_slot) && !has_fine_tuning) {
+            pthread_mutex_unlock(&s_grade_lock);
+            return;
+        }
+    } else if (lookId == 0 && !has_fine_tuning) {
         pthread_mutex_unlock(&s_grade_lock);
         return;
     }
@@ -1408,9 +1827,9 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
         init_look_luts();
     }
 
-    update_active_luts(lookId, tuning);
+    update_active_luts(use_user_lut ? 0 : lookId, tuning);
 
-    const LookProfile* prof = (lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
+    const LookProfile* prof = (!use_user_lut && lookId >= 0 && lookId < 13) ? &s_look_profiles[lookId] : &s_look_profiles[0];
     int is_monochrome = prof->is_monochrome;
 
     float sat = s_active_saturation;
@@ -1423,11 +1842,18 @@ Java_com_google_android_patch_cameralooks_TomteInitHelper_nativeProcessRasterIma
     grade.roll_off_active = s_roll_off_active;
     pthread_mutex_unlock(&s_grade_lock);
 
-    LOGI("ProPatcher: Grading Captured Photo: %dx%d (%d channels, stride=%d), Look=%d, Mono=%d, Sat=%.2f, U_shift=%.1f, V_shift=%.1f",
-         width, height, channels, stride, lookId, is_monochrome, sat, shift_u, shift_v);
+    LOGI("ProPatcher: Grading Captured Photo: %dx%d (%d channels, stride=%d), Look=%d, UserLut=%d, Mono=%d, Sat=%.2f",
+         width, height, channels, stride, lookId, user_slot.valid, is_monochrome, sat);
 
-    lut_grade_raster((uint8_t*)dataPtr, (uint32_t)width, (uint32_t)height, (uint32_t)channels, (uint32_t)stride,
-                     sat, shift_u, shift_v, is_monochrome, &grade);
+    if (user_slot.valid) {
+        user_lut_grade_raster_mt(&user_slot, (uint8_t*)dataPtr, (uint32_t)width, (uint32_t)height,
+                                 (uint32_t)channels, (uint32_t)stride);
+        free_user_lut_slot(&user_slot);
+    }
+    if (!use_user_lut || has_fine_tuning) {
+        lut_grade_raster((uint8_t*)dataPtr, (uint32_t)width, (uint32_t)height, (uint32_t)channels, (uint32_t)stride,
+                         sat, shift_u, shift_v, is_monochrome, &grade);
+    }
 }
 
 static inline uint8x8_t rgb_luma8(uint8x8_t r, uint8x8_t g, uint8x8_t b) {

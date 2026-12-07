@@ -70,6 +70,10 @@
 
 .field public static sCurrentVae:Ljava/lang/ref/WeakReference;
 
+.field public static sCustomLookObjects:[Lqvj;
+
+.field public static sLookManagerRef:Ljava/lang/ref/WeakReference;
+
 
 
 # direct methods
@@ -103,6 +107,10 @@
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentVae:Ljava/lang/ref/WeakReference;
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
 
     const/4 v0, 0x0
 
@@ -2497,7 +2505,7 @@
 
     move-result v0
 
-    if-nez v0, :cond_ret
+    if-nez v0, :cond_sync_luts
 
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sAppContext:Landroid/content/Context;
 
@@ -2505,8 +2513,16 @@
 
     :try_start_ensure_load
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteProPatcherLoader;->load(Landroid/content/Context;)V
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
     :try_end_ensure_load
     .catch Ljava/lang/Throwable; {:try_start_ensure_load .. :try_end_ensure_load} :cond_ret
+
+    :cond_sync_luts
+    :try_start_sync_luts
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->syncIfContextAvailable()V
+    :try_end_sync_luts
+    .catch Ljava/lang/Throwable; {:try_start_sync_luts .. :try_end_sync_luts} :cond_ret
 
     :cond_ret
     return-void
@@ -2535,6 +2551,8 @@
 
     :try_start_loader
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteProPatcherLoader;->load(Landroid/content/Context;)V
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
     :try_end_loader
     .catch Ljava/lang/Throwable; {:try_start_loader .. :try_end_loader} :catch_loader
 
@@ -5940,6 +5958,10 @@
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
 
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
+
     invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
 
     move-result-object v0
@@ -6259,10 +6281,19 @@
 
     const/16 v1, 0xc
 
-    if-gt v0, v1, :cond_keep_native
+    if-gt v0, v1, :cond_check_user_lut
 
     :cond_bypass_native
     const/4 v0, 0x0
+
+    return v0
+
+    :cond_check_user_lut
+    const/16 v1, 0x64
+
+    if-lt v0, v1, :cond_keep_native
+
+    goto :cond_bypass_native
 
     :cond_keep_native
     return v0
@@ -12215,6 +12246,10 @@
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
 
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
+
     invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
 
     move-result-object p0
@@ -12304,4 +12339,555 @@
 
     return-void
 .end method
+
+.method public static registerLookManager(Ljava/lang/Object;)V
+    .locals 1
+
+    if-eqz p0, :cond_reg_done
+
+    new-instance v0, Ljava/lang/ref/WeakReference;
+
+    invoke-direct {v0, p0}, Ljava/lang/ref/WeakReference;-><init>(Ljava/lang/Object;)V
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
+
+    :cond_reg_done
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sAppContext:Landroid/content/Context;
+
+    if-eqz v0, :cond_ret
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    :cond_ret
+    return-void
+.end method
+
+.method public static getOrCreateCustomLook(I)Lqvj;
+    .locals 7
+
+    const/16 v0, 0x64
+
+    if-lt p0, v0, :cond_fallback
+
+    const/16 v1, 0x78
+
+    if-ge p0, v1, :cond_fallback
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->hasEntry(I)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_fallback
+
+    sub-int v6, p0, v0
+
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    if-nez v0, :cond_have_arr
+
+    const/16 v0, 0x14
+
+    new-array v0, v0, [Lqvj;
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    :cond_have_arr
+    aget-object v1, v0, v6
+
+    if-nez v1, :cond_ret_cached
+
+    new-instance v0, Lqvj;
+
+    const/4 v2, 0x1
+
+    const/4 v3, 0x0
+
+    const/4 v4, 0x1
+
+    const/4 v5, 0x0
+
+    move v1, p0
+
+    invoke-direct/range {v0 .. v5}, Lqvj;-><init>(IZZZZ)V
+
+    sget-object v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
+
+    aput-object v0, v1, v6
+
+    return-object v0
+
+    :cond_ret_cached
+    return-object v1
+
+    :cond_fallback
+    sget-object v0, Lqux;->a:Lqux;
+
+    return-object v0
+.end method
+
+.method public static appendCustomLooksToList(Ljava/util/List;)Ljava/util/List;
+    .locals 5
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getIdsSnapshot()[I
+
+    move-result-object v0
+
+    array-length v1, v0
+
+    if-nez v1, :cond_build
+
+    return-object p0
+
+    :cond_build
+    new-instance v2, Ljava/util/ArrayList;
+
+    invoke-direct {v2, p0}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+
+    const/4 v3, 0x0
+
+    :loop_list
+    if-ge v3, v1, :cond_done_list
+
+    aget v4, v0, v3
+
+    invoke-static {v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getOrCreateCustomLook(I)Lqvj;
+
+    move-result-object v4
+
+    invoke-interface {v2, v4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    add-int/lit8 v3, v3, 0x1
+
+    goto :loop_list
+
+    :cond_done_list
+    return-object v2
+.end method
+
+.method public static appendCustomLooksToImmutableList(Lyqc;)Lyqc;
+    .locals 5
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getIdsSnapshot()[I
+
+    move-result-object v0
+
+    array-length v1, v0
+
+    if-nez v1, :cond_build
+
+    return-object p0
+
+    :cond_build
+    new-instance v2, Ljava/util/ArrayList;
+
+    invoke-direct {v2, p0}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+
+    const/4 v3, 0x0
+
+    :loop_imm
+    if-ge v3, v1, :cond_done_imm
+
+    aget v4, v0, v3
+
+    invoke-static {v4}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getOrCreateCustomLook(I)Lqvj;
+
+    move-result-object v4
+
+    invoke-interface {v2, v4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    add-int/lit8 v3, v3, 0x1
+
+    goto :loop_imm
+
+    :cond_done_imm
+    invoke-static {v2}, Lyzu;->ap(Ljava/util/Collection;)Lyqc;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static appendCustomPreviewUris(Lyqc;)Lyqc;
+    .locals 7
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getIdsSnapshot()[I
+
+    move-result-object v0
+
+    array-length v1, v0
+
+    if-nez v1, :cond_build
+
+    return-object p0
+
+    :cond_build
+    new-instance v2, Ljava/util/ArrayList;
+
+    invoke-direct {v2, p0}, Ljava/util/ArrayList;-><init>(Ljava/util/Collection;)V
+
+    const/4 v3, 0x0
+
+    :loop_ids
+    if-ge v3, v1, :cond_done_uris
+
+    aget v4, v0, v3
+
+    const/4 v5, 0x0
+
+    :loop_scenes
+    const/4 v6, 0x6
+
+    if-ge v5, v6, :cond_next_id
+
+    invoke-static {v4, v5}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getPreviewUri(II)Landroid/net/Uri;
+
+    move-result-object v6
+
+    invoke-interface {v2, v6}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+
+    add-int/lit8 v5, v5, 0x1
+
+    goto :loop_scenes
+
+    :cond_next_id
+    add-int/lit8 v3, v3, 0x1
+
+    goto :loop_ids
+
+    :cond_done_uris
+    invoke-static {v2}, Lyzu;->ap(Ljava/util/Collection;)Lyqc;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static getCustomLookDisplayName(Lqvj;)Ljava/lang/String;
+    .locals 2
+
+    if-eqz p0, :cond_null
+
+    iget v0, p0, Lqvj;->d:I
+
+    const/16 v1, 0x64
+
+    if-lt v0, v1, :cond_null
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getLookName(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+
+    :cond_null
+    const/4 v0, 0x0
+
+    return-object v0
+.end method
+
+.method public static isCustomUserLut(Lqvj;)Z
+    .locals 2
+
+    if-eqz p0, :cond_false
+
+    iget v0, p0, Lqvj;->d:I
+
+    const/16 v1, 0x64
+
+    if-lt v0, v1, :cond_false
+
+    const/4 v0, 0x1
+
+    return v0
+
+    :cond_false
+    const/4 v0, 0x0
+
+    return v0
+.end method
+
+.method public static resolveLookDisplayName(Landroid/content/res/Resources;Lqvj;I)Ljava/lang/String;
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCustomLookDisplayName(Lqvj;)Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_res
+
+    return-object v0
+
+    :cond_res
+    invoke-virtual {p0, p2}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static applyLookSummary(Landroidx/preference/Preference;Lqvj;I)V
+    .locals 1
+
+    if-nez p0, :cond_ok
+
+    return-void
+
+    :cond_ok
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCustomLookDisplayName(Lqvj;)Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_res
+
+    invoke-virtual {p0, v0}, Landroidx/preference/Preference;->n(Ljava/lang/CharSequence;)V
+
+    return-void
+
+    :cond_res
+    invoke-virtual {p0, p2}, Landroidx/preference/Preference;->M(I)V
+
+    return-void
+.end method
+
+.method public static selectUserLut(Landroid/content/Context;I)V
+    .locals 2
+
+    if-eqz p0, :cond_ctx_ok
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    :cond_ctx_ok
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->markDirtyForUi()V
+
+    sput p1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->loadFineTuningForLook(I)V
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
+
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    :try_start_mgr
+    check-cast v0, Lqxg;
+
+    invoke-static {p1}, Lqtk;->g(I)Lqvj;
+
+    move-result-object v1
+
+    invoke-virtual {v0, v1}, Lqxg;->b(Lqvj;)V
+    :try_end_mgr
+    .catch Ljava/lang/Throwable; {:try_start_mgr .. :try_end_mgr} :catch_ret
+
+    :catch_ret
+    :cond_ret
+    return-void
+.end method
+
+.method public static onUserLutDeleted(Landroid/content/Context;I)V
+    .locals 1
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->markDirtyForUi()V
+
+    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
+
+    if-ne v0, p1, :cond_ret
+
+    const/4 v0, 0x0
+
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->selectUserLut(Landroid/content/Context;I)V
+
+    :cond_ret
+    return-void
+.end method
+
+.method public static refreshLooksIfDirty()V
+    .locals 4
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->consumeDirtyForUi()Z
+
+    move-result v0
+
+    if-nez v0, :cond_check_mgr
+
+    return-void
+
+    :cond_check_mgr
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
+
+    if-eqz v0, :cond_ret
+
+    invoke-virtual {v0}, Ljava/lang/ref/WeakReference;->get()Ljava/lang/Object;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ret
+
+    :try_start_ref
+    check-cast v0, Lqxg;
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getSelectedLookId()I
+
+    move-result v1
+
+    if-eqz v1, :cond_toggle_nonzero
+
+    sget-object v2, Lqux;->a:Lqux;
+
+    invoke-virtual {v0, v2}, Lqxg;->b(Lqvj;)V
+
+    invoke-static {v1}, Lqtk;->g(I)Lqvj;
+
+    move-result-object v2
+
+    invoke-virtual {v0, v2}, Lqxg;->b(Lqvj;)V
+
+    return-void
+
+    :cond_toggle_nonzero
+    invoke-static {}, Lqtk;->h()Lyqc;
+
+    move-result-object v2
+
+    invoke-interface {v2}, Ljava/util/List;->size()I
+
+    move-result v1
+
+    const/4 v3, 0x1
+
+    if-le v1, v3, :cond_ret
+
+    invoke-interface {v2, v3}, Ljava/util/List;->get(I)Ljava/lang/Object;
+
+    move-result-object v2
+
+    check-cast v2, Lqvj;
+
+    invoke-virtual {v0, v2}, Lqxg;->b(Lqvj;)V
+
+    sget-object v2, Lqux;->a:Lqux;
+
+    invoke-virtual {v0, v2}, Lqxg;->b(Lqvj;)V
+    :try_end_ref
+    .catch Ljava/lang/Throwable; {:try_start_ref .. :try_end_ref} :catch_ref
+
+    :catch_ref
+    :cond_ret
+    return-void
+.end method
+
+.method public static launchLutManager(Landroid/content/Context;)V
+    .locals 0
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->launch(Landroid/content/Context;)V
+
+    return-void
+.end method
+
+.method public static addLutManagerPreference(Landroidx/preference/PreferenceCategory;)V
+    .locals 6
+
+    if-nez p0, :cond_ctx
+
+    return-void
+
+    :cond_ctx
+    iget-object v0, p0, Landroidx/preference/Preference;->j:Landroid/content/Context;
+
+    if-nez v0, :cond_build
+
+    return-void
+
+    :cond_build
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    new-instance v1, Landroidx/preference/Preference;
+
+    invoke-direct {v1, v0}, Landroidx/preference/Preference;-><init>(Landroid/content/Context;)V
+
+    const-string v2, "pref_camera_user_luts_key"
+
+    invoke-virtual {v1, v2}, Landroidx/preference/Preference;->J(Ljava/lang/String;)V
+
+    const-string v2, "Custom 3D LUTs (.cube)"
+
+    invoke-virtual {v1, v2}, Landroidx/preference/Preference;->P(Ljava/lang/CharSequence;)V
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getIdsSnapshot()[I
+
+    move-result-object v2
+
+    array-length v2, v2
+
+    if-lez v2, :cond_empty_sum
+
+    new-instance v3, Ljava/lang/StringBuilder;
+
+    invoke-direct {v3}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(I)Ljava/lang/StringBuilder;
+
+    const-string v2, " imported \u00b7 Tap to import, preview or manage .cube presets"
+
+    invoke-virtual {v3, v2}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v3}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    goto :goto_set_sum
+
+    :cond_empty_sum
+    const-string v2, "Import .cube 3D LUTs for viewfinder, Looks previews & photos"
+
+    :goto_set_sum
+    invoke-virtual {v1, v2}, Landroidx/preference/Preference;->n(Ljava/lang/CharSequence;)V
+
+    :try_start_icon
+    invoke-virtual {v0}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v2
+
+    const-string v3, "gs_palette_vd_theme_24"
+
+    const-string v4, "drawable"
+
+    invoke-virtual {v0}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v5
+
+    invoke-virtual {v2, v3, v4, v5}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v2
+
+    if-lez v2, :cond_set_intent
+
+    invoke-virtual {v1, v2}, Landroidx/preference/Preference;->H(I)V
+    :try_end_icon
+    .catch Ljava/lang/Throwable; {:try_start_icon .. :try_end_icon} :catch_icon
+
+    goto :cond_set_intent
+
+    :catch_icon
+    :cond_set_intent
+    new-instance v2, Landroid/content/Intent;
+
+    const-class v3, Lcom/google/android/patch/cameralooks/TomteLutActivity;
+
+    invoke-direct {v2, v0, v3}, Landroid/content/Intent;-><init>(Landroid/content/Context;Ljava/lang/Class;)V
+
+    iput-object v2, v1, Landroidx/preference/Preference;->s:Landroid/content/Intent;
+
+    invoke-virtual {p0, v1}, Landroidx/preference/PreferenceGroup;->ai(Landroidx/preference/Preference;)V
+
+    return-void
+.end method
+
 
