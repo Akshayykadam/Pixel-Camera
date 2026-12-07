@@ -5958,10 +5958,6 @@
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
 
-    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
-
-    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
-
     invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
 
     move-result-object v0
@@ -12246,10 +12242,6 @@
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCurrentActivity:Ljava/lang/ref/WeakReference;
 
-    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sCustomLookObjects:[Lqvj;
-
-    sput-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sLookManagerRef:Ljava/lang/ref/WeakReference;
-
     invoke-virtual {p0}, Landroid/app/Activity;->getWindow()Landroid/view/Window;
 
     move-result-object p0
@@ -12625,6 +12617,40 @@
     return-object v0
 .end method
 
+.method public static resolveLookDisplayNameCtx(Landroid/content/Context;Lqvj;I)Ljava/lang/String;
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCustomLookDisplayName(Lqvj;)Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_ctx
+
+    return-object v0
+
+    :cond_ctx
+    invoke-virtual {p0, p2}, Landroid/content/Context;->getString(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static pickCustomNameOrFallback(Ljava/lang/String;Lqvj;)Ljava/lang/String;
+    .locals 1
+
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCustomLookDisplayName(Lqvj;)Ljava/lang/String;
+
+    move-result-object v0
+
+    if-eqz v0, :cond_fb
+
+    return-object v0
+
+    :cond_fb
+    return-object p0
+.end method
+
 .method public static applyLookSummary(Landroidx/preference/Preference;Lqvj;I)V
     .locals 1
 
@@ -12889,5 +12915,18 @@
 
     return-void
 .end method
+
+.method public static safeLookMapGet(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;
+    .locals 1
+
+    sget-object v0, Lqux;->a:Lqux;
+
+    invoke-static {p0, p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->safeLookMapGet(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
 
 

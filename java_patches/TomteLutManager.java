@@ -32,7 +32,10 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.WeakHashMap;
 
 /**
  * Manages user-imported .cube 3D LUT presets, native synchronization,
@@ -55,6 +58,8 @@ public final class TomteLutManager {
     private static volatile boolean sNativeSynced;
     private static volatile boolean sDirtyForUi;
     private static final List<LutEntry> sEntries = new ArrayList<>();
+    private static final WeakHashMap<Object, IdentityHashMap<Object, Object>> sFallbackLookMaps =
+            new WeakHashMap<>();
 
     public static final class LutEntry {
         public final int id;
@@ -218,7 +223,17 @@ public final class TomteLutManager {
                 + clampedScene + "_s0.jpeg");
     }
 
-    public static synchronized LutEntry importCubeUri(Context ctx, Uri uri) throws IOException {
+    public static ParsedCube parseCubeUri(Context ctx, Uri uri) throws IOException {
+        ensureInitialized(ctx);
+        String displayName = queryDisplayName(ctx, uri);
+        ContentResolver cr = ctx.getContentResolver();
+        try (InputStream is = cr.openInputStream(uri)) {
+            if (is == null) throw new IOException("Cannot open selected file.");
+            return parseCubeStream(is, displayName);
+        }
+    }
+
+    public static synchronized LutEntry commitParsedCube(Context ctx, ParsedCube parsed, String customName) throws IOException {
         ensureInitialized(ctx);
         if (sEntries.size() >= MAX_SLOTS) {
             throw new IOException("Maximum of " + MAX_SLOTS + " user 3D LUTs reached.");
@@ -234,19 +249,18 @@ public final class TomteLutManager {
             throw new IOException("No free custom LUT slots remaining.");
         }
 
-        String displayName = queryDisplayName(ctx, uri);
-        ParsedCube parsed;
-        ContentResolver cr = ctx.getContentResolver();
-        try (InputStream is = cr.openInputStream(uri)) {
-            if (is == null) throw new IOException("Cannot open selected file.");
-            parsed = parseCubeStream(is, displayName);
+        String finalName = customName != null ? customName.trim() : "";
+        if (finalName.isEmpty()) {
+            finalName = parsed.title != null ? parsed.title.trim() : "Custom LUT";
         }
+        if (finalName.isEmpty()) finalName = "Custom LUT";
+        if (finalName.length() > 28) finalName = finalName.substring(0, 28);
 
         float[] data = parsed.rgbData;
         int accent = computeAccentColor(parsed.size, data);
         long ver = System.currentTimeMillis();
         LutEntry entry = new LutEntry(
-                freeId, parsed.title, parsed.size, 1.0f,
+                freeId, finalName, parsed.size, 1.0f,
                 parsed.domainMin, parsed.domainMax, ver, accent);
 
         writeBinaryLut(ctx, entry, data);
@@ -256,6 +270,11 @@ public final class TomteLutManager {
         generatePreviewsLocked(ctx, entry);
         sDirtyForUi = true;
         return entry;
+    }
+
+    public static synchronized LutEntry importCubeUri(Context ctx, Uri uri) throws IOException {
+        ParsedCube parsed = parseCubeUri(ctx, uri);
+        return commitParsedCube(ctx, parsed, null);
     }
 
     public static synchronized void updateIntensity(Context ctx, int lookId, float intensity, boolean rebuildPreviews) {
@@ -767,6 +786,52 @@ public final class TomteLutManager {
         Bitmap bm = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         bm.setPixels(px, 0, w, 0, 0, w, h);
         return bm;
+    }
+
+    public static Object safeLookMapGet(Map<?, ?> map, Object key, Object originalKey) {
+        if (map == null) {
+            return null;
+        }
+        Object existing = map.get(key);
+        if (existing != null) {
+            return existing;
+        }
+        if (key == null) {
+            return map.get(originalKey);
+        }
+        synchronized (sFallbackLookMaps) {
+            IdentityHashMap<Object, Object> inner = sFallbackLookMaps.get(map);
+            if (inner != null) {
+                Object cached = inner.get(key);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+            Object orig = map.get(originalKey);
+            if (orig == null) {
+                return null;
+            }
+            Object fresh = orig;
+            try {
+                java.lang.reflect.Field field = orig.getClass().getField("c");
+                Object payload = field.get(orig);
+                if (payload instanceof float[]) {
+                    float[] arr = ((float[]) payload).clone();
+                    if (arr.length == 2) {
+                        arr[0] = 1.0f;
+                    }
+                    payload = arr;
+                }
+                fresh = orig.getClass().getConstructor(Object.class).newInstance(payload);
+            } catch (Throwable ignored) {
+            }
+            if (inner == null) {
+                inner = new IdentityHashMap<>();
+                sFallbackLookMaps.put(map, inner);
+            }
+            inner.put(key, fresh);
+            return fresh;
+        }
     }
 
     private static float clamp01(float v) {

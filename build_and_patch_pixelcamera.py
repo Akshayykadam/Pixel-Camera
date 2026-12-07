@@ -12014,27 +12014,24 @@ def patch_user_3d_luts():
         if not p.exists():
             print(f"    [!] Missing {rel_path}")
             return
-        txt = p.read_text(encoding="utf-8")
-        if replacement in txt:
+        text = p.read_text(encoding="utf-8")
+        if replacement in text:
             return
-        if target not in txt:
+        if target not in text:
             print(f"    [!] Target not found in {rel_path}: {label}")
             return
-        p.write_text(txt.replace(target, replacement, 1), encoding="utf-8")
+        p.write_text(text.replace(target, replacement, 1), encoding="utf-8")
         print(f"    [+] {rel_path}: {label}")
 
+    # 1. qtk.smali: custom look ID resolution (leave Lqtk.h Default look list stock)
     edit_file_once(
         "smali/qtk.smali",
         "    new-instance p0, Ljava/lang/IllegalArgumentException;\n\n    invoke-direct {p0}, Ljava/lang/IllegalArgumentException;-><init>()V\n\n    throw p0",
         f"    invoke-static {{p0}}, {helper}->getOrCreateCustomLook(I)Lqvj;\n\n    move-result-object p0\n\n    return-object p0",
         "qtk.g() custom LUT lookup",
     )
-    edit_file_once(
-        "smali/qtk.smali",
-        "    check-cast v0, Lyqc;\n\n    return-object v0\n.end method\n\n.method public static final i()",
-        f"    check-cast v0, Lyqc;\n\n    invoke-static {{v0}}, {helper}->appendCustomLooksToImmutableList(Lyqc;)Lyqc;\n\n    move-result-object v0\n\n    return-object v0\n.end method\n\n.method public static final i()",
-        "qtk.h() append user 3D LUTs",
-    )
+
+    # 2. qxg.smali: register LookManager instance & include user LUTs in slider preset list
     edit_file_once(
         "smali_classes2/qxg.smali",
         "    invoke-virtual {p11, p1}, Luqp;->c(Ljava/lang/Runnable;)V\n\n    return-void",
@@ -12047,6 +12044,8 @@ def patch_user_3d_luts():
         f"    :cond_1\n    iget-object p0, p0, Lqxg;->h:Ljava/util/List;\n\n    invoke-static {{p0}}, {helper}->appendCustomLooksToList(Ljava/util/List;)Ljava/util/List;\n\n    move-result-object p0",
         "qxg.d() append user LUTs to slider list",
     )
+
+    # 3. rfx.smali: Compose titles, safe fallback, Looks preview gallery URI expansion
     edit_file_once(
         "smali/rfx.smali",
         "    :cond_c\n    new-instance p0, Ladnw;\n\n    invoke-direct {p0}, Ladnw;-><init>()V\n\n    throw p0",
@@ -12070,6 +12069,8 @@ def patch_user_3d_luts():
             if new_txt != rfx_txt:
                 rfx_p.write_text(new_txt, encoding="utf-8")
                 print("    [+] rfx.smali: rfx.I() custom LUT Looks preview URIs")
+
+    # 4. qvw.smali, qvu.smali, qvt.smali, kvs.smali, qwv.smali, qwn.smali: Settings row + preview URIs + display names
     edit_file_once(
         "smali_classes2/qvw.smali",
         "    invoke-virtual {v1, p1}, Landroidx/preference/PreferenceGroup;->ai(Landroidx/preference/Preference;)V\n\n    iput-object p1, p0, Lqvw;->b:Landroidx/preference/Preference;",
@@ -12135,6 +12136,23 @@ def patch_user_3d_luts():
         ),
     ):
         edit_file_once("smali/qwn.smali", target_qwn, repl_qwn, lbl)
+
+    for rel_map_file in ("smali_classes2/okp.smali", "smali_classes2/qwh.smali"):
+        map_path = os.path.join(APKTOOL_DIR, rel_map_file)
+        if os.path.exists(map_path):
+            with open(map_path, "r", encoding="utf-8") as f:
+                map_src = f.read()
+            if "->safeLookMapGet(" not in map_src:
+                patched_src, n_sub = re.subn(
+                    r"invoke-interface \{([^}]+)\}, Ljava/util/Map;->get\(Ljava/lang/Object;\)Ljava/lang/Object;",
+                    f"invoke-static {{\\1}}, {helper}->safeLookMapGet(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;",
+                    map_src,
+                )
+                if n_sub == 0:
+                    raise RuntimeError(f"Expected Map;->get call sites in {map_path}")
+                with open(map_path, "w", encoding="utf-8") as f:
+                    f.write(patched_src)
+                print(f"    [+] {rel_map_file}: safeLookMapGet ({n_sub} sites)")
 
 
 def patch_display_max_brightness():

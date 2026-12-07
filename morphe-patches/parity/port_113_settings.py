@@ -512,6 +512,7 @@ def patch_settings(decoded, stock_version, patch_version):
         "Saves RAW photos in Pictures/Raw so you can manage them separately.",
         "raw", False,
     )
+    prefs += f"    invoke-static {{v6}}, {HELPER}->addLutManagerPreference({CATEGORY})V\n\n"
     prefs += add_category("pref_category_advanced_video", "Advanced video settings", VIDEO_CATEGORY, 1)
     prefs += add_list(
         "pref_video_sharpness_key", "Video sharpness",

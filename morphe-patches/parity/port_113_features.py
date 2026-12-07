@@ -568,7 +568,8 @@ def port_looks_helper(decoded):
         "appendCustomLooksToImmutableList", "appendCustomPreviewUris",
         "getCustomLookDisplayName", "isCustomUserLut", "resolveLookDisplayName",
         "applyLookSummary", "selectUserLut", "onUserLutDeleted",
-        "refreshLooksIfDirty", "launchLutManager", "addLutManagerPreference",
+        "refreshLooksIfDirty", "launchLutManager", "addLutManagerPreference", "safeLookMapGet",
+        "resolveLookDisplayNameCtx", "pickCustomNameOrFallback",
     }
     pending = [name for name in methods if name.split("(")[0] in entry_points]
     selected = {}
@@ -740,7 +741,7 @@ def patch_looks(decoded, camera):
 
 
 def patch_user_3d_luts_113(decoded):
-    # 1. Dynamic Look ID resolution and list expansion (Lqwn.f / Lqwn.g)
+    # 1. Dynamic Look ID resolution (Lqwn.f; leave Lqwn.g Default look list stock)
     lookup = decoded / "smali/qwn.smali"
     replace_once(
         lookup,
@@ -751,15 +752,6 @@ def patch_user_3d_luts_113(decoded):
         "    move-result-object p0\n\n"
         "    return-object p0",
         ".method public static final f(I)Lqym;",
-    )
-    replace_once(
-        lookup,
-        "    check-cast v0, Lyuu;\n\n    return-object v0",
-        "    check-cast v0, Lyuu;\n\n"
-        f"    invoke-static {{v0}}, {HELPER}->appendCustomLooksToImmutableList(Lyuu;)Lyuu;\n\n"
-        "    move-result-object v0\n\n"
-        "    return-object v0",
-        ".method public static final g()Lyuu;",
     )
 
     # 2. Register LookManager and expand quick-access / carousel preset list (Lraf)
@@ -835,8 +827,103 @@ def patch_user_3d_luts_113(decoded):
         "    move-result p3\n\n"
         f"    invoke-static {{p2, p1, p3}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
     )
+    # Compose & viewfinder Looks label sites (Default look dropdown, carousel pills, Looks previews cards)
+    replace_once(
+        decoded / "smali/rji.smali",
+        ".method public static final z(Lrbh;Lbza;)Ljava/lang/String;\n    .locals 0\n\n    iget p0, p0, Lrbh;->b:I\n\n    invoke-static {p0, p1}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object p0\n\n    return-object p0",
+        ".method public static final z(Lrbh;Lbza;)Ljava/lang/String;\n    .locals 1\n\n    iget-object v0, p0, Lrbh;->a:Lqym;\n\n"
+        f"    invoke-static {{v0}}, {HELPER}->getCustomLookDisplayName(Lqym;)Ljava/lang/String;\n\n"
+        "    move-result-object v0\n\n    if-eqz v0, :cond_stock\n\n    return-object v0\n\n    :cond_stock\n    iget p0, p0, Lrbh;->b:I\n\n    invoke-static {p0, p1}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object p0\n\n    return-object p0",
+        ".method public static final z(Lrbh;Lbza;)Ljava/lang/String;",
+    )
+    replace_once(
+        decoded / "smali_classes2/qys.smali",
+        "    invoke-interface {v0, v3}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n    invoke-static {v0, v2}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object v0",
+        "    invoke-interface {v0, v3}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n    invoke-static {v0, v2}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object v0\n\n"
+        f"    invoke-static {{v0, v3}}, {HELPER}->pickCustomNameOrFallback(Ljava/lang/String;Lqym;)Ljava/lang/String;\n\n"
+        "    move-result-object v0",
+    )
+    replace_once(
+        decoded / "smali_classes2/ang.smali",
+        "    invoke-interface {v0, v1}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n    invoke-static {v0, v2}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object v10",
+        "    invoke-interface {v0, v1}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n    invoke-static {v0, v2}, Ldfb;->c(ILbza;)Ljava/lang/String;\n\n    move-result-object v10\n\n"
+        f"    invoke-static {{v10, v1}}, {HELPER}->pickCustomNameOrFallback(Ljava/lang/String;Lqym;)Ljava/lang/String;\n\n"
+        "    move-result-object v10",
+    )
+    replace_once(
+        decoded / "smali/sjj.smali",
+        ".method private final o(Lqzd;Lqym;)Ljava/lang/String;\n    .locals 0\n\n    iget-object p0, p0, Lsjj;->K:Landroid/content/res/Resources;\n\n    invoke-interface {p1, p2}, Lqzd;->b(Lqym;)I\n\n    move-result p1\n\n    invoke-virtual {p0, p1}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        ".method private final o(Lqzd;Lqym;)Ljava/lang/String;\n    .locals 1\n\n    iget-object v0, p0, Lsjj;->K:Landroid/content/res/Resources;\n\n    invoke-interface {p1, p2}, Lqzd;->b(Lqym;)I\n\n    move-result p1\n\n"
+        f"    invoke-static {{v0, p2, p1}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+        ".method private final o(Lqzd;Lqym;)Ljava/lang/String;",
+    )
+    qzm_path = decoded / "smali/qzm.smali"
+    replace_once(
+        qzm_path,
+        "    invoke-interface {v11, v10}, Lqzd;->b(Lqym;)I\n\n    move-result v10\n\n    invoke-virtual {v1, v10}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        "    move-object v12, v10\n\n    invoke-interface {v11, v10}, Lqzd;->b(Lqym;)I\n\n    move-result v10\n\n"
+        f"    invoke-static {{v1, v12, v10}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+        ".method public A(Landroid/content/res/Resources;)Ltbi;",
+    )
+    replace_once(
+        qzm_path,
+        "    invoke-interface {v11, v9}, Lqzd;->b(Lqym;)I\n\n    move-result v9\n\n    invoke-virtual {v1, v9}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        "    move-object v10, v9\n\n    invoke-interface {v11, v9}, Lqzd;->b(Lqym;)I\n\n    move-result v9\n\n"
+        f"    invoke-static {{v1, v10, v9}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+        ".method public A(Landroid/content/res/Resources;)Ltbi;",
+    )
+    replace_once(
+        qzm_path,
+        "    invoke-interface {v3, p1}, Lqzd;->b(Lqym;)I\n\n    move-result p1\n\n    invoke-virtual {v1, p1}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        "    move-object v4, p1\n\n    invoke-interface {v3, p1}, Lqzd;->b(Lqym;)I\n\n    move-result p1\n\n"
+        f"    invoke-static {{v1, v4, p1}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+        ".method public final G(Lqym;)V",
+    )
+    replace_once(
+        qzm_path,
+        "    invoke-interface {v6, v1}, Lqzd;->b(Lqym;)I\n\n    move-result v1\n\n    invoke-virtual {v0, v1}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;",
+        "    move-object v7, v1\n\n    invoke-interface {v6, v1}, Lqzd;->b(Lqym;)I\n\n    move-result v1\n\n"
+        f"    invoke-static {{v0, v7, v1}}, {HELPER}->resolveLookDisplayName(Landroid/content/res/Resources;Lqym;I)Ljava/lang/String;",
+        ".method protected final j()Ltbl;",
+    )
+    oes_path = decoded / "smali/oes.smali"
+    replace_once(
+        oes_path,
+        "    invoke-interface {v3, v2}, Lqzd;->b(Lqym;)I\n\n    move-result v2\n\n    invoke-virtual {v0, v2}, Landroid/content/Context;->getString(I)Ljava/lang/String;",
+        "    move-object v4, v2\n\n    invoke-interface {v3, v2}, Lqzd;->b(Lqym;)I\n\n    move-result v2\n\n"
+        f"    invoke-static {{v0, v4, v2}}, {HELPER}->resolveLookDisplayNameCtx(Landroid/content/Context;Lqym;I)Ljava/lang/String;",
+        ".method private final I(Loer;ZZ)V",
+    )
+    replace_once(
+        oes_path,
+        "    iget-object v0, v0, Loes;->y:Lqzd;\n\n    invoke-interface {v0, v4}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n    invoke-virtual {v3, v0}, Landroid/content/Context;->getString(I)Ljava/lang/String;",
+        "    iget-object v0, v0, Loes;->y:Lqzd;\n\n    invoke-interface {v0, v4}, Lqzd;->b(Lqym;)I\n\n    move-result v0\n\n"
+        f"    invoke-static {{v3, v4, v0}}, {HELPER}->resolveLookDisplayNameCtx(Landroid/content/Context;Lqym;I)Ljava/lang/String;",
+        ".method public final o(Lld;I)V",
+    )
+    replace_once(
+        oes_path,
+        "    iget-object v9, v0, Loes;->y:Lqzd;\n\n    invoke-interface {v9, v4}, Lqzd;->b(Lqym;)I\n\n    move-result v4\n\n    invoke-virtual {v8, v4}, Landroid/content/Context;->getString(I)Ljava/lang/String;",
+        "    iget-object v9, v0, Loes;->y:Lqzd;\n\n    move-object v10, v4\n\n    invoke-interface {v9, v4}, Lqzd;->b(Lqym;)I\n\n    move-result v4\n\n"
+        f"    invoke-static {{v8, v10, v4}}, {HELPER}->resolveLookDisplayNameCtx(Landroid/content/Context;Lqym;I)Ljava/lang/String;",
+        ".method public final o(Lld;I)V",
+    )
 
-    # 5. Live UI refresh on resume when returning from TomteLutActivity
+    # 5. Safe fallback on Lqzg per-Look observable maps (a/b/c) for custom LUTs
+    for rel_map_file in ("smali_classes2/owm.smali", "smali_classes4/qzg.smali"):
+        map_path = decoded / rel_map_file
+        map_src = map_path.read_text()
+        if "->safeLookMapGet(" not in map_src:
+            patched_src, n_sub = re.subn(
+                r"invoke-interface \{([^}]+)\}, Ljava/util/Map;->get\(Ljava/lang/Object;\)Ljava/lang/Object;",
+                f"invoke-static {{\\1}}, {HELPER}->safeLookMapGet(Ljava/util/Map;Ljava/lang/Object;)Ljava/lang/Object;",
+                map_src,
+            )
+            if n_sub == 0:
+                raise RuntimeError(f"Expected Map;->get call sites in {map_path}")
+            map_path.write_text(patched_src)
+
+    # 6. Live UI refresh on resume when returning from TomteLutActivity
     activity = decoded / "smali/com/google/android/apps/camera/activity/main/CameraActivity.smali"
     resume_anchor = f"    invoke-static {{p0}}, {HELPER}->applyDisplayBrightness(Landroid/app/Activity;)V"
     replace_once(
