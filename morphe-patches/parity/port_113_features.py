@@ -59,6 +59,9 @@ DISABLE_FLAGS = (
     # Use the standard-resolution Portrait pipeline. Photo has its own gate.
     "camera.crawfish_enabled",
     "camera.crawfish_use_wide_virtual",
+    # Keep rear Portrait preview independent of optional live blur models.
+    # Gouda still applies depth and blur to the saved Portrait photo.
+    "camera.milk.enable_rear",
     "camera.gouda.depth_use_opencl",
     "camera.gouda.cl_seg",
     "camera.gouda.portrait_depth_use_tpu",
@@ -236,6 +239,24 @@ def port_looks_helper(decoded):
     sput v0, {HELPER}->sDefaultFineTuneSharpness:F
     return-void
 .end method"""
+    # In 11.3 qze.c stores tone in aura, qze.a stores color in caps,
+    # and qze.b stores detail in extra. The older loader can also mistake
+    # an 11.3 tone vector for legacy color and overwrite saved vibrance.
+    fine_tuning = methods["loadFineTuningForLook(I)V"]
+    fine_tuning = re.sub(
+        r"pref_tomte_(extra|aura)_key_",
+        lambda match: "pref_tomte_aura_key_" if match[1] == "extra" else "pref_tomte_extra_key_",
+        fine_tuning,
+    )
+    start = fine_tuning.index("    :cond_caps_check_legacy_detail\n")
+    end = fine_tuning.index("    :cond_check_aura\n", start)
+    fine_tuning = (fine_tuning[:start] + fine_tuning[end:]).replace(
+        ":cond_caps_check_legacy_detail", ":cond_check_aura"
+    )
+    start = fine_tuning.index("    const/4 v3, 0x3\n", fine_tuning.index("    :cond_check_aura\n"))
+    end = fine_tuning.index("    :cond_aura_check_detail\n", start)
+    fine_tuning = fine_tuning[:start] + fine_tuning[end + len("    :cond_aura_check_detail\n"):]
+    methods["loadFineTuningForLook(I)V"] = fine_tuning.replace(":cond_check_aura", ":cond_check_detail")
     # The 11.3 camera handles AE/AF lock itself.
     video_isp = methods["applyVideoIspToBuilder(Landroid/hardware/camera2/CaptureRequest$Builder;)V"]
     video_isp = video_isp[:video_isp.index("    :try_start_aelock")]
@@ -301,6 +322,44 @@ def port_looks_helper(decoded):
     :store
     invoke-static {{v0}}, {HELPER}->setFrontCameraActive(Z)V
     return-void
+.end method"""
+    methods["jpegSpecialType(Lmkb;[B)Lmkb;"] = f""".method public static jpegSpecialType(Lmkb;[B)Lmkb;
+    .locals 4
+    sget-object v0, Lmkb;->a:Lmkb;
+    if-ne p0, v0, :done
+
+    invoke-static {{p1}}, {HELPER}->parseJpegDimensions([B)[I
+    move-result-object v0
+    const/4 v1, 0x0
+    aget v1, v0, v1
+    const/4 v2, 0x1
+    aget v0, v0, v2
+    int-to-long v2, v1
+    int-to-long v0, v0
+    mul-long/2addr v0, v2
+    const-wide/32 v2, 0x1312d00
+    cmp-long v0, v0, v2
+    if-lez v0, :done
+    sget-object p0, Lmkb;->p:Lmkb;
+    :done
+    return-object p0
+.end method"""
+    methods["fillJpegSpecialType(Lj$/util/Optional;[BLhat;)Lj$/util/Optional;"] = f""".method public static fillJpegSpecialType(Lj$/util/Optional;[BLhat;)Lj$/util/Optional;
+    .locals 2
+    sget-object v0, Lmkb;->a:Lmkb;
+    invoke-virtual {{p0, v0}}, Lj$/util/Optional;->orElse(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v1
+    if-ne v1, v0, :done
+    invoke-static {{p2}}, Lvrz;->g(Lhat;)Ljava/lang/String;
+    move-result-object v1
+    if-nez v1, :done
+    invoke-static {{v0, p1}}, {HELPER}->jpegSpecialType(Lmkb;[B)Lmkb;
+    move-result-object v1
+    if-eq v0, v1, :done
+    invoke-static {{v1}}, Lj$/util/Optional;->of(Ljava/lang/Object;)Lj$/util/Optional;
+    move-result-object p0
+    :done
+    return-object p0
 .end method"""
     render = (Path(__file__).with_name("capture_113.smali")).read_text(encoding="utf-8")
     methods.update({
@@ -463,6 +522,7 @@ def port_looks_helper(decoded):
         "ensureProjection", "getAdditionalCameraResultsKey",
         "resolveFixed60FpsRange", "resolve60FpsPreviewRange", "setFacing", "shortenFrontPhotoBurst",
         "gradeCapturedYuv", "captureLookTypeForNative", "captureVectorForNative",
+        "jpegSpecialType", "fillJpegSpecialType",
     }
     pending = [name for name in methods if name.split("(")[0] in entry_points]
     selected = {}
@@ -1575,11 +1635,120 @@ def patch_compatibility_and_immersive(decoded):
     )
 
 
+def patch_photo_labels(decoded):
+    # Preserve the capture's stock SpecialType through the JPEG serializer.
+    writer = decoded / "smali/ogc.smali"
+    special_type = "    sget-object v1, Lmkb;->s:Lmkb;"
+    checks = "".join(
+        f"    sget-object v1, Lmkb;->{field}:Lmkb;\n\n"
+        "    if-eq p2, v1, :cond_3\n\n"
+        for field in ("e", "f", "p", "v")
+    )
+    replace_once(writer, special_type, checks + special_type, ".method public static final a([BJLogb;)")
+    anchor = "    iget-object p2, p3, Logb;->a:Lj$/util/Optional;"
+    replace_once(writer, anchor, anchor + (
+        f"\n\n    invoke-static {{p2, p0, v6}}, {HELPER}->fillJpegSpecialType(Lj$/util/Optional;[BLhat;)Lj$/util/Optional;\n"
+        "    move-result-object p2"
+    ), ".method public static final a([BJLogb;)")
+
+    # The direct encoder path can omit the builder's optional type.
+    encoder = decoded / "smali/mxu.smali"
+    anchor = "    :try_start_0\n    invoke-virtual {p6}, Lj$/util/Optional;->isPresent()Z"
+    replace_once(encoder, anchor, (
+        "    invoke-virtual {p6}, Lj$/util/Optional;->isPresent()Z\n"
+        "    move-result v0\n"
+        "    if-nez v0, :try_start_0\n\n"
+        "    iget-object v0, p1, Lret;->c:Lmkb;\n"
+        f"    invoke-static {{v0, p2}}, {HELPER}->jpegSpecialType(Lmkb;[B)Lmkb;\n"
+        "    move-result-object v0\n"
+        "    sget-object v1, Lmkb;->a:Lmkb;\n"
+        "    if-eq v0, v1, :try_start_0\n"
+        "    invoke-static {v0}, Lj$/util/Optional;->of(Ljava/lang/Object;)Lj$/util/Optional;\n"
+        "    move-result-object p6\n\n" + anchor
+    ), ".method private final f(Lret;[BJ")
+
+    saver = decoded / "smali_classes2/fp.smali"
+    replace_once(
+        saver,
+        "    move-object v0, v5\n\n    check-cast v0, Lrus;\n\n    iget-object v0, v0, Lrus;->g:Lj$/util/Optional;\n\n"
+        "    invoke-virtual {v0}, Lj$/util/Optional;->isPresent()Z\n\n    move-result v0\n\n"
+        "    if-eqz v0, :cond_0",
+        "",
+        ".method public final run()V",
+    )
+    anchor = "    invoke-virtual {v0, v7}, Lofv;->c(Lj$/util/Optional;)V"
+    replace_once(saver, anchor, anchor + (
+        "\n\n    check-cast v1, [B\n\n"
+        "    move-object v7, v4\n\n"
+        "    check-cast v7, Lrdt;\n\n"
+        "    invoke-virtual {v7}, Lrdt;->n()Lret;\n\n"
+        "    move-result-object v7\n\n"
+        "    iget-object v7, v7, Lret;->c:Lmkb;\n\n"
+        f"    invoke-static {{v7, v1}}, {HELPER}->jpegSpecialType(Lmkb;[B)Lmkb;\n\n"
+        "    move-result-object v7\n\n"
+        "    invoke-static {v7}, Lj$/util/Optional;->ofNullable(Ljava/lang/Object;)Lj$/util/Optional;\n\n"
+        "    move-result-object v7\n\n"
+        "    invoke-virtual {v0, v7}, Lofv;->e(Lj$/util/Optional;)V"
+    ), ".method public final run()V")
+    replace_once(saver, "    goto :goto_0\n\n    :cond_0\n    new-instance v0, Ljava/io/ByteArrayInputStream;\n\n"
+                 "    check-cast v1, [B\n\n    invoke-direct {v0, v1}, Ljava/io/ByteArrayInputStream;-><init>([B)V\n\n"
+                 "    :goto_0\n", "", ".method public final run()V")
+    anchor = "    iget-object v0, v7, Lret;->c:Lmkb;"
+    replace_once(saver, anchor, anchor + (
+        "\n\n    check-cast v1, [B\n\n"
+        f"    invoke-static {{v0, v1}}, {HELPER}->jpegSpecialType(Lmkb;[B)Lmkb;\n\n"
+        "    move-result-object v0"
+    ), ".method public final run()V")
+
+    # The Night Sight session owns the label, including shots taken at full resolution.
+    night = decoded / "smali/rey.smali"
+    replace_once(night, """    if-eqz p4, :cond_0
+
+    sget-object p4, Lmkb;->p:Lmkb;
+
+    goto :goto_0
+
+    :cond_0
+    sget-object p4, Lmkb;->f:Lmkb;
+
+    :goto_0
+""", "    sget-object p4, Lmkb;->f:Lmkb;\n\n", ".method public final j(JZZ)Lrew;")
+
+    provider = decoded / "smali/com/google/android/apps/camera/contentprovider/CameraContentProvider.smali"
+    # The repackaged camera is signed with its own key. Its internal readiness
+    # query uses the same UID. Keep the stock certificate check for other apps.
+    entry = "    iget-object v0, p0, Lcom/google/android/apps/camera/contentprovider/CameraContentProvider;->b:Lkte;"
+    replace_once(provider, entry, (
+        "    invoke-static {}, Landroid/os/Binder;->getCallingUid()I\n"
+        "    move-result v0\n"
+        "    invoke-static {}, Landroid/os/Process;->myUid()I\n"
+        "    move-result v1\n"
+        "    if-ne v0, v1, :check_external_caller\n"
+        "    return-void\n\n"
+        "    :check_external_caller\n" + entry
+    ), ".method protected final a()V")
+    replace_once(provider, "    .locals 1", "    .locals 2", ".method protected final a()V")
+
+
 def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google.android.GoogleCamera.morphe"):
+    patch_photo_labels(decoded)
     review = decoded / "smali/mbw.smali"
     thumbnail_signature = ".method public final b(Lj$/util/Optional;)V"
     review_signature = ".method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z"
     review_start = "    iget-object v0, p0, Lmbw;->o:Landroid/content/Context;"
+    # Keep the newest tracked shot as the review target while its file is
+    # being published. The common handoff checks whether it is ready.
+    replace_once(
+        review,
+        "    if-nez v6, :cond_0\n\n    goto :goto_0",
+        "    if-eqz v6, :goto_0\n\n"
+        "    iget-object v6, v0, Lmbw;->b:Lrbv;\n\n"
+        "    invoke-virtual {v6}, Lrbv;->a()Z\n\n"
+        "    move-result v6\n\n"
+        "    if-nez v6, :cond_0\n\n"
+        "    goto :goto_0",
+        ".method private final h()Lzvp;",
+    )
     # The default flow checks Google Photos before resolving the thumbnail.
     # A selected viewer can use the same thumbnail flow without that check.
     replace_once(review, "    .locals 6", "    .locals 7", thumbnail_signature)
@@ -1619,16 +1788,20 @@ def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google
         "    invoke-virtual {v0}, Lrbv;->a()Z\n\n"
         "    move-result v1\n\n"
         "    iget-object v0, p0, Lmbw;->h:Landroid/app/Activity;\n\n"
+        f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->prepareReview(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
+        "    move-result v2\n\n"
+        "    if-eqz v2, :finish_review_without_photos_transition\n\n"
         f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->open(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
         "    move-result v0\n\n"
         "    if-eqz v0, :default_review\n\n"
+        "    :finish_review_without_photos_transition\n"
         "    iget-object v1, p0, Lmbw;->e:Lcom/google/android/apps/camera/filmstrip/transition/FilmstripTransitionLayout;\n\n"
         "    const/4 v2, 0x4\n\n"
         "    invoke-virtual {v1, v2}, Landroid/view/View;->setVisibility(I)V\n\n"
         "    const/4 v1, 0x0\n\n"
         "    invoke-virtual {p2, v1}, Landroid/view/View;->setVisibility(I)V\n\n"
         # The result tracks the Photos transition, which an external viewer
-        # (or the pending-image toast) has already handled without it.
+        # or the pending-image message has already handled without it.
         "    return v1\n\n"
         "    :default_review\n"
         '    const-string v0, "processing_uri_intent_extra"\n\n'
