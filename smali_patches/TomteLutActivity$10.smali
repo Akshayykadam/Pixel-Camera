@@ -34,7 +34,7 @@
         }
     .end annotation
 
-    .line 509
+    .line 542
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -51,7 +51,7 @@
 .method public run()V
     .locals 3
 
-    .line 512
+    .line 545
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -60,10 +60,10 @@
 
     move-result-object v0
 
-    .line 513
+    .line 546
     if-eqz v0, :cond_0
 
-    .line 514
+    .line 547
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$10;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$10$1;
@@ -72,7 +72,7 @@
 
     invoke-virtual {v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->runOnUiThread(Ljava/lang/Runnable;)V
 
-    .line 521
+    .line 554
     :cond_0
     return-void
 .end method

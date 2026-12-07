@@ -32,7 +32,7 @@
         }
     .end annotation
 
-    .line 290
+    .line 323
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$uri:Landroid/net/Uri;
@@ -47,18 +47,18 @@
 .method public run()V
     .locals 3
 
-    .line 294
+    .line 327
     :try_start_0
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$uri:Landroid/net/Uri;
 
-    .line 295
+    .line 328
     invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->parseCubeUri(Landroid/content/Context;Landroid/net/Uri;)Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 
     move-result-object v0
 
-    .line 296
+    .line 329
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;
@@ -69,14 +69,14 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 313
+    .line 346
     goto :goto_0
 
-    .line 304
+    .line 337
     :catchall_0
     move-exception v0
 
-    .line 305
+    .line 338
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$2;
@@ -85,7 +85,7 @@
 
     invoke-virtual {v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->runOnUiThread(Ljava/lang/Runnable;)V
 
-    .line 314
+    .line 347
     :goto_0
     return-void
 .end method

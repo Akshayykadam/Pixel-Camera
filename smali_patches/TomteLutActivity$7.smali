@@ -34,7 +34,7 @@
         }
     .end annotation
 
-    .line 350
+    .line 383
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$parsed:Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
@@ -51,7 +51,7 @@
 .method public run()V
     .locals 3
 
-    .line 354
+    .line 387
     :try_start_0
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
@@ -59,12 +59,12 @@
 
     iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$chosenName:Ljava/lang/String;
 
-    .line 355
+    .line 388
     invoke-static {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->commitParsedCube(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v0
 
-    .line 356
+    .line 389
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$7$1;
@@ -75,14 +75,14 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 375
+    .line 408
     goto :goto_0
 
-    .line 366
+    .line 399
     :catchall_0
     move-exception v0
 
-    .line 367
+    .line 400
     iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutActivity$7$2;
@@ -91,7 +91,7 @@
 
     invoke-virtual {v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->runOnUiThread(Ljava/lang/Runnable;)V
 
-    .line 376
+    .line 409
     :goto_0
     return-void
 .end method

@@ -25,7 +25,7 @@
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
     .locals 0
 
-    .line 195
+    .line 228
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -38,11 +38,11 @@
 .method public onClick(Landroid/view/View;)V
     .locals 0
 
-    .line 198
+    .line 231
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$2;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$000(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
 
-    .line 199
+    .line 232
     return-void
 .end method

@@ -108,6 +108,18 @@ public final class TomteLutActivity extends Activity {
         return row;
     }
 
+    private static int resolveAppColor(Context ctx, String appResName, String sysFallbackName, int fallback) {
+        try {
+            int id = ctx.getResources().getIdentifier(appResName, "color", ctx.getPackageName());
+            if (id != 0) return ctx.getColor(id);
+        } catch (Throwable ignored) {}
+        try {
+            int id = ctx.getResources().getIdentifier(sysFallbackName, "color", "android");
+            if (id != 0) return ctx.getColor(id);
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
     private static int resolveSysColor(Context ctx, String name, int fallback) {
         try {
             int id = ctx.getResources().getIdentifier(name, "color", "android");
@@ -119,25 +131,46 @@ public final class TomteLutActivity extends Activity {
     private void initThemePalette() {
         boolean dark = (getResources().getConfiguration().uiMode
                 & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        if (dark) {
-            mSurfaceColor = resolveSysColor(this, "system_surface_dark", 0xFF141218);
-            mCardColor = resolveSysColor(this, "system_surface_container_dark", 0xFF211F26);
-            mSurfaceHighColor = resolveSysColor(this, "system_surface_container_high_dark", 0xFF2B2930);
-            mPrimaryColor = resolveSysColor(this, "system_primary_dark", 0xFFD0BCFF);
-            mPrimaryContainerColor = resolveSysColor(this, "system_primary_container_dark", 0xFF4F378B);
-            mOnPrimaryContainerColor = resolveSysColor(this, "system_on_primary_container_dark", 0xFFEADDFF);
-            mOnSurfaceColor = resolveSysColor(this, "system_on_surface_dark", 0xFFE6E0E9);
-            mOnSurfaceVariantColor = resolveSysColor(this, "system_on_surface_variant_dark", 0xFFCAC4D0);
-        } else {
-            mSurfaceColor = resolveSysColor(this, "system_surface_container_light", 0xFFF3EDF7);
-            mCardColor = resolveSysColor(this, "system_surface_container_lowest_light", 0xFFFFFFFF);
-            mSurfaceHighColor = resolveSysColor(this, "system_surface_container_high_light", 0xFFE6E0E9);
-            mPrimaryColor = resolveSysColor(this, "system_primary_light", 0xFF6750A4);
-            mPrimaryContainerColor = resolveSysColor(this, "system_primary_container_light", 0xFFEADDFF);
-            mOnPrimaryContainerColor = resolveSysColor(this, "system_on_primary_container_light", 0xFF21005D);
-            mOnSurfaceColor = resolveSysColor(this, "system_on_surface_light", 0xFF1D1B20);
-            mOnSurfaceVariantColor = resolveSysColor(this, "system_on_surface_variant_light", 0xFF49454F);
-        }
+        mSurfaceColor = resolveAppColor(
+                this,
+                "settingslib_materialColorSurfaceContainer",
+                dark ? "system_surface_container_dark" : "system_surface_container_light",
+                dark ? 0xFF211F26 : 0xFFF3EDF7);
+        mCardColor = resolveAppColor(
+                this,
+                "settingslib_materialColorSurfaceBright",
+                dark ? "system_surface_bright_dark" : "system_surface_bright_light",
+                dark ? 0xFF3B383E : 0xFFFFFFFF);
+        mSurfaceHighColor = resolveAppColor(
+                this,
+                "settingslib_materialColorSurfaceContainerHighest",
+                dark ? "system_surface_container_highest_dark" : "system_surface_container_highest_light",
+                dark ? 0xFF36343B : 0xFFE6E0E9);
+        mPrimaryColor = resolveAppColor(
+                this,
+                "settingslib_materialColorPrimary",
+                dark ? "system_primary_dark" : "system_primary_light",
+                dark ? 0xFFD0BCFF : 0xFF6750A4);
+        mPrimaryContainerColor = resolveAppColor(
+                this,
+                "settingslib_materialColorPrimaryContainer",
+                dark ? "system_primary_container_dark" : "system_primary_container_light",
+                dark ? 0xFF4F378B : 0xFFEADDFF);
+        mOnPrimaryContainerColor = resolveAppColor(
+                this,
+                "settingslib_materialColorOnPrimaryContainer",
+                dark ? "system_on_primary_container_dark" : "system_on_primary_container_light",
+                dark ? 0xFFEADDFF : 0xFF21005D);
+        mOnSurfaceColor = resolveAppColor(
+                this,
+                "settingslib_materialColorOnSurface",
+                dark ? "system_on_surface_dark" : "system_on_surface_light",
+                dark ? 0xFFE6E0E9 : 0xFF1D1B20);
+        mOnSurfaceVariantColor = resolveAppColor(
+                this,
+                "settingslib_materialColorOnSurfaceVariant",
+                dark ? "system_on_surface_variant_dark" : "system_on_surface_variant_light",
+                dark ? 0xFFCAC4D0 : 0xFF49454F);
     }
 
     @Override

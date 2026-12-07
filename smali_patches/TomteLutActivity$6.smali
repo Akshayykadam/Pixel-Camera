@@ -34,7 +34,7 @@
         }
     .end annotation
 
-    .line 336
+    .line 369
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->val$input:Landroid/widget/EditText;
@@ -51,7 +51,7 @@
 .method public onClick(Landroid/content/DialogInterface;I)V
     .locals 1
 
-    .line 339
+    .line 372
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->val$input:Landroid/widget/EditText;
 
     invoke-virtual {p1}, Landroid/widget/EditText;->getText()Landroid/text/Editable;
@@ -62,13 +62,13 @@
 
     move-result-object p1
 
-    .line 340
+    .line 373
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->val$parsed:Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 
     invoke-static {p2, v0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$500(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)V
 
-    .line 341
+    .line 374
     return-void
 .end method
