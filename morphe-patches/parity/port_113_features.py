@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[2]
 HELPER_PACKAGE = "com/google/android/patch/cameralooks"
 HELPER = f"L{HELPER_PACKAGE}/TomteInitHelper;"
 PHOTO_VIEWER = f"L{HELPER_PACKAGE}/TomtePhotoViewer;"
+HDR_OPTION = f"L{HELPER_PACKAGE}/TomteVideoHdrOption;"
 GCAM = "Lcom/google/googlex/gcam/"
 METADATA = GCAM + "ShotMetadata;"
 
@@ -36,9 +37,10 @@ ENABLE_FLAGS = (
     "camera.enable_boba_jelly",
     "camera.boba_jelly_eligible",
     "camera.raw_mode",
-    "camera.enable_raw_setting",
     "camera.video_smooth_zoom_filter",
     "camera.video_smooth_zoom_spring",
+    "camcorder.jellybean_setting",
+    "camcorder_jellybean_feature",
     *(
         f"camera.enable_{feature}{suffix}"
         for feature in ("granite", "biotite", "basalt", "slate", "mica")
@@ -47,6 +49,9 @@ ENABLE_FLAGS = (
 )
 
 DISABLE_FLAGS = (
+    # RAW-capable sessions can show the native JPEG / RAW+JPEG selector
+    # directly. The capture format is stored in a separate preference.
+    "camera.enable_raw_setting",
     "camera.enable_twilight",
     "camera.lasagna",
     "camera.lasagna.use_darwinn",
@@ -209,6 +214,7 @@ def port_looks_helper(decoded):
         for line in source.splitlines()
         if line.startswith(".field ") and " = " not in line
     }
+    fields["captureLookByRequest"] = ".field private static final captureLookByRequest:Ljava/util/Map;"
     methods = {
         method.splitlines()[0].split()[-1]: method
         for method in re.findall(r"(?ms)^\.method .*?^\.end method", source)
@@ -237,6 +243,11 @@ def port_looks_helper(decoded):
     const/high16 v0, 0x3f800000
     sput v0, {HELPER}->sFineTuneSharpness:F
     sput v0, {HELPER}->sDefaultFineTuneSharpness:F
+    new-instance v0, Ljava/util/WeakHashMap;
+    invoke-direct {{v0}}, Ljava/util/WeakHashMap;-><init>()V
+    invoke-static {{v0}}, Ljava/util/Collections;->synchronizedMap(Ljava/util/Map;)Ljava/util/Map;
+    move-result-object v0
+    sput-object v0, {HELPER}->captureLookByRequest:Ljava/util/Map;
     return-void
 .end method"""
     # In 11.3 qze.c stores tone in aura, qze.a stores color in caps,
@@ -391,14 +402,27 @@ def port_looks_helper(decoded):
     :return_vector
     return-object p0""")
     methods["captureVectorForNative([FLuec;I)[F"] = vector
-    # Slot 15 records the noise reduction mode with the other shutter-time choices.
+    # Slot 15 records photo noise reduction alongside shutter-time sharpness.
     snapshot = "captureLookForPhoto(Lpcl;)[F"
     methods[snapshot] = methods[snapshot].replace("    const/16 v0, 0xf", "    const/16 v0, 0x10", 1).replace(
-        "    :capture_mode\n",
-        "    :capture_mode\n"
+        "    aput v2, v0, v1\n    const/16 v1, 0xb\n",
+        "    aput v2, v0, v1\n"
+        "    float-to-int v2, v2\n"
+        f"    invoke-static {{v2}}, {HELPER}->isLookCaptureMode(I)Z\n"
+        "    move-result v2\n"
+        "    if-nez v2, :photo_noise_mode\n"
+        "    const/16 v1, 0x8\n"
+        "    const/high16 v2, 0x3f800000\n"
+        "    aput v2, v0, v1\n"
+        "    const/4 v2, 0x2\n"
+        "    goto :snapshot_noise_mode\n"
+        "    :photo_noise_mode\n"
         f"    invoke-static {{}}, {HELPER}->getNoiseReductionMode()I\n"
-        "    move-result v2\n    int-to-float v2, v2\n"
-        "    const/16 v1, 0xf\n    aput v2, v0, v1\n",
+        "    move-result v2\n"
+        "    :snapshot_noise_mode\n"
+        "    int-to-float v2, v2\n"
+        "    const/16 v1, 0xf\n    aput v2, v0, v1\n"
+        "    const/16 v1, 0xb\n",
         1,
     )
     jpeg = next(name for name in methods if name.startswith("encodeCaptureRgbJpeg("))
@@ -442,6 +466,12 @@ def port_looks_helper(decoded):
         f"    invoke-static {{p3}}, {HELPER}->hasLightPhotoDenoise([F)Z\n"
         "    move-result v8\n    if-nez v8, :process",
         1,
+    ).replace(
+        f"    invoke-virtual {{p0}}, {rgb}->e()I\n"
+        "    move-result v0\n    if-ne v0, v4, :done",
+        f"    invoke-static {{p0}}, {HELPER}->jpegRgbPixelStride({rgb})I\n"
+        "    move-result v4\n    if-eqz v4, :done",
+        1,
     ).replace(native_finish, native_finish_photo)
     finish_yuv = f"finishJpegYuv({GCAM}YuvReadView;{METADATA})V"
     methods[finish_yuv] = re.sub(r"\bv8\b", "v11", methods[finish_yuv]).replace(
@@ -478,8 +508,18 @@ def port_looks_helper(decoded):
     denoise = methods[f"applyShotParamsDenoiseAndSharpen({GCAM}ShotParams;)V"]
     start = denoise.index("    :cond_check_denoise")
     end = denoise.index("    :cond_done_shotparams\n", start)
-    reviewed = denoise[start:end]
-    methods[f"applyPhotoNoiseReduction({GCAM}ShotParams;)V"] = f""".method public static applyPhotoNoiseReduction({GCAM}ShotParams;)V
+    reviewed = denoise[start:end].replace(
+        f"    invoke-static {{}}, {HELPER}->getNoiseReductionMode()I\n\n"
+        "    move-result v2",
+        "    if-eqz p1, :cond_done_shotparams\n"
+        "    iget-object v2, p1, Luhf;->patchCaptureLook:[F\n"
+        "    if-eqz v2, :cond_done_shotparams\n"
+        "    const/16 v3, 0xf\n"
+        "    aget v2, v2, v3\n"
+        "    float-to-int v2, v2",
+        1,
+    )
+    methods[f"applyPhotoNoiseReduction({GCAM}ShotParams;Luhf;)V"] = f""".method public static applyPhotoNoiseReduction({GCAM}ShotParams;Luhf;)V
     .locals 4
     iget-wide v0, p0, {GCAM}ShotParams;->a:J
 
@@ -507,7 +547,8 @@ def port_looks_helper(decoded):
         "getPrefEntry",
         "<clinit>", "gradePreview", "setCurrentMode", "onLookObjectSelected", "setContext",
         "updateToneFineTuning", "updateColorFineTuning", "updateDetailFineTuning",
-        "captureLookForPhoto", "attachCaptureLook", "processJpegRgbCapture", "processJpegYuvCapture",
+        "captureLookForRequest", "attachCaptureLook", "restoreCaptureLook",
+        "processJpegRgbCapture", "processJpegYuvCapture",
         "encodeCaptureRgbJpeg",
         "getJpegQuality", "showCameraLooksHelp", "filterCompressDng",
         "isRawSeparateFolderEnabled", "applyPhotoNoiseReduction",
@@ -693,7 +734,7 @@ def patch_capture(decoded):
     replace_once(request, "    .locals 0", "    .locals 1", request_constructor)
     entry = "    iput-object p1, p0, Luhf;->b:Ljava/lang/Object;"
     replace_once(request, entry, (
-        f"    invoke-static {{p1}}, {HELPER}->captureLookForPhoto(Lpfv;)[F\n"
+        f"    invoke-static {{p1, p2}}, {HELPER}->captureLookForRequest(Lpfv;Lreq;)[F\n"
         "    move-result-object v0\n"
         "    iput-object v0, p0, Luhf;->patchCaptureLook:[F\n\n" + entry
     ), request_constructor)
@@ -720,6 +761,10 @@ def patch_capture(decoded):
     ), f".method public final a(IJ{METADATA}Laaeo;)V")
 
     encoder = decoded / "smali/mxu.smali"
+    replace_once(encoder, "    sget-object v0, Laaeb;->b:Laaeb;", (
+        f"    invoke-static/range {{p3 .. p4}}, {HELPER}->attachCaptureLook({METADATA}Luhf;)V\n\n"
+        "    sget-object v0, Laaeb;->b:Laaeb;"
+    ), f".method public final c({GCAM}InterleavedImageU8;{GCAM}YuvImage;{METADATA}Luhf;)")
     for anchor, scratch, finish, view in (
         ("    invoke-static/range {v8 .. v16}, " + GCAM + "imageio/JpgHelper;->encodeRgbToJpegAsByteArrayImpl(JJIFFFI)[B",
          "v1", "Rgb", GCAM + "InterleavedReadViewU8;"),
@@ -744,6 +789,11 @@ def patch_capture(decoded):
     write_view = GCAM + "InterleavedWriteViewU8;"
     locked = GCAM + "LockedHardwareBuffer;"
     options = GCAM + "JpgEncodeOptions;"
+    anchor = f"    iget-object v0, v0, Lmzw;->j:{METADATA}"
+    replace_once(async_encoder, anchor, (
+        "    iget-object v13, v0, Lmzw;->h:Lreq;\n\n" + anchor + "\n\n"
+        f"    invoke-static {{v0, v13}}, {HELPER}->restoreCaptureLook({METADATA}Lreq;)V"
+    ), ".method public final run()V")
     anchor = f"    invoke-static {{v2, v12, v8}}, {GCAM}imageio/JpgHelper;->a({rgb}{options}Laaeb;)Lymt;"
     replace_once(async_encoder, anchor, (
         "    move-object/16 v17, v2\n"
@@ -810,10 +860,13 @@ def patch_capture(decoded):
     replace_once(parameters, anchor, anchor + (
         f"\n\n    invoke-static {{v6, v8}}, {HELPER}->shortenFrontPhotoBurst({GCAM}BuildPayloadBurstSpecOptions;Lmtm;)V"
     ))
-    anchor = "    invoke-interface {v12}, Lvbr;->g()V\n\n    return-object v8"
-    replace_once(parameters, anchor, anchor.replace(
-        "    return-object v8", f"    invoke-static {{v8}}, {HELPER}->applyPhotoNoiseReduction({GCAM}ShotParams;)V\n\n    return-object v8",
-    ), ".method final K(FILppg;")
+    anchor = "    move-result-object v8\n\n    move v9, v7"
+    replace_once(parameters, anchor, (
+        "    move-result-object v8\n\n"
+        "    move-object/from16 v9, p3\n\n"
+        f"    invoke-static {{v8, v9}}, {HELPER}->applyPhotoNoiseReduction({GCAM}ShotParams;Luhf;)V\n\n"
+        "    move v9, v7"
+    ), ".method private final U(Lvkq;Lrfe;Luhf;")
     shot_type = f"    invoke-static {{v6, v7, v8, v15}}, {GCAM}GcamModuleJNI;->ShotParams_tomte_type_set(J{GCAM}ShotParams;I)V"
     replace_once(parameters, shot_type, (
         f"    invoke-static {{v15}}, {HELPER}->getShotParamsTomteType(I)I\n"
@@ -1071,6 +1124,7 @@ def patch_camera_metadata(decoded):
 
 
 def patch_video(decoded):
+    patch_video_options(decoded)
     mode = decoded / "smali/ssa.smali"
     anchor = "    iput-object p1, p0, Lssa;->f:Ltfc;"
     replace_once(mode, anchor, anchor + (
@@ -1125,6 +1179,193 @@ def patch_video(decoded):
         "    move-result-object v5\n\n"
         "    invoke-virtual {v5}, Ljava/lang/Object;->getClass()Ljava/lang/Class;"
     ))
+
+
+def patch_video_options(decoded):
+    # Use the stock codec selector and keep its hardware-encoder check.
+    # The HDR profile uses HEVC while the saved SDR codec remains selected.
+    encoder = decoded / "smali/ufz.smali"
+    replace_once(encoder, "    invoke-virtual {p3}, Luws;->g()Z", (
+        "    if-eqz p7, :choose_video_profile\n\n"
+        "    const/16 v0, 0x8\n\n"  # AV1
+        "    if-ne p2, v0, :choose_video_profile\n\n"
+        "    const/4 p2, 0x5\n\n"  # HEVC
+        "    :choose_video_profile\n"
+        "    invoke-virtual {p3}, Luws;->g()Z"
+    ), ".method public static eR(Luwu;Lvkq;ILuws;Lymt;Lymt;ZZ)Lymt;")
+
+    # On devices with a user-facing HDR setting, honour Off even if the
+    # device configuration also advertises always-on HDR.
+    video_preferences = decoded / "smali/joe.smali"
+    replace_once(video_preferences, """    sget-object v1, Lkqy;->a:Lkqi;
+
+    invoke-virtual {v0, v1}, Lksv;->n(Lkqi;)Z
+
+    move-result v1
+
+    const/4 v2, 0x1
+
+    if-nez v1, :cond_1
+
+    sget-object v1, Lkqy;->b:Lkqi;
+
+    invoke-virtual {v0, v1}, Lksv;->n(Lkqi;)Z
+
+    move-result v0
+
+    const/4 v1, 0x0
+
+    if-eqz v0, :cond_0""", """    sget-object v1, Lkqy;->b:Lkqi;
+
+    invoke-virtual {v0, v1}, Lksv;->n(Lkqi;)Z
+
+    move-result v1
+
+    if-nez v1, :read_hdr_preference
+
+    sget-object v1, Lkqy;->a:Lkqi;
+    invoke-virtual {v0, v1}, Lksv;->n(Lkqi;)Z
+    move-result v0
+    return v0
+
+    :read_hdr_preference
+    const/4 v2, 0x1
+    const/4 v1, 0x0""", ".method public final e()Z")
+
+    # Register the same native option with the quick menu and the video
+    # session. The latter already handles AMETHYST changes live.
+    copyfile(Path(__file__).with_name("video_hdr_113.smali"),
+             decoded / "smali_classes3" / HELPER_PACKAGE / "TomteVideoHdrOption.smali")
+    boost_option = decoded / "smali/jtt.smali"
+    with boost_option.open("a", encoding="utf-8") as stream:
+        stream.write("""
+.method public final cameraPreferences()Lrgt;
+    .locals 0
+
+    iget-object p0, p0, Ljtt;->j:Lrgt;
+    return-object p0
+.end method
+""")
+
+    menu_factory = decoded / "smali/pzh.smali"
+    anchor = "    check-cast v11, Lksv;"
+    replace_once(menu_factory, anchor, anchor + (
+        f"\n\n    invoke-static {{v9, v11}}, {HDR_OPTION}->withOption(Ljava/util/Set;Lksv;)Ljava/util/Set;\n"
+        "    move-result-object v9"
+    ))
+    session = decoded / "smali_classes2/oxy.smali"
+    anchor = "    invoke-static/range {p20 .. p20}, Lj$/util/Collection$-EL;->stream(Ljava/util/Collection;)Lj$/util/stream/Stream;"
+    replace_once(session, anchor, (
+        "    move-object/from16 p1, p20\n"
+        f"    invoke-static {{p1, v0}}, {HDR_OPTION}->withOption(Ljava/util/Set;Lksv;)Ljava/util/Set;\n"
+        "    move-result-object p1\n\n"
+        "    invoke-static {p1}, Lj$/util/Collection$-EL;->stream(Ljava/util/Collection;)Lj$/util/stream/Stream;"
+    ))
+
+    # Remember explicit Video Boost choices separately from the active video
+    # state, which stock temporarily clears for incompatible capture modes.
+    preferences = decoded / "smali/rgo.smali"
+    replace_once(preferences, ".super Ljava/lang/Object;", (
+        ".super Ljava/lang/Object;\n\n"
+        ".field public static final tomteVideoBoost:Lrhc;"
+    ))
+    boost_pref = """    const-string v8, "pref_video_boost"
+
+    invoke-direct {v0, v8, v3}, Lrhc;-><init>(Ljava/lang/String;Ljava/lang/Boolean;)V"""
+    replace_once(preferences, boost_pref, boost_pref + "\n\n    sput-object v0, Lrgo;->tomteVideoBoost:Lrhc;")
+
+    choice = decoded / "smali/jty.smali"
+    signature = ".method public final r(Lpse;Lpsm;Z)Z"
+    replace_once(choice, "    .locals 0", "    .locals 2", signature)
+    replace_once(choice, "    sget-object p2, Ltfc;->c:Ltfc;\n\n    invoke-virtual {p1, p2}, Ljwa;->m(Ltfc;)Z",
+                 "    sget-object v0, Ltfc;->c:Ltfc;\n\n    invoke-virtual {p1, v0}, Ljwa;->m(Ltfc;)Z", signature)
+    replace_once(choice, "    iget-object p0, p0, Ljty;->c:Lacse;\n\n    invoke-interface {p0}",
+                 "    iget-object v0, p0, Ljty;->c:Lacse;\n\n    invoke-interface {v0}", signature)
+    replace_once(choice, (
+        "    move-result-object p0\n\n    check-cast p0, Lrvl;"
+        "\n\n    const p1, 0x7f130aaf\n\n    invoke-virtual {p0, p3, p1}, Lrvl;->b(ZI)Z"
+        "\n\n    move-result p0\n\n    if-nez p0, :cond_0\n\n    const/4 p0, 0x0\n\n    goto :goto_0"
+    ), """    move-result-object v0
+
+    check-cast v0, Lrvl;
+
+    const p1, 0x7f130aaf
+
+    invoke-virtual {v0, p3, p1}, Lrvl;->b(ZI)Z
+
+    move-result v0
+
+    if-nez v0, :cond_0
+
+    invoke-virtual {p0}, Ljtt;->cameraPreferences()Lrgt;
+    move-result-object v0
+
+    sget-object v1, Lrgo;->tomteVideoBoost:Lrhc;
+    sget-object p1, Lpsm;->az:Lpsm;  # Video Boost on
+    invoke-virtual {p1, p2}, Lpsm;->equals(Ljava/lang/Object;)Z
+    move-result p1
+    invoke-static {p1}, Ljava/lang/Boolean;->valueOf(Z)Ljava/lang/Boolean;
+    move-result-object p1
+    invoke-virtual {v0, v1, p1}, Lrgt;->e(Lrgl;Ljava/lang/Object;)V
+
+    const/4 p0, 0x0
+    goto :goto_0""", signature)
+    replace_once(session, "    :try_start_0\n    iget-object v1, p0, Loxy;->C:Ladsx;", """    :try_start_0
+    invoke-direct {p0}, Loxy;->restoreVideoBoost()V
+
+    iget-object v1, p0, Loxy;->C:Ladsx;""", ".method public final hw()V")
+    boost_shortcut = ".method public final l()V"
+    replace_once(session, "    .locals 1", "    .locals 3", boost_shortcut)
+    replace_once(session, """    iget-object p0, p0, Loxy;->H:Luwc;
+
+    invoke-interface {p0}, Luwc;->d()Ljava/lang/Object;""", """    iget-object v1, p0, Loxy;->H:Luwc;
+
+    invoke-interface {v1}, Luwc;->d()Ljava/lang/Object;""", boost_shortcut)
+    replace_once(session, "    invoke-interface {p0, v0}, Luwc;->a(Ljava/lang/Object;)V", """    iget-object p0, p0, Loxy;->O:Lrgt;
+    sget-object v2, Lrgo;->tomteVideoBoost:Lrhc;
+    invoke-virtual {p0, v2, v0}, Lrgt;->e(Lrgl;Ljava/lang/Object;)V
+    invoke-interface {v1, v0}, Luwc;->a(Ljava/lang/Object;)V""", boost_shortcut)
+    with session.open("a", encoding="utf-8") as stream:
+        stream.write("""
+.method private final restoreVideoBoost()V
+    .locals 2
+
+    iget-boolean v0, p0, Loxy;->A:Z
+    if-eqz v0, :done
+
+    iget-object v0, p0, Loxy;->O:Lrgt;
+    sget-object v1, Lrgo;->tomteVideoBoost:Lrhc;
+    invoke-virtual {v0, v1}, Lrgt;->b(Lrgl;)Ljava/lang/Object;
+    move-result-object v1
+    check-cast v1, Ljava/lang/Boolean;
+    invoke-virtual {v1}, Ljava/lang/Boolean;->booleanValue()Z
+    move-result v1
+    if-eqz v1, :done
+
+    sget-object v1, Lrgo;->aA:Lrhc;  # Storage Saver
+    invoke-virtual {v0, v1}, Lrgt;->b(Lrgl;)Ljava/lang/Object;
+    move-result-object v1
+    check-cast v1, Ljava/lang/Boolean;
+    invoke-virtual {v1}, Ljava/lang/Boolean;->booleanValue()Z
+    move-result v1
+    if-nez v1, :done
+
+    sget-object v1, Lrgo;->bb:Lrhc;  # Locked Folder
+    invoke-virtual {v0, v1}, Lrgt;->b(Lrgl;)Ljava/lang/Object;
+    move-result-object v1
+    check-cast v1, Ljava/lang/Boolean;
+    invoke-virtual {v1}, Ljava/lang/Boolean;->booleanValue()Z
+    move-result v1
+    if-nez v1, :done
+
+    iget-object v0, p0, Loxy;->H:Luwc;
+    sget-object v1, Ljava/lang/Boolean;->TRUE:Ljava/lang/Boolean;
+    invoke-interface {v0, v1}, Luwc;->a(Ljava/lang/Object;)V
+
+    :done
+    return-void
+.end method
+""")
 
 
 def patch_zoom_and_focal_cycling(decoded):

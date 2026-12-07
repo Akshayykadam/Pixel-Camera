@@ -3,6 +3,79 @@
 .method private static native nativeFinishPhotoJpeg(JIIIIFFZ)V
 .end method
 
+# Retain the first snapshot when a capture is rebuilt during processing.
+.method public static declared-synchronized captureLookForRequest(Lpfv;Lreq;)[F
+    .locals 2
+
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookByRequest:Ljava/util/Map;
+    if-eqz p1, :snapshot
+    invoke-interface {v0, p1}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v1
+    check-cast v1, [F
+    if-nez v1, :done
+
+    :snapshot
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookForPhoto(Lpcl;)[F
+    move-result-object v1
+    if-eqz p1, :done
+    invoke-interface {v0, p1, v1}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
+
+    :done
+    return-object v1
+.end method
+
+.method public static restoreCaptureLook(Lcom/google/googlex/gcam/ShotMetadata;Lreq;)V
+    .locals 1
+
+    if-eqz p0, :done
+    if-eqz p1, :done
+    iget-object v0, p0, Lcom/google/googlex/gcam/ShotMetadata;->patchCaptureLook:[F
+    if-nez v0, :done
+
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookByRequest:Ljava/util/Map;
+    invoke-interface {v0, p1}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
+    move-result-object v0
+    check-cast v0, [F
+    iput-object v0, p0, Lcom/google/googlex/gcam/ShotMetadata;->patchCaptureLook:[F
+
+    :done
+    return-void
+.end method
+
+# The finisher writes only RGB. It can use the RGBA path for a three-channel
+# view with one byte of padding after each pixel.
+.method private static jpegRgbPixelStride(Lcom/google/googlex/gcam/InterleavedReadViewU8;)I
+    .locals 3
+
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->a()I
+    move-result v0
+    const/4 v1, 0x1
+    if-ne v0, v1, :unsupported
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->b()I
+    move-result v0
+    invoke-virtual {p0}, Lcom/google/googlex/gcam/InterleavedReadViewU8;->e()I
+    move-result v1
+
+    const/4 v2, 0x4
+    if-ne v0, v2, :rgb
+    if-eq v1, v2, :supported
+    goto :unsupported
+
+    :rgb
+    const/4 v2, 0x3
+    if-ne v0, v2, :unsupported
+    if-eq v1, v2, :supported
+    const/4 v2, 0x4
+    if-ne v1, v2, :unsupported
+
+    :supported
+    return v1
+
+    :unsupported
+    const/4 v0, 0x0
+    return v0
+.end method
+
 .method private static hasLightPhotoDenoise([F)Z
     .locals 2
 
