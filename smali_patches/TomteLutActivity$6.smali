@@ -26,7 +26,6 @@
 # direct methods
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
     .locals 0
-    .param p1, "this$0"    # Lcom/google/android/patch/cameralooks/TomteLutActivity;
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
@@ -46,15 +45,14 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .locals 2
-    .param p1, "v"    # Landroid/view/View;
+    .locals 1
 
     .line 519
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$6;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$500(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mconfirmDelete(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
     .line 520
     return-void

@@ -41,13 +41,12 @@
 
 # virtual methods
 .method public onClick(Landroid/view/View;)V
-    .locals 1
-    .param p1, "v"    # Landroid/view/View;
+    .locals 0
 
     .line 111
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;->val$ctx:Landroid/content/Context;
+    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;->val$ctx:Landroid/content/Context;
 
-    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->launch(Landroid/content/Context;)V
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->launch(Landroid/content/Context;)V
 
     .line 112
     return-void

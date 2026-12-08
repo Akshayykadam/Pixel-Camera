@@ -12945,5 +12945,24 @@
     return-object v0
 .end method
 
+.method public static isCustomLook(Lqvj;)Z
+    .locals 1
+
+    if-nez p0, :cond_check
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_check
+    iget v0, p0, Lqvj;->d:I
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
+
+    move-result v0
+
+    return v0
+.end method
+
 
 

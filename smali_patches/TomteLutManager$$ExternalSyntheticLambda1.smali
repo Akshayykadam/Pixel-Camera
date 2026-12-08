@@ -13,9 +13,11 @@
 
 .field public final synthetic f$2:Landroid/content/Context;
 
+.field public final synthetic f$3:F
+
 
 # direct methods
-.method public synthetic constructor <init>(IJLandroid/content/Context;)V
+.method public synthetic constructor <init>(IJLandroid/content/Context;F)V
     .locals 0
 
     .line 0
@@ -27,13 +29,15 @@
 
     iput-object p4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;->f$2:Landroid/content/Context;
 
+    iput p5, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;->f$3:F
+
     return-void
 .end method
 
 
 # virtual methods
 .method public final run()V
-    .locals 4
+    .locals 5
 
     .line 0
     iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;->f$0:I
@@ -42,7 +46,9 @@
 
     iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;->f$2:Landroid/content/Context;
 
-    invoke-static {v0, v1, v2, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->lambda$enqueuePreviewsLocked$0(IJLandroid/content/Context;)V
+    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;->f$3:F
+
+    invoke-static {v0, v1, v2, v3, v4}, Lcom/google/android/patch/cameralooks/TomteLutManager;->lambda$enqueuePreviewsLocked$0(IJLandroid/content/Context;F)V
 
     return-void
 .end method

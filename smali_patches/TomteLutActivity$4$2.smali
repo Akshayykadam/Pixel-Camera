@@ -26,7 +26,6 @@
 # direct methods
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity$4;Ljava/lang/Throwable;)V
     .locals 0
-    .param p1, "this$1"    # Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "()V"
@@ -77,7 +76,7 @@
 
     iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$100(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/view/View;
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$fgetmAddButton(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/view/View;
 
     move-result-object v0
 
@@ -90,7 +89,7 @@
 
     iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$200(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mrefreshUi(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
 
     .line 400
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$2;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
@@ -101,7 +100,7 @@
 
     iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$2;->val$t:Ljava/lang/Throwable;
 
-    invoke-static {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->access$300(Lcom/google/android/patch/cameralooks/TomteLutActivity;Ljava/lang/String;Ljava/lang/Throwable;)V
+    invoke-static {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mshowErrorDialog(Lcom/google/android/patch/cameralooks/TomteLutActivity;Ljava/lang/String;Ljava/lang/Throwable;)V
 
     .line 401
     return-void

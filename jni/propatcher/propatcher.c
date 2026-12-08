@@ -552,8 +552,8 @@ Java_com_google_android_patch_cameralooks_TomteLutManager_nativeSetUserLutIntens
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_google_android_patch_cameralooks_TomteLutManager_nativeGradeArgbPixels(
-    JNIEnv* env, jclass clazz, jint lookId, jintArray pixels, jint count) {
+Java_com_google_android_patch_cameralooks_TomteLutManager_nativeGradePreviewPixels(
+    JNIEnv* env, jclass clazz, jint lookId, jintArray pixels, jint count, jfloat intensity) {
     (void)clazz;
     if (!is_user_lut_id(lookId) || !pixels || count <= 0) return JNI_FALSE;
     if ((*env)->GetArrayLength(env, pixels) < count) return JNI_FALSE;
@@ -572,7 +572,7 @@ Java_com_google_android_patch_cameralooks_TomteLutManager_nativeGradeArgbPixels(
 
     UserLutTables tables;
     user_lut_build_tables(&local_slot, &tables);
-    int intensity_q8 = (int)lroundf(clamp01_f(local_slot.intensity) * 256.0f);
+    int intensity_q8 = (int)lroundf(clamp01_f(intensity) * 256.0f);
     if (intensity_q8 < 0) intensity_q8 = 0;
     if (intensity_q8 > 256) intensity_q8 = 256;
 

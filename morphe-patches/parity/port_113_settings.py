@@ -65,6 +65,59 @@ def patch_settings_resources(res):
 </vector>
 """, encoding="utf-8")
 
+    # Custom LUT Intensity slider resources (View IDs, Layout XML, Strings)
+    pub_text = public.read_text(encoding="utf-8")
+    extra_pub = []
+    for rtype, rname, rid in (
+        ("id", "tomte_lut_intensity_controls", 0x7F0A0670),
+        ("id", "tomte_lut_intensity_slider", 0x7F0A0671),
+        ("layout", "tomte_lut_intensity_controls", 0x7F0D0280),
+        ("string", "tomte_lut_intensity", 0x7F130B20),
+        ("string", "tomte_lut_intensity_slider_desc", 0x7F130B21),
+    ):
+        if f'name="{rname}"' not in pub_text:
+            extra_pub.append(f'    <public type="{rtype}" name="{rname}" id="{rid:#x}" />')
+    if extra_pub:
+        public.write_text(
+            pub_text.replace("</resources>", "\n".join(extra_pub) + "\n</resources>"),
+            encoding="utf-8",
+        )
+
+    ids_path = res / "values/ids.xml"
+    ids_text = ids_path.read_text(encoding="utf-8")
+    extra_ids = [
+        f'    <id name="{n}" />'
+        for n in ("tomte_lut_intensity_controls", "tomte_lut_intensity_slider")
+        if f'name="{n}"' not in ids_text
+    ]
+    if extra_ids:
+        ids_path.write_text(
+            ids_text.replace("</resources>", "\n".join(extra_ids) + "\n</resources>"),
+            encoding="utf-8",
+        )
+
+    strings_path = res / "values/strings.xml"
+    strings_text = strings_path.read_text(encoding="utf-8")
+    extra_strings = []
+    for sname, svalue in (
+        ("tomte_lut_intensity", "Intensity"),
+        ("tomte_lut_intensity_slider_desc", "Intensity %1$d"),
+    ):
+        if f'name="{sname}"' not in strings_text:
+            extra_strings.append(f'    <string name="{sname}">{svalue}</string>')
+    if extra_strings:
+        strings_path.write_text(
+            strings_text.replace("</resources>", "\n".join(extra_strings) + "\n</resources>"),
+            encoding="utf-8",
+        )
+
+    (res / "layout/tomte_lut_intensity_controls.xml").write_text("""<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.apps.camera.ui.views.TouchInterceptingLayout android:gravity="center_vertical" android:layout_gravity="center|bottom" android:orientation="horizontal" android:id="@id/tomte_lut_intensity_controls" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <androidx.compose.ui.platform.ComposeView android:id="@id/tomte_lut_intensity_slider" android:layout_width="wrap_content" android:layout_height="wrap_content" />
+</com.google.android.apps.camera.ui.views.TouchInterceptingLayout>
+""", encoding="utf-8")
+
 
 def config(key, title, description, icon):
     return (

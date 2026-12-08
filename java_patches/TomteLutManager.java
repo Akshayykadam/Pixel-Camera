@@ -53,6 +53,7 @@ public final class TomteLutManager {
     public static final int SCENE_COUNT = 6;
     private static final int MIN_CUBE_SIZE = 2;
     private static final int MAX_CUBE_SIZE = 65;
+    private static final int INTENSITY_STEPS = 10;
     private static final int BIN_MAGIC = 0x544C5533;
     private static final int BIN_VERSION = 1;
     private static final String PREFS_NAME = "tomte_user_luts";
@@ -76,6 +77,7 @@ public final class TomteLutManager {
         public String name;
         public final int size;
         public float intensity;
+        private float liveIntensity;
         public final float[] domainMin;
         public final float[] domainMax;
         public long version;
@@ -87,6 +89,7 @@ public final class TomteLutManager {
             this.name = name;
             this.size = size;
             this.intensity = intensity;
+            this.liveIntensity = intensity;
             this.domainMin = domainMin;
             this.domainMax = domainMax;
             this.version = version;
@@ -119,7 +122,8 @@ public final class TomteLutManager {
 
     public static native void nativeSetUserLutIntensity(int lookId, float intensity);
 
-    public static native boolean nativeGradeArgbPixels(int lookId, int[] pixels, int count);
+    private static native boolean nativeGradePreviewPixels(int lookId, int[] pixels, int count,
+                                                            float intensity);
 
     public static boolean isUserLutId(int lookId) {
         return lookId >= BASE_LOOK_ID && lookId < BASE_LOOK_ID + MAX_SLOTS;
@@ -295,6 +299,47 @@ public final class TomteLutManager {
         return commitParsedCube(ctx, parsed, null);
     }
 
+    public static synchronized float getIntensityStep(int lookId) {
+        ensureBootstrapped();
+        LutEntry e = findEntryLocked(lookId);
+        return e == null ? INTENSITY_STEPS : clampIntensityStep(e.liveIntensity * INTENSITY_STEPS);
+    }
+
+    public static String formatIntensityLevel(float level) {
+        return String.valueOf(clampIntensityStep(level));
+    }
+
+    private static int clampIntensityStep(float step) {
+        return Math.max(0, Math.min(INTENSITY_STEPS, Math.round(step)));
+    }
+
+    public static synchronized void setIntensityStep(Context ctx, int lookId, float step,
+                                                     boolean commit) throws IOException {
+        Context useCtx = (ctx != null) ? ctx : resolveAppContext();
+        if (useCtx != null) ensureInitialized(useCtx);
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null || Float.isNaN(step)) return;
+        float clamped = clampIntensityStep(step) / (float) INTENSITY_STEPS;
+        if (!commit || clamped == e.intensity) {
+            applyLiveIntensityLocked(e, clamped);
+            return;
+        }
+        try {
+            if (useCtx == null) throw new IOException("Could not save look intensity.");
+            updateIntensity(useCtx, lookId, clamped, true);
+        } catch (IOException ex) {
+            applyLiveIntensityLocked(e, e.intensity);
+            throw ex;
+        }
+    }
+
+    private static void applyLiveIntensityLocked(LutEntry entry, float intensity) {
+        entry.liveIntensity = intensity;
+        try {
+            nativeSetUserLutIntensity(entry.id, intensity);
+        } catch (Throwable ignored) {}
+    }
+
     public static synchronized void updateIntensity(Context ctx, int lookId, float intensity,
                                                     boolean rebuildPreviews) throws IOException {
         ensureInitialized(ctx);
@@ -312,9 +357,7 @@ public final class TomteLutManager {
             e.version = previousVersion;
             throw ex;
         }
-        try {
-            nativeSetUserLutIntensity(lookId, clamped);
-        } catch (Throwable ignored) {}
+        applyLiveIntensityLocked(e, clamped);
         if (rebuildPreviews) {
             deletePreviewsForId(ctx, lookId);
             enqueuePreviewsLocked(ctx.getApplicationContext(), e);
@@ -683,7 +726,7 @@ public final class TomteLutManager {
 
     private static boolean pushSlotToNativeSafe(LutEntry e, float[] data) {
         try {
-            return nativeSetUserLut(e.id, e.size, e.domainMin, e.domainMax, e.intensity, data);
+            return nativeSetUserLut(e.id, e.size, e.domainMin, e.domainMax, e.liveIntensity, data);
         } catch (Throwable ignored) {
             return false;
         }
@@ -693,6 +736,7 @@ public final class TomteLutManager {
         if (ctx == null) return;
         int id = entry.id;
         long version = entry.version;
+        float intensity = entry.intensity;
         if (Long.valueOf(version).equals(sPendingPreviews.get(id))) return;
         sPendingPreviews.put(id, version);
         PREVIEW_EXECUTOR.execute(() -> {
@@ -703,7 +747,7 @@ public final class TomteLutManager {
                         if (!isCurrentPreviewVersionLocked(id, version)) return;
                     }
                     File dst = previewFile(ctx, id, version, scene);
-                    if (!dst.exists()) generatePreview(ctx, id, version, scene, dst);
+                    if (!dst.exists()) generatePreview(ctx, id, version, intensity, scene, dst);
                 }
             } finally {
                 synchronized (TomteLutManager.class) {
@@ -718,7 +762,8 @@ public final class TomteLutManager {
         return current != null && current.version == version;
     }
 
-    private static void generatePreview(Context ctx, int id, long version, int scene, File dst) {
+    private static void generatePreview(Context ctx, int id, long version, float intensity,
+                                        int scene, File dst) {
         Bitmap base = loadBaseSampleBitmap(ctx, scene);
         if (base == null) return;
         Bitmap out = null;
@@ -728,7 +773,7 @@ public final class TomteLutManager {
             int h = base.getHeight();
             int[] pixels = new int[w * h];
             base.getPixels(pixels, 0, w, 0, 0, w, h);
-            if (!nativeGradeArgbPixels(id, pixels, pixels.length)) return;
+            if (!nativeGradePreviewPixels(id, pixels, pixels.length, intensity)) return;
             out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             out.setPixels(pixels, 0, w, 0, 0, w, h);
             File dir = dst.getParentFile();
