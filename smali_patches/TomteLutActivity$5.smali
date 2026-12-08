@@ -32,7 +32,7 @@
         }
     .end annotation
 
-    .line 502
+    .line 536
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -47,13 +47,13 @@
 .method public onClick(Landroid/view/View;)V
     .locals 1
 
-    .line 505
+    .line 539
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mpromptRename(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mshowPresetPolishDialog(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 506
+    .line 540
     return-void
 .end method

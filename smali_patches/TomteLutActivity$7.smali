@@ -3,12 +3,12 @@
 .source "TomteLutActivity.java"
 
 # interfaces
-.implements Landroid/content/DialogInterface$OnClickListener;
+.implements Landroid/view/View$OnClickListener;
 
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/google/android/patch/cameralooks/TomteLutActivity;->promptRename(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    value = Lcom/google/android/patch/cameralooks/TomteLutActivity;->buildSettingsRow(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;ZZ)Landroid/view/View;
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -22,11 +22,9 @@
 
 .field final synthetic val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-.field final synthetic val$input:Landroid/widget/EditText;
-
 
 # direct methods
-.method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/widget/EditText;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+.method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
     .locals 0
     .annotation system Ldalvik/annotation/Signature;
         value = {
@@ -34,12 +32,10 @@
         }
     .end annotation
 
-    .line 578
+    .line 560
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$input:Landroid/widget/EditText;
-
-    iput-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
@@ -48,53 +44,16 @@
 
 
 # virtual methods
-.method synthetic lambda$onClick$0$com-google-android-patch-cameralooks-TomteLutActivity$7(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Ljava/lang/String;)V
+.method public onClick(Landroid/view/View;)V
     .locals 1
-    .annotation system Ldalvik/annotation/Throws;
-        value = {
-            Ljava/io/IOException;
-        }
-    .end annotation
 
-    .line 583
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
-
-    iget p1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
-
-    invoke-static {v0, p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->renameEntry(Landroid/content/Context;ILjava/lang/String;)V
-
-    return-void
-.end method
-
-.method public onClick(Landroid/content/DialogInterface;I)V
-    .locals 2
-
-    .line 581
-    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$input:Landroid/widget/EditText;
-
-    invoke-virtual {p1}, Landroid/widget/EditText;->getText()Landroid/text/Editable;
-
-    move-result-object p1
-
-    invoke-virtual {p1}, Ljava/lang/Object;->toString()Ljava/lang/String;
-
-    move-result-object p1
-
-    .line 582
-    iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    .line 563
+    iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$7;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutActivity$7$$ExternalSyntheticLambda0;
+    invoke-static {p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mconfirmDelete(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    invoke-direct {v1, p0, v0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$7$$ExternalSyntheticLambda0;-><init>(Lcom/google/android/patch/cameralooks/TomteLutActivity$7;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Ljava/lang/String;)V
-
-    const/4 p1, 0x0
-
-    const-string v0, "Couldn\'t rename look"
-
-    invoke-static {p2, v0, v1, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mrunLookEdit(Lcom/google/android/patch/cameralooks/TomteLutActivity;Ljava/lang/String;Lcom/google/android/patch/cameralooks/TomteLutActivity$LookEdit;Ljava/lang/Runnable;)V
-
-    .line 585
+    .line 564
     return-void
 .end method

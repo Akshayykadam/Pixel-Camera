@@ -24,6 +24,27 @@
     return-object v1
 .end method
 
+.method public static setCaptureColorSpace([FLaaem;)V
+    .locals 2
+
+    if-eqz p0, :done
+    if-eqz p1, :done
+    array-length v0, p0
+    const/16 v1, 0x11
+    if-lt v0, v1, :done
+    sget-object v0, Laaem;->b:Laaem;
+    if-ne p1, v0, :srgb
+    const/high16 v0, 0x3f800000
+    goto :store
+    :srgb
+    const/4 v0, 0x0
+    :store
+    const/16 v1, 0x10
+    aput v0, p0, v1
+    :done
+    return-void
+.end method
+
 .method public static restoreCaptureLook(Lcom/google/googlex/gcam/ShotMetadata;Lreq;)V
     .locals 1
 

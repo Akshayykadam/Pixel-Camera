@@ -38,7 +38,7 @@
 
     check-cast p1, Landroid/graphics/Bitmap;
 
-    invoke-virtual {v0, v1, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->lambda$loadThumbnailAsync$1$com-google-android-patch-cameralooks-TomteLutActivity(Landroid/widget/ImageView;Landroid/graphics/Bitmap;)V
+    invoke-static {v0, v1, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->$r8$lambda$Qu9Sil1xDAEVQnMHxFjciFNxNJ8(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/widget/ImageView;Landroid/graphics/Bitmap;)V
 
     return-void
 .end method

@@ -522,13 +522,6 @@ def patch_settings(decoded, stock_version, patch_version):
 """
     prefs += add_category("pref_category_advanced_settings", "Advanced photo settings", PHOTO_CATEGORY, 1)
     prefs += f"    invoke-static {{v6}}, {HELPER}->addLutManagerPreference({CATEGORY})V\n\n"
-    prefs += add_switch(
-        "pref_camera_focal_length_cycling_key",
-        "More zoom choices at 1×",
-        "Tap 1× again to switch between three framings (24, 28, and 35 mm).",
-        "camera",
-        False,
-    )
     prefs += add_list(
         "pref_camera_jpeg_quality_key", "JPEG Quality",
         "quality", ("Maximum (100%)", "High (98%)", "Camera default (95%)"), ("100", "98", "95"),
@@ -555,6 +548,13 @@ def patch_settings(decoded, stock_version, patch_version):
             "Softens hard outlines slightly.",
             "Softens hard outlines for a gentler look.",
         ),
+    )
+    prefs += add_switch(
+        "pref_camera_focal_length_cycling_key",
+        "More zoom choices at 1×",
+        "Tap 1× again to switch between three framings (24, 28, and 35 mm).",
+        "camera",
+        False,
     )
     prefs += add_switch(
         "pref_camera_raw_compression_key", "Uncompressed RAW",

@@ -1,22 +1,32 @@
 package com.google.android.patch.cameralooks;
 
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Context;
 import android.content.DialogInterface;
 import android.content.Intent;
 import android.content.res.Configuration;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
+import android.view.HapticFeedbackConstants;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
@@ -26,9 +36,11 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Settings UI for managing user-added Camera Looks.
@@ -48,8 +60,12 @@ public final class TomteLutActivity extends Activity {
     private int mCardColor;
     private int mSurfaceHighColor;
     private int mPrimaryColor;
+    private int mOnPrimaryColor;
     private int mPrimaryContainerColor;
     private int mOnPrimaryContainerColor;
+    private int mSecondaryContainerColor;
+    private int mInverseSurfaceColor;
+    private int mInverseOnSurfaceColor;
     private int mOnSurfaceColor;
     private int mOnSurfaceVariantColor;
 
@@ -184,6 +200,26 @@ public final class TomteLutActivity extends Activity {
                 "settingslib_materialColorOnSurfaceVariant",
                 dark ? "system_on_surface_variant_dark" : "system_on_surface_variant_light",
                 dark ? 0xFFCAC4D0 : 0xFF49454F);
+        mOnPrimaryColor = resolveAppColor(
+                this,
+                "settingslib_materialColorOnPrimary",
+                dark ? "system_on_primary_dark" : "system_on_primary_light",
+                dark ? 0xFF381E72 : 0xFFFFFFFF);
+        mSecondaryContainerColor = resolveAppColor(
+                this,
+                "settingslib_materialColorSecondaryContainer",
+                dark ? "system_secondary_container_dark" : "system_secondary_container_light",
+                dark ? 0xFF4A4458 : 0xFFE8DEF8);
+        mInverseSurfaceColor = resolveAppColor(
+                this,
+                "settingslib_materialColorInverseSurface",
+                dark ? "system_inverse_surface_dark" : "system_inverse_surface_light",
+                dark ? 0xFFE6E0E9 : 0xFF322F35);
+        mInverseOnSurfaceColor = resolveAppColor(
+                this,
+                "settingslib_materialColorInverseOnSurface",
+                dark ? "system_inverse_on_surface_dark" : "system_inverse_on_surface_light",
+                dark ? 0xFF322F35 : 0xFFF5EFF7);
 
         mFontHeadline = resolveAppFont(this, "google_sans", Typeface.DEFAULT);
         mFontTitleMedium = resolveAppFont(this, "google_sans_text_medium", Typeface.DEFAULT);
@@ -488,13 +524,21 @@ public final class TomteLutActivity extends Activity {
         textCol.addView(titleTv);
 
         TextView subTv = new TextView(this);
-        subTv.setText("Available in Camera Looks & photos");
+        subTv.setText(buildEntrySummary(entry));
         applyTextStyle(subTv, "TextAppearance.SettingsLib.PreferenceSummary", 14, mFontBody, mOnSurfaceVariantColor);
         LinearLayout.LayoutParams stLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         stLp.topMargin = dp(2);
         textCol.addView(subTv, stLp);
         row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+        row.setClickable(true);
+        row.setFocusable(true);
+        row.setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showPresetPolishDialog(entry);
+            }
+        });
 
         View editBtn = buildCircleIconButton(
                 "gs_edit_fill1rond100_vd_theme_24", "✎",
@@ -555,6 +599,450 @@ public final class TomteLutActivity extends Activity {
                 });
             }
         });
+    }
+
+    private static String buildEntrySummary(TomteLutManager.LutEntry e) {
+        List<String> parts = new ArrayList<>();
+        int pct = Math.round(e.intensity * 100.0f);
+        if (pct != 100) parts.add("Strength " + pct + "%");
+        if (e.halation > 0.01f) parts.add("Warm glow");
+        if (e.fade > 0.01f) parts.add("Soft fade");
+        if (e.vignette > 0.01f) parts.add("Edge shading");
+        boolean hasSliders = Math.abs(e.contrast) > 0.01f || Math.abs(e.shadows) > 0.01f
+                || Math.abs(e.highlights) > 0.01f || Math.abs(e.vibrance) > 0.01f
+                || Math.abs(e.tint) > 0.01f || Math.abs(e.warmth) > 0.01f
+                || Math.abs(e.sharpness - 1.0f) > 0.02f || e.grain > 0.01f;
+        if (hasSliders) parts.add("Saved tweaks");
+        if (parts.isEmpty()) return "Tap to adjust look · Ready in Camera";
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) sb.append(" · ");
+            sb.append(parts.get(i));
+        }
+        return sb.toString();
+    }
+
+    private void showPresetPolishDialog(final TomteLutManager.LutEntry entry) {
+        ScrollView scroll = new ScrollView(this);
+        scroll.setClipChildren(false);
+        scroll.setClipToPadding(false);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setClipChildren(false);
+        root.setClipToPadding(false);
+        root.setPadding(dp(20), dp(12), dp(20), dp(8));
+        scroll.addView(root);
+
+        final ImageView previewView = new ImageView(this);
+        previewView.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        previewView.setBackground(makeRoundedBg(entry.accentRgb, dp(18)));
+        previewView.setClipToOutline(true);
+        LinearLayout.LayoutParams pvLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(220));
+        pvLp.bottomMargin = dp(16);
+        root.addView(previewView, pvLp);
+
+        final float[] vals = new float[]{
+                entry.intensity, entry.halation, entry.fade, entry.vignette
+        };
+        final AtomicInteger renderSeq = new AtomicInteger(0);
+        final boolean[] dismissed = new boolean[]{false};
+
+        final Runnable schedulePreview = new Runnable() {
+            @Override
+            public void run() {
+                final int seq = renderSeq.incrementAndGet();
+                final float cInt = vals[0], cHalo = vals[1], cFade = vals[2], cVig = vals[3];
+                mExecutor.execute(() -> {
+                    if (renderSeq.get() != seq || dismissed[0]) return;
+                    final Bitmap bm = TomteLutManager.renderSamplePreviewBitmap(
+                            TomteLutActivity.this, entry.id, cInt, cHalo, cFade, cVig);
+                    if (bm == null) return;
+                    runOnUiThread(() -> {
+                        if (!dismissed[0] && renderSeq.get() == seq
+                                && !isFinishing() && !isDestroyed()) {
+                            previewView.setImageBitmap(bm);
+                        } else {
+                            bm.recycle();
+                        }
+                    });
+                });
+            }
+        };
+
+        final M3SliderView[] bars = new M3SliderView[4];
+        final TextView[] valLabels = new TextView[4];
+        String[] titles = new String[]{
+                "Strength", "Warm glow", "Soft fade", "Edge shading"
+        };
+        String[] hints = new String[]{
+                "How strong this color style looks",
+                "Soft golden glow around bright lights",
+                "Gently softens dark shadows like film",
+                "Lightly darkens corners to frame your shot"
+        };
+        final int[] steps = new int[]{10, 20, 20, 20};
+        boolean[] showAllStops = new boolean[]{true, false, false, false};
+
+        for (int idx = 0; idx < 4; idx++) {
+            final int i = idx;
+            final int maxStep = steps[i];
+            LinearLayout hdr = new LinearLayout(this);
+            hdr.setOrientation(LinearLayout.HORIZONTAL);
+            hdr.setGravity(Gravity.CENTER_VERTICAL);
+            TextView lbl = new TextView(this);
+            lbl.setText(titles[i]);
+            applyTextStyle(lbl, "TextAppearance.SettingsLib.PreferenceTitle", 15, mFontTitleMedium, mOnSurfaceColor);
+            hdr.addView(lbl, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+            final TextView valTv = new TextView(this);
+            valTv.setText(Math.round(vals[i] * 100.0f) + "%");
+            applyTextStyle(valTv, "TextAppearance.SettingsLib.PreferenceSummary", 14, mFontTitleMedium, mPrimaryColor);
+            hdr.addView(valTv);
+            valLabels[i] = valTv;
+
+            LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hlp.topMargin = idx == 0 ? 0 : dp(8);
+            root.addView(hdr, hlp);
+
+            TextView hintTv = new TextView(this);
+            hintTv.setText(hints[i]);
+            applyTextStyle(hintTv, "TextAppearance.SettingsLib.PreferenceSummary", 12, mFontBody, mOnSurfaceVariantColor);
+            LinearLayout.LayoutParams hntLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            hntLp.topMargin = dp(1);
+            root.addView(hintTv, hntLp);
+
+            M3SliderView sb = new M3SliderView(this, maxStep, showAllStops[i]);
+            sb.setStepProgress(Math.max(0, Math.min(maxStep, Math.round(vals[i] * maxStep))));
+            sb.setOnValueChangeListener(new M3SliderView.OnValueChangeListener() {
+                @Override
+                public void onValueChanged(int progress, boolean fromUser) {
+                    vals[i] = progress / (float) maxStep;
+                    valTv.setText(Math.round(vals[i] * 100.0f) + "%");
+                    if (fromUser) schedulePreview.run();
+                }
+
+                @Override
+                public void onStopTracking() {
+                    schedulePreview.run();
+                }
+            });
+            bars[i] = sb;
+            LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            root.addView(sb, slp);
+        }
+
+        List<String> savedSliders = new ArrayList<>();
+        if (Math.abs(entry.contrast) > 0.01f) savedSliders.add("Contrast " + Math.round(entry.contrast * 100) + "%");
+        if (Math.abs(entry.shadows) > 0.01f) savedSliders.add("Shadows " + Math.round(entry.shadows * 100) + "%");
+        if (Math.abs(entry.highlights) > 0.01f) savedSliders.add("Highlights " + Math.round(entry.highlights * 100) + "%");
+        if (Math.abs(entry.vibrance) > 0.01f) savedSliders.add("Color pop " + Math.round(entry.vibrance * 100) + "%");
+        if (Math.abs(entry.warmth) > 0.01f) savedSliders.add("Warmth " + Math.round(entry.warmth * 100) + "%");
+        if (Math.abs(entry.tint) > 0.01f) savedSliders.add("Tint " + Math.round(entry.tint * 100) + "%");
+        if (entry.grain > 0.01f) savedSliders.add("Grain " + Math.round(entry.grain * 100) + "%");
+        if (!savedSliders.isEmpty()) {
+            TextView note = new TextView(this);
+            StringBuilder sb = new StringBuilder("Saved Camera tweaks: ");
+            for (int k = 0; k < savedSliders.size(); k++) {
+                if (k > 0) sb.append(", ");
+                sb.append(savedSliders.get(k));
+            }
+            note.setText(sb.toString());
+            applyTextStyle(note, "TextAppearance.SettingsLib.PreferenceSummary", 12, mFontBody, mOnSurfaceVariantColor);
+            LinearLayout.LayoutParams nlp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+            nlp.topMargin = dp(8);
+            root.addView(note, nlp);
+        }
+
+        schedulePreview.run();
+
+        final AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
+                .setTitle(entry.name)
+                .setView(scroll)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        dismissed[0] = true;
+                        runLookEdit("Couldn't save changes",
+                                () -> TomteLutManager.updatePresetPolish(
+                                        TomteLutActivity.this, entry.id,
+                                        vals[0], vals[1], vals[2], vals[3]),
+                                null);
+                    }
+                })
+                .setNeutralButton("Reset", null)
+                .setNegativeButton("Cancel", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface d, int which) {
+                        dismissed[0] = true;
+                    }
+                })
+                .create();
+        dialog.setOnDismissListener(new DialogInterface.OnDismissListener() {
+            @Override
+            public void onDismiss(DialogInterface d) {
+                dismissed[0] = true;
+            }
+        });
+        dialog.show();
+        Window win = dialog.getWindow();
+        if (win != null) {
+            int maxW = Math.round(getResources().getDisplayMetrics().widthPixels * 0.94f);
+            win.setLayout(maxW, ViewGroup.LayoutParams.WRAP_CONTENT);
+        }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                vals[0] = 1.0f; vals[1] = 0.0f; vals[2] = 0.0f; vals[3] = 0.0f;
+                for (int i = 0; i < 4; i++) {
+                    bars[i].setStepProgress(i == 0 ? steps[0] : 0);
+                    valLabels[i].setText(Math.round(vals[i] * 100.0f) + "%");
+                }
+                schedulePreview.run();
+            }
+        });
+    }
+
+    /**
+     * Material 3 Expressive slider matching m3.material.io/components/sliders/guidelines:
+     * - 16dp pill track with 8dp outer / 2dp inner corner radii
+     * - 4dp -> 2dp x 44dp vertical handle separated by 6dp track gaps
+     * - 4dp step/end stop indicators and animated inverse-surface value label pill
+     */
+    private final class M3SliderView extends View {
+        interface OnValueChangeListener {
+            void onValueChanged(int progress, boolean fromUser);
+            void onStopTracking();
+        }
+
+        private final int mMaxStep;
+        private final boolean mShowAllStops;
+        private int mStep;
+        private float mVisualFraction;
+        private boolean mDragging;
+        private float mPressAnim;
+        private ValueAnimator mPressAnimator;
+        private OnValueChangeListener mListener;
+
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint mTextPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path mTrackPath = new Path();
+        private final RectF mRect = new RectF();
+
+        private final float mTrackH;
+        private final float mHandleH;
+        private final float mHandleIdleW;
+        private final float mHandleDragW;
+        private final float mGap;
+        private final float mOuterR;
+        private final float mInnerR;
+        private final float mStopR;
+        private final float mEndInset;
+
+        M3SliderView(Context ctx, int maxStep, boolean showAllStops) {
+            super(ctx);
+            setHapticFeedbackEnabled(true);
+            float d = ctx.getResources().getDisplayMetrics().density;
+            mMaxStep = Math.max(1, maxStep);
+            mShowAllStops = showAllStops;
+            mTrackH = 16f * d;
+            mHandleH = 44f * d;
+            mHandleIdleW = 4f * d;
+            mHandleDragW = 2f * d;
+            mGap = 6f * d;
+            mOuterR = 8f * d;
+            mInnerR = 2f * d;
+            mStopR = 2f * d;
+            mEndInset = 8f * d;
+
+            mTextPaint.setTextSize(TypedValue.applyDimension(
+                    TypedValue.COMPLEX_UNIT_SP, 12f, ctx.getResources().getDisplayMetrics()));
+            mTextPaint.setTypeface(mFontTitleMedium != null ? mFontTitleMedium : Typeface.DEFAULT_BOLD);
+            mTextPaint.setTextAlign(Paint.Align.CENTER);
+        }
+
+        void setOnValueChangeListener(OnValueChangeListener l) {
+            mListener = l;
+        }
+
+        void setStepProgress(int step) {
+            int clamped = Math.max(0, Math.min(mMaxStep, step));
+            mStep = clamped;
+            mVisualFraction = clamped / (float) mMaxStep;
+            invalidate();
+        }
+
+        @Override
+        protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
+            int w = MeasureSpec.getSize(widthMeasureSpec);
+            int h = dp(48);
+            setMeasuredDimension(w, resolveSize(h, heightMeasureSpec));
+        }
+
+        private void animatePress(boolean pressed) {
+            if (mPressAnimator != null) mPressAnimator.cancel();
+            mPressAnimator = ValueAnimator.ofFloat(mPressAnim, pressed ? 1f : 0f);
+            mPressAnimator.setDuration(pressed ? 110L : 160L);
+            mPressAnimator.setInterpolator(new DecelerateInterpolator());
+            mPressAnimator.addUpdateListener(anim -> {
+                mPressAnim = (Float) anim.getAnimatedValue();
+                invalidate();
+            });
+            mPressAnimator.start();
+        }
+
+        private void performStepHaptic(boolean isBoundary) {
+            int code = (Build.VERSION.SDK_INT >= 34)
+                    ? (isBoundary ? 26 : 27)
+                    : HapticFeedbackConstants.CLOCK_TICK;
+            if (!performHapticFeedback(code) && Build.VERSION.SDK_INT >= 34) {
+                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+        }
+
+        @Override
+        public boolean onTouchEvent(MotionEvent ev) {
+            float left = getPaddingLeft() + mEndInset;
+            float right = getWidth() - getPaddingRight() - mEndInset;
+            float usable = Math.max(1f, right - left);
+            float frac = Math.max(0f, Math.min(1f, (ev.getX() - left) / usable));
+            int snapped = Math.max(0, Math.min(mMaxStep, Math.round(frac * mMaxStep)));
+
+            switch (ev.getActionMasked()) {
+                case MotionEvent.ACTION_DOWN:
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
+                    mDragging = true;
+                    animatePress(true);
+                    mVisualFraction = snapped / (float) mMaxStep;
+                    if (snapped != mStep) {
+                        mStep = snapped;
+                        performStepHaptic(snapped == 0 || snapped == mMaxStep);
+                        if (mListener != null) mListener.onValueChanged(mStep, true);
+                    } else {
+                        performStepHaptic(true);
+                    }
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_MOVE:
+                    mVisualFraction = snapped / (float) mMaxStep;
+                    if (snapped != mStep) {
+                        mStep = snapped;
+                        performStepHaptic(snapped == 0 || snapped == mMaxStep);
+                        if (mListener != null) mListener.onValueChanged(mStep, true);
+                    }
+                    invalidate();
+                    return true;
+                case MotionEvent.ACTION_UP:
+                case MotionEvent.ACTION_CANCEL:
+                    if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(false);
+                    mDragging = false;
+                    animatePress(false);
+                    mVisualFraction = mStep / (float) mMaxStep;
+                    if (mListener != null) mListener.onStopTracking();
+                    invalidate();
+                    return true;
+            }
+            return super.onTouchEvent(ev);
+        }
+
+        private void drawTrackSegment(Canvas canvas, float l, float t, float r, float b,
+                                      float rLeft, float rRight, int color) {
+            if (r - l <= 1.5f) return;
+            mTrackPath.reset();
+            mRect.set(l, t, r, b);
+            float[] radii = new float[]{
+                    rLeft, rLeft, rRight, rRight,
+                    rRight, rRight, rLeft, rLeft
+            };
+            mTrackPath.addRoundRect(mRect, radii, Path.Direction.CW);
+            mPaint.setColor(color);
+            canvas.drawPath(mTrackPath, mPaint);
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float w = getWidth();
+            float cy = getHeight() * 0.5f;
+            float trackL = getPaddingLeft() + mEndInset;
+            float trackR = w - getPaddingRight() - mEndInset;
+            if (trackR <= trackL + 4f) return;
+
+            float trackT = cy - mTrackH * 0.5f;
+            float trackB = cy + mTrackH * 0.5f;
+
+            float handleW = mHandleIdleW + (mHandleDragW - mHandleIdleW) * mPressAnim;
+            float halfHW = handleW * 0.5f;
+            float handleCx = trackL + (trackR - trackL) * mVisualFraction;
+
+            float activeR = handleCx - halfHW - mGap;
+            float inactiveL = handleCx + halfHW + mGap;
+
+            drawTrackSegment(canvas, trackL, trackT, Math.min(activeR, trackR), trackB,
+                    mOuterR, mInnerR, mPrimaryColor);
+            drawTrackSegment(canvas, Math.max(inactiveL, trackL), trackT, trackR, trackB,
+                    mInnerR, mOuterR, mSecondaryContainerColor);
+
+            float d = getResources().getDisplayMetrics().density;
+            float innerPad = 6f * d;
+            float span = trackR - trackL;
+            if (mShowAllStops) {
+                for (int i = 0; i <= mMaxStep; i++) {
+                    float sx = (i == 0) ? (trackL + mOuterR)
+                            : (i == mMaxStep) ? (trackR - mOuterR)
+                            : (trackL + span * (i / (float) mMaxStep));
+                    if (Math.abs(sx - handleCx) < halfHW + mGap + mStopR) continue;
+                    boolean onActive = sx < handleCx;
+                    mPaint.setColor(onActive ? mOnPrimaryColor : mOnSurfaceVariantColor);
+                    mPaint.setAlpha(onActive ? 215 : 170);
+                    canvas.drawCircle(sx, cy, mStopR, mPaint);
+                }
+                mPaint.setAlpha(255);
+            } else {
+                float endStopX = trackR - innerPad;
+                if (handleCx + halfHW + mGap + mStopR < endStopX) {
+                    mPaint.setColor(mOnSurfaceVariantColor);
+                    mPaint.setAlpha(180);
+                    canvas.drawCircle(endStopX, cy, mStopR, mPaint);
+                    mPaint.setAlpha(255);
+                }
+            }
+
+            float handleT = cy - mHandleH * 0.5f;
+            float handleB = cy + mHandleH * 0.5f;
+            mRect.set(handleCx - halfHW, handleT, handleCx + halfHW, handleB);
+            mPaint.setColor(mPrimaryColor);
+            canvas.drawRoundRect(mRect, halfHW, halfHW, mPaint);
+
+            if (mDragging || mPressAnim > 0.02f) {
+                String label = Math.round(mVisualFraction * 100f) + "%";
+                float padX = 12f * d;
+                float pillH = 26f * d;
+                float textW = mTextPaint.measureText(label);
+                float pillW = Math.max(40f * d, textW + padX * 2f);
+                float pillB = handleT - 6f * d;
+                float pillT = pillB - pillH;
+                float pillL = Math.max(0f, Math.min(w - pillW, handleCx - pillW * 0.5f));
+                mRect.set(pillL, pillT, pillL + pillW, pillB);
+
+                int alpha = Math.round(255f * (mDragging ? 1f : mPressAnim));
+                mPaint.setColor(mInverseSurfaceColor);
+                mPaint.setAlpha(alpha);
+                canvas.drawRoundRect(mRect, pillH * 0.5f, pillH * 0.5f, mPaint);
+                mPaint.setAlpha(255);
+
+                mTextPaint.setColor(mInverseOnSurfaceColor);
+                mTextPaint.setAlpha(alpha);
+                Paint.FontMetrics fm = mTextPaint.getFontMetrics();
+                float textY = pillT + pillH * 0.5f - (fm.ascent + fm.descent) * 0.5f;
+                canvas.drawText(label, mRect.centerX(), textY, mTextPaint);
+                mTextPaint.setAlpha(255);
+            }
+        }
     }
 
     private void promptRename(final TomteLutManager.LutEntry entry) {

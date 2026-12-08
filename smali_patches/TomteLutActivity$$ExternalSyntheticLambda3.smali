@@ -42,7 +42,7 @@
 
     iget-object v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$$ExternalSyntheticLambda3;->f$2:Landroid/graphics/Bitmap;
 
-    invoke-virtual {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->lambda$loadThumbnailAsync$0$com-google-android-patch-cameralooks-TomteLutActivity(Landroid/widget/ImageView;Landroid/graphics/Bitmap;)V
+    invoke-static {v0, v1, v2}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->$r8$lambda$nHib3xV7M5557JvrwS0gNR-hGLc(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/widget/ImageView;Landroid/graphics/Bitmap;)V
 
     return-void
 .end method

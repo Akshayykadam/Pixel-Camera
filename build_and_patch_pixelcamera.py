@@ -2666,7 +2666,7 @@ def build_propatcher():
     out = os.path.join(APKTOOL_DIR, "lib", "arm64-v8a", "libpropatcher.so")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     if os.path.exists(ndk_clang) and os.path.exists(src):
-        cmd = [ndk_clang, "-shared", "-fPIC", "-O3", "-Wall", "-Wextra", "-llog", "-landroid", "-lEGL", "-lGLESv2", "-lm", src, "-o", out]
+        cmd = [ndk_clang, "-shared", "-fPIC", "-O3", "-Wall", "-Wextra", "-llog", "-landroid", "-lEGL", "-lGLESv3", "-lm", src, "-o", out]
         res = subprocess.run(cmd)
         if res.returncode == 0:
             print(f"    [+] Compiled libpropatcher.so -> {out}")

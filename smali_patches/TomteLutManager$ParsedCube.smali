@@ -1,5 +1,6 @@
 .class public final Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 .super Ljava/lang/Object;
+.source "TomteLutManager.java"
 
 
 # annotations
@@ -29,24 +30,24 @@
 .method constructor <init>(Ljava/lang/String;I[F[F[F)V
     .locals 0
 
-    .line 107
+    .line 142
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
-    .line 108
+    .line 143
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
 
-    .line 109
+    .line 144
     iput p2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->size:I
 
-    .line 110
+    .line 145
     iput-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->domainMin:[F
 
-    .line 111
+    .line 146
     iput-object p4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->domainMax:[F
 
-    .line 112
+    .line 147
     iput-object p5, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->rgbData:[F
 
-    .line 113
+    .line 148
     return-void
 .end method

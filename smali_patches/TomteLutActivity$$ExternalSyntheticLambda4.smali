@@ -48,7 +48,7 @@
 
     iget-object v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$$ExternalSyntheticLambda4;->f$3:Ljava/lang/String;
 
-    invoke-virtual {v0, v1, v2, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->lambda$runLookEdit$4$com-google-android-patch-cameralooks-TomteLutActivity(Lcom/google/android/patch/cameralooks/TomteLutActivity$LookEdit;Ljava/lang/Runnable;Ljava/lang/String;)V
+    invoke-static {v0, v1, v2, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->$r8$lambda$oozUJJPVFNDq62UmteWgX7TK_uA(Lcom/google/android/patch/cameralooks/TomteLutActivity;Lcom/google/android/patch/cameralooks/TomteLutActivity$LookEdit;Ljava/lang/Runnable;Ljava/lang/String;)V
 
     return-void
 .end method

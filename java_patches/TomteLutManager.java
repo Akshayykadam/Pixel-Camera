@@ -67,6 +67,8 @@ public final class TomteLutManager {
     private static final List<LutEntry> sEntries = new ArrayList<>();
     private static long sLastPreviewVersion;
     private static final ExecutorService PREVIEW_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final ExecutorService SLIDER_SAVE_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static volatile int sSliderSaveGen;
     private static final Map<Integer, Long> sPendingPreviews = new HashMap<>();
     private static final boolean[] sBaseDownloadAttempted = new boolean[SCENE_COUNT];
     private static final WeakHashMap<Object, IdentityHashMap<Object, Object>> sFallbackLookMaps =
@@ -78,6 +80,20 @@ public final class TomteLutManager {
         public final int size;
         public float intensity;
         private float liveIntensity;
+        public float halation;
+        public float fade;
+        public float vignette;
+        private float liveHalation;
+        private float liveFade;
+        private float liveVignette;
+        public float contrast;
+        public float shadows;
+        public float highlights;
+        public float vibrance;
+        public float tint;
+        public float warmth;
+        public float sharpness = 1.0f;
+        public float grain;
         public final float[] domainMin;
         public final float[] domainMax;
         public long version;
@@ -94,6 +110,25 @@ public final class TomteLutManager {
             this.domainMax = domainMax;
             this.version = version;
             this.accentRgb = accentRgb;
+        }
+
+        void copyTuningFrom(LutEntry src) {
+            this.intensity = src.intensity;
+            this.liveIntensity = src.liveIntensity;
+            this.halation = src.halation;
+            this.fade = src.fade;
+            this.vignette = src.vignette;
+            this.liveHalation = src.liveHalation;
+            this.liveFade = src.liveFade;
+            this.liveVignette = src.liveVignette;
+            this.contrast = src.contrast;
+            this.shadows = src.shadows;
+            this.highlights = src.highlights;
+            this.vibrance = src.vibrance;
+            this.tint = src.tint;
+            this.warmth = src.warmth;
+            this.sharpness = src.sharpness;
+            this.grain = src.grain;
         }
     }
 
@@ -122,8 +157,15 @@ public final class TomteLutManager {
 
     public static native void nativeSetUserLutIntensity(int lookId, float intensity);
 
+    public static native void nativeSetUserLutPolish(
+            int lookId, float halation, float fade, float vignette);
+
     private static native boolean nativeGradePreviewPixels(int lookId, int[] pixels, int count,
                                                             float intensity);
+
+    private static native boolean nativeGradePreviewPixelsPolished(
+            int lookId, int[] pixels, int width, int height,
+            float intensity, float halation, float fade, float vignette);
 
     public static boolean isUserLutId(int lookId) {
         return lookId >= BASE_LOOK_ID && lookId < BASE_LOOK_ID + MAX_SLOTS;
@@ -190,8 +232,10 @@ public final class TomteLutManager {
         ensureBootstrapped();
         List<LutEntry> copy = new ArrayList<>(sEntries.size());
         for (LutEntry e : sEntries) {
-            copy.add(new LutEntry(e.id, e.name, e.size, e.intensity,
-                    e.domainMin.clone(), e.domainMax.clone(), e.version, e.accentRgb));
+            LutEntry copyEntry = new LutEntry(e.id, e.name, e.size, e.intensity,
+                    e.domainMin.clone(), e.domainMax.clone(), e.version, e.accentRgb);
+            copyEntry.copyTuningFrom(e);
+            copy.add(copyEntry);
         }
         return copy;
     }
@@ -340,6 +384,56 @@ public final class TomteLutManager {
         } catch (Throwable ignored) {}
     }
 
+    public static synchronized float getPolishStep(int lookId, int kind) {
+        ensureBootstrapped();
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null) return 0.0f;
+        float val = (kind == 0) ? e.liveHalation : (kind == 1 ? e.liveFade : e.liveVignette);
+        return clampIntensityStep(val * INTENSITY_STEPS);
+    }
+
+    public static synchronized void setPolishStep(Context ctx, int lookId, int kind, float step,
+                                                  boolean commit) throws IOException {
+        Context useCtx = (ctx != null) ? ctx : resolveAppContext();
+        if (useCtx != null) ensureInitialized(useCtx);
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null || Float.isNaN(step)) return;
+        float clamped = clampIntensityStep(step) / (float) INTENSITY_STEPS;
+        float prevCommitted = (kind == 0) ? e.halation : (kind == 1 ? e.fade : e.vignette);
+        if (kind == 0) e.liveHalation = clamped;
+        else if (kind == 1) e.liveFade = clamped;
+        else e.liveVignette = clamped;
+        applyLivePolishLocked(e);
+        if (!commit || clamped == prevCommitted) return;
+
+        long prevVer = e.version;
+        if (kind == 0) e.halation = clamped;
+        else if (kind == 1) e.fade = clamped;
+        else e.vignette = clamped;
+        e.version = nextPreviewVersionLocked();
+        try {
+            if (useCtx == null) throw new IOException("Could not save look settings.");
+            saveMetadataLocked(useCtx);
+        } catch (IOException ex) {
+            if (kind == 0) {
+                e.halation = prevCommitted;
+                e.liveHalation = prevCommitted;
+            } else if (kind == 1) {
+                e.fade = prevCommitted;
+                e.liveFade = prevCommitted;
+            } else {
+                e.vignette = prevCommitted;
+                e.liveVignette = prevCommitted;
+            }
+            e.version = prevVer;
+            applyLivePolishLocked(e);
+            throw ex;
+        }
+        deletePreviewsForId(useCtx, lookId);
+        enqueuePreviewsLocked(useCtx.getApplicationContext(), e);
+        sDirtyForUi = true;
+    }
+
     public static synchronized void updateIntensity(Context ctx, int lookId, float intensity,
                                                     boolean rebuildPreviews) throws IOException {
         ensureInitialized(ctx);
@@ -363,6 +457,112 @@ public final class TomteLutManager {
             enqueuePreviewsLocked(ctx.getApplicationContext(), e);
             sDirtyForUi = true;
         }
+    }
+
+    public static synchronized void updatePresetPolish(Context ctx, int lookId, float intensity,
+                                                         float halation, float fade, float vignette)
+            throws IOException {
+        ensureInitialized(ctx);
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null) return;
+        float prevInt = e.intensity, prevHalo = e.halation, prevFade = e.fade, prevVig = e.vignette;
+        long prevVer = e.version;
+
+        e.intensity = clamp01Or(intensity, prevInt);
+        e.halation = clamp01Or(halation, prevHalo);
+        e.fade = clamp01Or(fade, prevFade);
+        e.vignette = clamp01Or(vignette, prevVig);
+        e.liveHalation = e.halation;
+        e.liveFade = e.fade;
+        e.liveVignette = e.vignette;
+        e.version = nextPreviewVersionLocked();
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            e.intensity = prevInt;
+            e.halation = prevHalo;
+            e.fade = prevFade;
+            e.vignette = prevVig;
+            e.version = prevVer;
+            throw ex;
+        }
+        applyLiveIntensityLocked(e, e.intensity);
+        applyLivePolishLocked(e);
+        deletePreviewsForId(ctx, lookId);
+        enqueuePreviewsLocked(ctx.getApplicationContext(), e);
+        sDirtyForUi = true;
+    }
+
+    private static void applyLivePolishLocked(LutEntry entry) {
+        try {
+            nativeSetUserLutPolish(entry.id, entry.liveHalation, entry.liveFade, entry.liveVignette);
+        } catch (Throwable ignored) {}
+    }
+
+    public static synchronized float[] getPresetSliders(int lookId) {
+        if (!isUserLutId(lookId)) return null;
+        ensureBootstrapped();
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null) return null;
+        return new float[]{
+                e.contrast, e.shadows, e.highlights,
+                e.vibrance, e.tint, e.warmth,
+                e.sharpness, e.grain
+        };
+    }
+
+    public static synchronized void savePresetSlidersAsync(
+            final int lookId, float contrast, float shadows, float highlights,
+            float vibrance, float tint, float warmth, float sharpness, float grain) {
+        if (!isUserLutId(lookId)) return;
+        ensureBootstrapped();
+        LutEntry e = findEntryLocked(lookId);
+        if (e == null) return;
+        float nc = clampSignedOr(contrast, e.contrast);
+        float ns = clampSignedOr(shadows, e.shadows);
+        float nh = clampSignedOr(highlights, e.highlights);
+        float nv = clampSignedOr(vibrance, e.vibrance);
+        float nt = clampSignedOr(tint, e.tint);
+        float nw = clampSignedOr(warmth, e.warmth);
+        float nsh = Float.isNaN(sharpness) ? e.sharpness : Math.max(0.0f, Math.min(2.0f, sharpness));
+        float ng = clamp01Or(grain, e.grain);
+        if (nc == e.contrast && ns == e.shadows && nh == e.highlights
+                && nv == e.vibrance && nt == e.tint && nw == e.warmth
+                && nsh == e.sharpness && ng == e.grain) {
+            return;
+        }
+        e.contrast = nc;
+        e.shadows = ns;
+        e.highlights = nh;
+        e.vibrance = nv;
+        e.tint = nt;
+        e.warmth = nw;
+        e.sharpness = nsh;
+        e.grain = ng;
+
+        final int token = ++sSliderSaveGen;
+        final Context appCtx = resolveAppContext();
+        if (appCtx == null) return;
+        SLIDER_SAVE_EXECUTOR.execute(() -> {
+            try {
+                Thread.sleep(280);
+            } catch (InterruptedException ignored) {}
+            if (sSliderSaveGen != token) return;
+            synchronized (TomteLutManager.class) {
+                if (sSliderSaveGen != token) return;
+                try {
+                    saveMetadataLocked(appCtx);
+                } catch (IOException ignored) {}
+            }
+        });
+    }
+
+    private static float clamp01Or(float v, float fallback) {
+        return Float.isNaN(v) ? fallback : clamp01(v);
+    }
+
+    private static float clampSignedOr(float v, float fallback) {
+        return Float.isNaN(v) ? fallback : Math.max(-1.0f, Math.min(1.0f, v));
     }
 
     public static synchronized void renameEntry(Context ctx, int lookId, String newName) throws IOException {
@@ -643,6 +843,20 @@ public final class TomteLutManager {
                 float[] dmin = readFloatArray(o.optJSONArray("domMin"), 0.0f);
                 float[] dmax = readFloatArray(o.optJSONArray("domMax"), 1.0f);
                 LutEntry entry = new LutEntry(id, name, size, intensity, dmin, dmax, version, accent);
+                entry.halation = clamp01Or((float) o.optDouble("halation", 0.0), 0.0f);
+                entry.fade = clamp01Or((float) o.optDouble("fade", 0.0), 0.0f);
+                entry.vignette = clamp01Or((float) o.optDouble("vignette", 0.0), 0.0f);
+                entry.liveHalation = entry.halation;
+                entry.liveFade = entry.fade;
+                entry.liveVignette = entry.vignette;
+                entry.contrast = clampSignedOr((float) o.optDouble("contrast", 0.0), 0.0f);
+                entry.shadows = clampSignedOr((float) o.optDouble("shadows", 0.0), 0.0f);
+                entry.highlights = clampSignedOr((float) o.optDouble("highlights", 0.0), 0.0f);
+                entry.vibrance = clampSignedOr((float) o.optDouble("vibrance", 0.0), 0.0f);
+                entry.tint = clampSignedOr((float) o.optDouble("tint", 0.0), 0.0f);
+                entry.warmth = clampSignedOr((float) o.optDouble("warmth", 0.0), 0.0f);
+                entry.sharpness = Math.max(0.0f, Math.min(2.0f, (float) o.optDouble("sharpness", 1.0)));
+                entry.grain = clamp01Or((float) o.optDouble("grain", 0.0), 0.0f);
                 if (binFile(ctx, id).exists()) {
                     sEntries.add(entry);
                     sLastPreviewVersion = Math.max(sLastPreviewVersion, version);
@@ -664,6 +878,17 @@ public final class TomteLutManager {
                 o.put("accent", e.accentRgb);
                 o.put("domMin", toJsonArray(e.domainMin));
                 o.put("domMax", toJsonArray(e.domainMax));
+                o.put("halation", e.halation);
+                o.put("fade", e.fade);
+                o.put("vignette", e.vignette);
+                o.put("contrast", e.contrast);
+                o.put("shadows", e.shadows);
+                o.put("highlights", e.highlights);
+                o.put("vibrance", e.vibrance);
+                o.put("tint", e.tint);
+                o.put("warmth", e.warmth);
+                o.put("sharpness", e.sharpness);
+                o.put("grain", e.grain);
                 arr.put(o);
             }
         } catch (JSONException ex) {
@@ -726,7 +951,13 @@ public final class TomteLutManager {
 
     private static boolean pushSlotToNativeSafe(LutEntry e, float[] data) {
         try {
-            return nativeSetUserLut(e.id, e.size, e.domainMin, e.domainMax, e.liveIntensity, data);
+            boolean ok = nativeSetUserLut(e.id, e.size, e.domainMin, e.domainMax, e.liveIntensity, data);
+            if (ok) {
+                try {
+                    nativeSetUserLutPolish(e.id, e.halation, e.fade, e.vignette);
+                } catch (Throwable ignored) {}
+            }
+            return ok;
         } catch (Throwable ignored) {
             return false;
         }
@@ -737,6 +968,9 @@ public final class TomteLutManager {
         int id = entry.id;
         long version = entry.version;
         float intensity = entry.intensity;
+        float halation = entry.halation;
+        float fade = entry.fade;
+        float vignette = entry.vignette;
         if (Long.valueOf(version).equals(sPendingPreviews.get(id))) return;
         sPendingPreviews.put(id, version);
         PREVIEW_EXECUTOR.execute(() -> {
@@ -747,7 +981,7 @@ public final class TomteLutManager {
                         if (!isCurrentPreviewVersionLocked(id, version)) return;
                     }
                     File dst = previewFile(ctx, id, version, scene);
-                    if (!dst.exists()) generatePreview(ctx, id, version, intensity, scene, dst);
+                    if (!dst.exists()) generatePreview(ctx, id, version, intensity, halation, fade, vignette, scene, dst);
                 }
             } finally {
                 synchronized (TomteLutManager.class) {
@@ -762,7 +996,36 @@ public final class TomteLutManager {
         return current != null && current.version == version;
     }
 
+    public static Bitmap renderSamplePreviewBitmap(Context ctx, int id, float intensity,
+                                                   float halation, float fade, float vignette) {
+        if (ctx == null) return null;
+        ensureInitialized(ctx);
+        Bitmap base = loadBaseSampleBitmap(ctx, 0);
+        if (base == null) return null;
+        try {
+            int w = base.getWidth();
+            int h = base.getHeight();
+            int[] pixels = new int[w * h];
+            base.getPixels(pixels, 0, w, 0, 0, w, h);
+            boolean graded;
+            try {
+                graded = nativeGradePreviewPixelsPolished(id, pixels, w, h, intensity, halation, fade, vignette);
+            } catch (Throwable err) {
+                graded = nativeGradePreviewPixels(id, pixels, pixels.length, intensity);
+            }
+            if (!graded) return null;
+            Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            out.setPixels(pixels, 0, w, 0, 0, w, h);
+            return out;
+        } catch (RuntimeException | LinkageError ignored) {
+            return null;
+        } finally {
+            base.recycle();
+        }
+    }
+
     private static void generatePreview(Context ctx, int id, long version, float intensity,
+                                        float halation, float fade, float vignette,
                                         int scene, File dst) {
         Bitmap base = loadBaseSampleBitmap(ctx, scene);
         if (base == null) return;
@@ -773,7 +1036,13 @@ public final class TomteLutManager {
             int h = base.getHeight();
             int[] pixels = new int[w * h];
             base.getPixels(pixels, 0, w, 0, 0, w, h);
-            if (!nativeGradePreviewPixels(id, pixels, pixels.length, intensity)) return;
+            boolean graded;
+            try {
+                graded = nativeGradePreviewPixelsPolished(id, pixels, w, h, intensity, halation, fade, vignette);
+            } catch (Throwable err) {
+                graded = nativeGradePreviewPixels(id, pixels, pixels.length, intensity);
+            }
+            if (!graded) return;
             out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             out.setPixels(pixels, 0, w, 0, 0, w, h);
             File dir = dst.getParentFile();
@@ -948,7 +1217,30 @@ public final class TomteLutManager {
                 Object payload = field.get(orig);
                 if (payload instanceof float[]) {
                     float[] arr = ((float[]) payload).clone();
-                    if (arr.length == 2) {
+                    LutEntry userEntry = null;
+                    try {
+                        int lookId = key.getClass().getField("d").getInt(key);
+                        if (isUserLutId(lookId)) {
+                            synchronized (TomteLutManager.class) {
+                                userEntry = findEntryLocked(lookId);
+                            }
+                        }
+                    } catch (Throwable ignored) {}
+                    if (userEntry != null) {
+                        if (arr.length == 3) {
+                            arr[0] = userEntry.contrast;
+                            arr[1] = userEntry.shadows;
+                            arr[2] = userEntry.highlights;
+                        } else if (arr.length == 4) {
+                            arr[0] = userEntry.vibrance;
+                            arr[1] = userEntry.tint;
+                            arr[2] = userEntry.warmth;
+                            arr[3] = 0.0f;
+                        } else if (arr.length == 2) {
+                            arr[0] = userEntry.sharpness;
+                            arr[1] = userEntry.grain;
+                        }
+                    } else if (arr.length == 2) {
                         arr[0] = 1.0f;
                     }
                     payload = arr;

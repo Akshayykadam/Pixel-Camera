@@ -1326,6 +1326,8 @@
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
 
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->saveCustomPresetSliders()V
+
     return-void
 .end method
 
@@ -1361,6 +1363,8 @@
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
 
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->saveCustomPresetSliders()V
+
     return-void
 .end method
 
@@ -1387,6 +1391,41 @@
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
 
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->saveCustomPresetSliders()V
+
+    return-void
+.end method
+
+.method private static saveCustomPresetSliders()V
+    .locals 9
+
+    sget v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sSelectedLookId:I
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_done
+
+    sget v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneContrast:F
+
+    sget v2, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneShadows:F
+
+    sget v3, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneHighlights:F
+
+    sget v4, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneVibrance:F
+
+    sget v5, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneTint:F
+
+    sget v6, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneWarmth:F
+
+    sget v7, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+
+    sget v8, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
+
+    invoke-static/range {v0 .. v8}, Lcom/google/android/patch/cameralooks/TomteLutManager;->savePresetSlidersAsync(IFFFFFFFF)V
+
+    :cond_done
     return-void
 .end method
 
@@ -1475,6 +1514,8 @@
     sput v0, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->saveCustomPresetSliders()V
     return-void
 .end method
 
@@ -1771,6 +1812,73 @@
     .catch Ljava/lang/Throwable; {:try_start_load .. :try_end_load} :catch_load
 
     :catch_load
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->getPresetSliders(I)[F
+
+    move-result-object v0
+
+    if-eqz v0, :cond_save_grain
+
+    array-length v1, v0
+
+    const/16 v2, 0x8
+
+    if-lt v1, v2, :cond_save_grain
+
+    const/4 v1, 0x0
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneContrast:F
+
+    const/4 v1, 0x1
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneShadows:F
+
+    const/4 v1, 0x2
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneHighlights:F
+
+    const/4 v1, 0x3
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneVibrance:F
+
+    const/4 v1, 0x4
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneTint:F
+
+    const/4 v1, 0x5
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneWarmth:F
+
+    const/4 v1, 0x6
+
+    aget v1, v0, v1
+
+    sput v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneSharpness:F
+
+    const/4 v1, 0x7
+
+    aget v4, v0, v1
+
+    const/4 v1, 0x1
+
+    sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomTone:Z
+
+    sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomColor:Z
+
+    sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sHasCustomDetail:Z
+
+    :cond_save_grain
     sput v4, Lcom/google/android/patch/cameralooks/TomteInitHelper;->sFineTuneGrain:F
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->syncFineTuningToNative()V
@@ -12962,6 +13070,177 @@
     move-result v0
 
     return v0
+.end method
+
+.method public static inflatePolishSliderContainers(Landroid/view/LayoutInflater;Landroid/view/ViewGroup;)V
+    .locals 5
+
+    if-eqz p0, :cond_done
+
+    if-nez p1, :cond_loop_init
+
+    :cond_done
+    return-void
+
+    :cond_loop_init
+    const/4 v0, 0x0
+
+    :goto_loop
+    const/4 v1, 0x3
+
+    if-ge v0, v1, :cond_done
+
+    const v1, 0x7f0d0280
+
+    const/4 v2, 0x0
+
+    invoke-virtual {p0, v1, p1, v2}, Landroid/view/LayoutInflater;->inflate(ILandroid/view/ViewGroup;Z)Landroid/view/View;
+
+    move-result-object v1
+
+    if-eqz v1, :cond_next
+
+    mul-int/lit8 v2, v0, 0x2
+
+    const v3, 0x7f0a0672
+
+    add-int/2addr v3, v2
+
+    invoke-virtual {v1, v3}, Landroid/view/View;->setId(I)V
+
+    const v4, 0x7f0a0671
+
+    invoke-virtual {v1, v4}, Landroid/view/View;->findViewById(I)Landroid/view/View;
+
+    move-result-object v4
+
+    if-eqz v4, :cond_add
+
+    add-int/lit8 v3, v3, 0x1
+
+    invoke-virtual {v4, v3}, Landroid/view/View;->setId(I)V
+
+    :cond_add
+    invoke-virtual {p1, v1}, Landroid/view/ViewGroup;->addView(Landroid/view/View;)V
+
+    :cond_next
+    add-int/lit8 v0, v0, 0x1
+
+    goto :goto_loop
+.end method
+
+.method public static setLooksButtonText(Landroid/widget/TextView;Locy;I)V
+    .locals 1
+
+    if-nez p0, :cond_check
+
+    return-void
+
+    :cond_check
+    if-eqz p1, :cond_stock
+
+    iget-object v0, p1, Locy;->e:Locz;
+
+    instance-of v0, v0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    if-eqz v0, :cond_stock
+
+    iget-object v0, p1, Locy;->e:Locz;
+
+    check-cast v0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;->getTitle()Ljava/lang/String;
+
+    move-result-object v0
+
+    invoke-virtual {p0, v0}, Landroid/widget/TextView;->setText(Ljava/lang/CharSequence;)V
+
+    return-void
+
+    :cond_stock
+    invoke-virtual {p0, p2}, Landroid/widget/TextView;->setText(I)V
+
+    return-void
+.end method
+
+.method public static resolveControlTitle(Lqzm;Landroid/content/res/Resources;)Ljava/lang/String;
+    .locals 1
+
+    instance-of v0, p0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    if-eqz v0, :cond_stock
+
+    check-cast p0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;->getTitle()Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+
+    :cond_stock
+    invoke-virtual {p0}, Lqzm;->y()I
+
+    move-result v0
+
+    invoke-virtual {p1, v0}, Landroid/content/res/Resources;->getString(I)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static formatControlSliderDesc(Lqzm;Landroid/content/res/Resources;[Ljava/lang/Object;)Ljava/lang/String;
+    .locals 2
+
+    instance-of v0, p0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    if-eqz v0, :cond_stock
+
+    if-eqz p2, :cond_stock
+
+    array-length v0, p2
+
+    if-lez v0, :cond_stock
+
+    check-cast p0, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;
+
+    invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutPolishControl;->getTitle()Ljava/lang/String;
+
+    move-result-object v0
+
+    new-instance v1, Ljava/lang/StringBuilder;
+
+    invoke-direct {v1}, Ljava/lang/StringBuilder;-><init>()V
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const-string v0, " "
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/String;)Ljava/lang/StringBuilder;
+
+    const/4 v0, 0x0
+
+    aget-object v0, p2, v0
+
+    invoke-virtual {v1, v0}, Ljava/lang/StringBuilder;->append(Ljava/lang/Object;)Ljava/lang/StringBuilder;
+
+    invoke-virtual {v1}, Ljava/lang/StringBuilder;->toString()Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+
+    :cond_stock
+    invoke-virtual {p0}, Lqzm;->v()I
+
+    move-result v0
+
+    invoke-virtual {p1, v0, p2}, Landroid/content/res/Resources;->getString(I[Ljava/lang/Object;)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
 .end method
 
 

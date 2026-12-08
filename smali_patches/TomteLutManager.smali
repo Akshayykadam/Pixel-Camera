@@ -1,5 +1,6 @@
 .class public final Lcom/google/android/patch/cameralooks/TomteLutManager;
 .super Ljava/lang/Object;
+.source "TomteLutManager.java"
 
 
 # annotations
@@ -33,6 +34,8 @@
 .field private static final PREVIEW_EXECUTOR:Ljava/util/concurrent/ExecutorService;
 
 .field public static final SCENE_COUNT:I = 0x6
+
+.field private static final SLIDER_SAVE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
 
 .field private static volatile sAppContext:Landroid/content/Context;
 
@@ -80,6 +83,8 @@
     .end annotation
 .end field
 
+.field private static volatile sSliderSaveGen:I
+
 .field private static volatile sSyncingNative:Z
 
 
@@ -102,20 +107,27 @@
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->PREVIEW_EXECUTOR:Ljava/util/concurrent/ExecutorService;
 
     .line 70
+    invoke-static {}, Ljava/util/concurrent/Executors;->newSingleThreadExecutor()Ljava/util/concurrent/ExecutorService;
+
+    move-result-object v0
+
+    sput-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->SLIDER_SAVE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
+
+    .line 72
     new-instance v0, Ljava/util/HashMap;
 
     invoke-direct {v0}, Ljava/util/HashMap;-><init>()V
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
 
-    .line 71
+    .line 73
     const/4 v0, 0x6
 
     new-array v0, v0, [Z
 
     sput-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sBaseDownloadAttempted:[Z
 
-    .line 72
+    .line 74
     new-instance v0, Ljava/util/WeakHashMap;
 
     invoke-direct {v0}, Ljava/util/WeakHashMap;-><init>()V
@@ -128,7 +140,7 @@
 .method private constructor <init>()V
     .locals 0
 
-    .line 116
+    .line 151
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
     return-void
@@ -137,10 +149,10 @@
 .method private static applyLiveIntensityLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
     .locals 0
 
-    .line 337
+    .line 381
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveIntensity(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
 
-    .line 339
+    .line 383
     :try_start_0
     iget p0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
@@ -150,21 +162,57 @@
 
     goto :goto_0
 
-    .line 340
+    .line 384
     :catchall_0
     move-exception p0
 
     :goto_0
     nop
 
-    .line 341
+    .line 385
+    return-void
+.end method
+
+.method private static applyLivePolishLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+    .locals 3
+
+    .line 498
+    :try_start_0
+    iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result v1
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result v2
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result p0
+
+    invoke-static {v0, v1, v2, p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeSetUserLutPolish(IFFF)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    goto :goto_0
+
+    .line 499
+    :catchall_0
+    move-exception p0
+
+    :goto_0
+    nop
+
+    .line 500
     return-void
 .end method
 
 .method private static binFile(Landroid/content/Context;I)Ljava/io/File;
     .locals 3
 
-    .line 568
+    .line 768
     new-instance v0, Ljava/io/File;
 
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->lutDir(Landroid/content/Context;)Ljava/io/File;
@@ -203,12 +251,12 @@
 .method private static buildSyntheticSampleBitmap(I)Landroid/graphics/Bitmap;
     .locals 21
 
-    .line 866
+    .line 1135
     const v0, 0x2415c
 
     new-array v2, v0, [I
 
-    .line 867
+    .line 1136
     const/4 v0, 0x0
 
     move v1, v0
@@ -220,27 +268,27 @@
 
     if-ge v1, v3, :cond_2
 
-    .line 868
+    .line 1137
     int-to-float v3, v1
 
     const v5, 0x43e18000    # 451.0f
 
     div-float/2addr v3, v5
 
-    .line 869
+    .line 1138
     move v5, v0
 
     :goto_1
     if-ge v5, v4, :cond_1
 
-    .line 870
+    .line 1139
     int-to-float v6, v5
 
     const/high16 v7, 0x43a30000    # 326.0f
 
     div-float/2addr v6, v7
 
-    .line 872
+    .line 1141
     rem-int/lit8 v7, p0, 0x6
 
     const v8, 0x3dcccccd    # 0.1f
@@ -271,7 +319,7 @@
 
     packed-switch v7, :pswitch_data_0
 
-    .line 905
+    .line 1174
     const v7, 0x3f666666    # 0.9f
 
     sub-float v20, v20, v3
@@ -282,7 +330,7 @@
 
     add-float v7, v20, v7
 
-    .line 906
+    .line 1175
     const/high16 v9, 0x3f000000    # 0.5f
 
     sub-float/2addr v6, v9
@@ -295,10 +343,10 @@
 
     move-result v8
 
-    .line 907
+    .line 1176
     nop
 
-    .line 908
+    .line 1177
     sub-float v6, v7, v6
 
     invoke-static {v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01(F)F
@@ -311,7 +359,7 @@
 
     goto/16 :goto_2
 
-    .line 900
+    .line 1169
     :pswitch_0
     const v6, 0x3f2e147b    # 0.68f
 
@@ -321,14 +369,14 @@
 
     add-float/2addr v7, v12
 
-    .line 901
+    .line 1170
     const v6, 0x3ee147ae    # 0.44f
 
     mul-float/2addr v6, v3
 
     add-float/2addr v6, v9
 
-    .line 902
+    .line 1171
     sub-float v20, v20, v3
 
     mul-float v20, v20, v19
@@ -337,10 +385,10 @@
 
     add-float v20, v20, v8
 
-    .line 903
+    .line 1172
     goto/16 :goto_2
 
-    .line 895
+    .line 1164
     :pswitch_1
     sub-float v20, v20, v3
 
@@ -348,7 +396,7 @@
 
     add-float v7, v10, v15
 
-    .line 896
+    .line 1165
     mul-float v9, v9, v20
 
     mul-float v8, v6, v18
@@ -359,7 +407,7 @@
 
     add-float v8, v9, v14
 
-    .line 897
+    .line 1166
     mul-float v20, v20, v18
 
     mul-float v20, v20, v6
@@ -368,12 +416,12 @@
 
     add-float v20, v20, v6
 
-    .line 898
+    .line 1167
     move v6, v8
 
     goto :goto_2
 
-    .line 890
+    .line 1159
     :pswitch_2
     const v7, 0x3f0ccccd    # 0.55f
 
@@ -385,7 +433,7 @@
 
     add-float/2addr v6, v11
 
-    .line 891
+    .line 1160
     sub-float v8, v3, v15
 
     invoke-static {v8}, Ljava/lang/Math;->abs(F)F
@@ -398,17 +446,17 @@
 
     add-float v8, v20, v19
 
-    .line 892
+    .line 1161
     add-float v20, v7, v17
 
-    .line 893
+    .line 1162
     move v7, v6
 
     move v6, v8
 
     goto :goto_2
 
-    .line 879
+    .line 1148
     :pswitch_3
     const v7, 0x3f051eb8    # 0.52f
 
@@ -418,19 +466,19 @@
 
     if-gez v7, :cond_0
 
-    .line 880
+    .line 1149
     mul-float/2addr v15, v3
 
     add-float v7, v15, v9
 
-    .line 881
+    .line 1150
     const v6, 0x3ea3d70a    # 0.32f
 
     mul-float/2addr v6, v3
 
     add-float/2addr v6, v10
 
-    .line 882
+    .line 1151
     const v8, 0x3f6147ae    # 0.88f
 
     mul-float v16, v16, v3
@@ -439,13 +487,13 @@
 
     goto :goto_2
 
-    .line 884
+    .line 1153
     :cond_0
     mul-float v7, v6, v14
 
     add-float/2addr v7, v9
 
-    .line 885
+    .line 1154
     sub-float v20, v20, v3
 
     mul-float v20, v20, v14
@@ -454,19 +502,19 @@
 
     add-float v9, v20, v9
 
-    .line 886
+    .line 1155
     const v10, 0x3e23d70a    # 0.16f
 
     mul-float/2addr v6, v8
 
     add-float v20, v6, v10
 
-    .line 888
+    .line 1157
     move v6, v9
 
     goto :goto_2
 
-    .line 874
+    .line 1143
     :pswitch_4
     mul-float/2addr v13, v3
 
@@ -482,7 +530,7 @@
 
     add-float/2addr v7, v12
 
-    .line 875
+    .line 1144
     mul-float/2addr v11, v3
 
     sub-float v8, v20, v11
@@ -503,7 +551,7 @@
 
     add-float/2addr v6, v8
 
-    .line 876
+    .line 1145
     mul-float v17, v17, v3
 
     add-float v17, v17, v18
@@ -512,10 +560,10 @@
 
     add-float v20, v17, v20
 
-    .line 877
+    .line 1146
     nop
 
-    .line 911
+    .line 1180
     :goto_2
     invoke-static {v7}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01(F)F
 
@@ -533,7 +581,7 @@
 
     move-result v7
 
-    .line 912
+    .line 1181
     invoke-static {v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01(F)F
 
     move-result v6
@@ -548,7 +596,7 @@
 
     move-result v6
 
-    .line 913
+    .line 1182
     invoke-static/range {v20 .. v20}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01(F)F
 
     move-result v9
@@ -563,7 +611,7 @@
 
     move-result v8
 
-    .line 914
+    .line 1183
     mul-int/lit16 v9, v1, 0x147
 
     add-int/2addr v9, v5
@@ -582,18 +630,18 @@
 
     aput v6, v2, v9
 
-    .line 869
+    .line 1138
     add-int/lit8 v5, v5, 0x1
 
     goto/16 :goto_1
 
-    .line 867
+    .line 1136
     :cond_1
     add-int/lit8 v1, v1, 0x1
 
     goto/16 :goto_0
 
-    .line 917
+    .line 1186
     :cond_2
     sget-object v0, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
 
@@ -601,7 +649,7 @@
 
     move-result-object v1
 
-    .line 918
+    .line 1187
     const/16 v7, 0x147
 
     const/16 v8, 0x1c4
@@ -616,7 +664,7 @@
 
     invoke-virtual/range {v1 .. v8}, Landroid/graphics/Bitmap;->setPixels([IIIIIII)V
 
-    .line 919
+    .line 1188
     return-object v1
 
     :pswitch_data_0
@@ -632,7 +680,7 @@
 .method private static clamp01(F)F
     .locals 2
 
-    .line 969
+    .line 1261
     const/4 v0, 0x0
 
     cmpg-float v1, p0, v0
@@ -658,10 +706,31 @@
     return p0
 .end method
 
+.method private static clamp01Or(FF)F
+    .locals 1
+
+    .line 561
+    invoke-static {p0}, Ljava/lang/Float;->isNaN(F)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_0
+
+    goto :goto_0
+
+    :cond_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01(F)F
+
+    move-result p1
+
+    :goto_0
+    return p1
+.end method
+
 .method private static clampByte(I)I
     .locals 1
 
-    .line 551
+    .line 751
     if-gez p0, :cond_0
 
     const/4 p0, 0x0
@@ -683,7 +752,7 @@
 .method private static clampIntensityStep(F)I
     .locals 1
 
-    .line 313
+    .line 357
     const/16 v0, 0xa
 
     invoke-static {p0}, Ljava/lang/Math;->round(F)I
@@ -703,10 +772,39 @@
     return p0
 .end method
 
+.method private static clampSignedOr(FF)F
+    .locals 1
+
+    .line 565
+    invoke-static {p0}, Ljava/lang/Float;->isNaN(F)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_0
+
+    goto :goto_0
+
+    :cond_0
+    const/high16 p1, 0x3f800000    # 1.0f
+
+    invoke-static {p1, p0}, Ljava/lang/Math;->min(FF)F
+
+    move-result p0
+
+    const/high16 p1, -0x40800000    # -1.0f
+
+    invoke-static {p1, p0}, Ljava/lang/Math;->max(FF)F
+
+    move-result p1
+
+    :goto_0
+    return p1
+.end method
+
 .method private static cleanDisplayTitle(Ljava/lang/String;)Ljava/lang/String;
     .locals 3
 
-    .line 514
+    .line 714
     if-nez p0, :cond_0
 
     const-string p0, ""
@@ -718,7 +816,7 @@
 
     move-result-object p0
 
-    .line 515
+    .line 715
     :goto_0
     invoke-virtual {p0}, Ljava/lang/String;->toLowerCase()Ljava/lang/String;
 
@@ -734,7 +832,7 @@
 
     if-eqz v0, :cond_1
 
-    .line 516
+    .line 716
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
     move-result v0
@@ -749,7 +847,7 @@
 
     move-result-object p0
 
-    .line 518
+    .line 718
     :cond_1
     const/16 v0, 0x5f
 
@@ -759,7 +857,7 @@
 
     move-result-object p0
 
-    .line 519
+    .line 719
     invoke-virtual {p0}, Ljava/lang/String;->isEmpty()Z
 
     move-result v0
@@ -768,7 +866,7 @@
 
     const-string p0, "Custom LUT"
 
-    .line 520
+    .line 720
     :cond_2
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
@@ -786,7 +884,7 @@
 
     move-result-object p0
 
-    .line 521
+    .line 721
     :cond_3
     return-object p0
 .end method
@@ -803,11 +901,11 @@
 
     monitor-enter v1
 
-    .line 251
+    .line 295
     :try_start_0
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 252
+    .line 296
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v0}, Ljava/util/List;->size()I
@@ -818,10 +916,10 @@
 
     if-ge v0, v2, :cond_9
 
-    .line 255
+    .line 299
     nop
 
-    .line 256
+    .line 300
     const/16 v0, 0x64
 
     :goto_0
@@ -829,22 +927,22 @@
 
     if-ge v0, v2, :cond_1
 
-    .line 257
+    .line 301
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v2
 
     if-nez v2, :cond_0
 
-    .line 258
+    .line 302
     nop
 
-    .line 259
+    .line 303
     move v3, v0
 
     goto :goto_1
 
-    .line 256
+    .line 300
     :cond_0
     add-int/lit8 v0, v0, 0x1
 
@@ -855,11 +953,11 @@
 
     move v3, v0
 
-    .line 262
+    .line 306
     :goto_1
     if-ltz v3, :cond_8
 
-    .line 266
+    .line 310
     if-eqz p2, :cond_2
 
     invoke-virtual {p2}, Ljava/lang/String;->trim()Ljava/lang/String;
@@ -871,7 +969,7 @@
     :cond_2
     const-string p2, ""
 
-    .line 267
+    .line 311
     :goto_2
     invoke-virtual {p2}, Ljava/lang/String;->isEmpty()Z
 
@@ -879,7 +977,7 @@
 
     if-eqz v0, :cond_4
 
-    .line 268
+    .line 312
     iget-object p2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->title:Ljava/lang/String;
 
     if-eqz p2, :cond_3
@@ -895,7 +993,7 @@
     :cond_3
     const-string p2, "Custom LUT"
 
-    .line 270
+    .line 314
     :cond_4
     :goto_3
     invoke-virtual {p2}, Ljava/lang/String;->isEmpty()Z
@@ -906,7 +1004,7 @@
 
     const-string p2, "Custom LUT"
 
-    .line 271
+    .line 315
     :cond_5
     invoke-virtual {p2}, Ljava/lang/String;->length()I
 
@@ -925,24 +1023,24 @@
     :cond_6
     move-object v4, p2
 
-    .line 273
+    .line 317
     iget-object p2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->rgbData:[F
 
-    .line 274
+    .line 318
     iget v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->size:I
 
     invoke-static {v0, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->computeAccentColor(I[F)I
 
     move-result v11
 
-    .line 275
+    .line 319
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     iget v5, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->size:I
 
     iget-object v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;->domainMin:[F
 
-    .line 277
+    .line 321
     invoke-virtual {v0}, [F->clone()Ljava/lang/Object;
 
     move-result-object v0
@@ -971,30 +1069,30 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_1
 
-    .line 279
+    .line 323
     nop
 
-    .line 281
+    .line 325
     :try_start_1
     invoke-static {p0, v2, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->writeBinaryLut(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;[F)V
 
-    .line 282
+    .line 326
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {p1, v2}, Ljava/util/List;->add(Ljava/lang/Object;)Z
 
-    .line 283
+    .line 327
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 284
+    .line 328
     nop
 
-    .line 286
+    .line 330
     nop
 
-    .line 291
+    .line 335
     :try_start_2
     invoke-static {v2, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->pushSlotToNativeSafe(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;[F)Z
 
@@ -1004,7 +1102,7 @@
 
     sput-boolean v12, Lcom/google/android/patch/cameralooks/TomteLutManager;->sNativeSynced:Z
 
-    .line 292
+    .line 336
     :cond_7
     invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
 
@@ -1012,41 +1110,41 @@
 
     invoke-static {p0, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 293
+    .line 337
     const/4 p0, 0x1
 
     sput-boolean p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_1
 
-    .line 294
+    .line 338
     monitor-exit v1
 
     return-object v2
 
-    .line 286
+    .line 330
     :catchall_0
     move-exception v0
 
     move-object p1, v0
 
-    .line 287
+    .line 331
     :try_start_3
     sget-object p2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {p2, v2}, Ljava/util/List;->remove(Ljava/lang/Object;)Z
 
-    .line 288
+    .line 332
     invoke-static {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->binFile(Landroid/content/Context;I)Ljava/io/File;
 
     move-result-object p0
 
     invoke-virtual {p0}, Ljava/io/File;->delete()Z
 
-    .line 290
+    .line 334
     throw p1
 
-    .line 263
+    .line 307
     :cond_8
     new-instance p0, Ljava/io/IOException;
 
@@ -1056,7 +1154,7 @@
 
     throw p0
 
-    .line 253
+    .line 297
     :cond_9
     new-instance p0, Ljava/io/IOException;
 
@@ -1066,7 +1164,7 @@
 
     throw p0
 
-    .line 250
+    .line 294
     :catchall_1
     move-exception v0
 
@@ -1082,7 +1180,7 @@
 .method private static computeAccentColor(I[F)I
     .locals 5
 
-    .line 540
+    .line 740
     add-int/lit8 v0, p0, -0x1
 
     int-to-float v1, v0
@@ -1099,7 +1197,7 @@
 
     move-result v2
 
-    .line 541
+    .line 741
     const v3, 0x3f0ccccd    # 0.55f
 
     mul-float/2addr v3, v1
@@ -1112,7 +1210,7 @@
 
     move-result v3
 
-    .line 542
+    .line 742
     const v4, 0x3eb33333    # 0.35f
 
     mul-float/2addr v1, v4
@@ -1125,7 +1223,7 @@
 
     move-result v0
 
-    .line 543
+    .line 743
     mul-int/2addr v0, p0
 
     add-int/2addr v0, v3
@@ -1136,7 +1234,7 @@
 
     mul-int/lit8 v0, v0, 0x3
 
-    .line 544
+    .line 744
     aget p0, p1, v0
 
     const/high16 v1, 0x437f0000    # 255.0f
@@ -1151,7 +1249,7 @@
 
     move-result p0
 
-    .line 545
+    .line 745
     add-int/lit8 v2, v0, 0x1
 
     aget v2, p1, v2
@@ -1166,7 +1264,7 @@
 
     move-result v2
 
-    .line 546
+    .line 746
     add-int/lit8 v0, v0, 0x2
 
     aget p1, p1, v0
@@ -1181,7 +1279,7 @@
 
     move-result p1
 
-    .line 547
+    .line 747
     shl-int/lit8 p0, p0, 0x10
 
     const/high16 v0, -0x1000000
@@ -1200,15 +1298,15 @@
 .method public static consumeDirtyForUi()Z
     .locals 2
 
-    .line 133
+    .line 175
     sget-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
 
-    .line 134
+    .line 176
     const/4 v1, 0x0
 
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
 
-    .line 135
+    .line 177
     return v0
 .end method
 
@@ -1224,25 +1322,25 @@
 
     monitor-enter v0
 
-    .line 387
+    .line 587
     :try_start_0
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 388
+    .line 588
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v1
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_1
 
-    .line 389
+    .line 589
     if-nez v1, :cond_0
 
     monitor-exit v0
 
     return-void
 
-    .line 390
+    .line 590
     :cond_0
     :try_start_1
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
@@ -1251,30 +1349,30 @@
 
     move-result v2
 
-    .line 391
+    .line 591
     sget-object v3, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v3, v2}, Ljava/util/List;->remove(I)Ljava/lang/Object;
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_1
 
-    .line 393
+    .line 593
     :try_start_2
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
     :try_end_2
     .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_0
     .catchall {:try_start_2 .. :try_end_2} :catchall_1
 
-    .line 397
+    .line 597
     nop
 
-    .line 398
+    .line 598
     :try_start_3
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->binFile(Landroid/content/Context;I)Ljava/io/File;
 
     move-result-object v1
 
-    .line 399
+    .line 599
     invoke-virtual {v1}, Ljava/io/File;->exists()Z
 
     move-result v2
@@ -1283,19 +1381,19 @@
 
     invoke-virtual {v1}, Ljava/io/File;->delete()Z
 
-    .line 400
+    .line 600
     :cond_1
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->deletePreviewsForId(Landroid/content/Context;I)V
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_1
 
-    .line 402
+    .line 602
     :try_start_4
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeClearUserLut(I)V
     :try_end_4
     .catchall {:try_start_4 .. :try_end_4} :catchall_0
 
-    .line 403
+    .line 603
     :goto_0
     goto :goto_1
 
@@ -1304,7 +1402,7 @@
 
     goto :goto_0
 
-    .line 404
+    .line 604
     :goto_1
     const/4 p0, 0x1
 
@@ -1313,25 +1411,25 @@
     :try_end_5
     .catchall {:try_start_5 .. :try_end_5} :catchall_1
 
-    .line 405
+    .line 605
     monitor-exit v0
 
     return-void
 
-    .line 394
+    .line 594
     :catch_0
     move-exception p0
 
-    .line 395
+    .line 595
     :try_start_6
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {p1, v2, v1}, Ljava/util/List;->add(ILjava/lang/Object;)V
 
-    .line 396
+    .line 596
     throw p0
 
-    .line 386
+    .line 586
     :catchall_1
     move-exception p0
 
@@ -1345,7 +1443,7 @@
 .method private static deletePreviewsForId(Landroid/content/Context;I)V
     .locals 4
 
-    .line 576
+    .line 776
     new-instance v0, Ljava/io/File;
 
     invoke-virtual {p0}, Landroid/content/Context;->getCacheDir()Ljava/io/File;
@@ -1360,12 +1458,12 @@
 
     move-result-object p0
 
-    .line 577
+    .line 777
     if-nez p0, :cond_0
 
     return-void
 
-    .line 578
+    .line 778
     :cond_0
     new-instance v0, Ljava/lang/StringBuilder;
 
@@ -1391,7 +1489,7 @@
 
     move-result-object p1
 
-    .line 579
+    .line 779
     array-length v0, p0
 
     const/4 v1, 0x0
@@ -1401,7 +1499,7 @@
 
     aget-object v2, p0, v1
 
-    .line 580
+    .line 780
     invoke-virtual {v2}, Ljava/io/File;->getName()Ljava/lang/String;
 
     move-result-object v3
@@ -1414,36 +1512,45 @@
 
     invoke-virtual {v2}, Ljava/io/File;->delete()Z
 
-    .line 579
+    .line 779
     :cond_1
     add-int/lit8 v1, v1, 0x1
 
     goto :goto_0
 
-    .line 582
+    .line 782
     :cond_2
     return-void
 .end method
 
 .method private static enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
-    .locals 6
+    .locals 9
 
-    .line 736
+    .line 967
     if-nez p0, :cond_0
 
     return-void
 
-    .line 737
+    .line 968
     :cond_0
     iget v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
-    .line 738
+    .line 969
     iget-wide v2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
 
-    .line 739
+    .line 970
     iget v5, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
 
-    .line 740
+    .line 971
+    iget v6, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    .line 972
+    iget v7, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    .line 973
+    iget v8, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 974
     invoke-static {v2, v3}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
 
     move-result-object p1
@@ -1466,7 +1573,7 @@
 
     return-void
 
-    .line 741
+    .line 975
     :cond_1
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
 
@@ -1480,40 +1587,40 @@
 
     invoke-interface {p1, v0, v4}, Ljava/util/Map;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 
-    .line 742
+    .line 976
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->PREVIEW_EXECUTOR:Ljava/util/concurrent/ExecutorService;
 
-    new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;
+    new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda2;
 
     move-object v4, p0
 
-    invoke-direct/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;-><init>(IJLandroid/content/Context;F)V
+    invoke-direct/range {v0 .. v8}, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda2;-><init>(IJLandroid/content/Context;FFFF)V
 
     invoke-interface {p1, v0}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
 
-    .line 758
+    .line 992
     return-void
 .end method
 
 .method private static ensureBootstrapped()V
     .locals 2
 
-    .line 183
+    .line 225
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->resolveAppContext()Landroid/content/Context;
 
     move-result-object v0
 
-    .line 184
+    .line 226
     if-eqz v0, :cond_0
 
     sget-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sInitialized:Z
 
     if-nez v1, :cond_0
 
-    .line 185
+    .line 227
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 187
+    .line 229
     :cond_0
     return-void
 .end method
@@ -1525,35 +1632,35 @@
 
     monitor-enter v0
 
-    .line 143
+    .line 185
     if-eqz p0, :cond_0
 
-    .line 144
+    .line 186
     :try_start_0
     invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
 
     move-result-object p0
 
-    .line 145
+    .line 187
     if-eqz p0, :cond_0
 
-    .line 146
+    .line 188
     sput-object p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
-    .line 149
+    .line 191
     :cond_0
     sget-object p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 150
+    .line 192
     if-nez p0, :cond_1
 
     monitor-exit v0
 
     return-void
 
-    .line 151
+    .line 193
     :cond_1
     :try_start_1
     sget-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sInitialized:Z
@@ -1570,39 +1677,39 @@
 
     return-void
 
-    .line 152
+    .line 194
     :cond_2
     :try_start_2
     sget-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sInitialized:Z
 
     if-nez v1, :cond_3
 
-    .line 153
+    .line 195
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->loadMetadataLocked(Landroid/content/Context;)V
 
-    .line 154
+    .line 196
     const/4 v1, 0x1
 
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sInitialized:Z
 
-    .line 156
+    .line 198
     :cond_3
     sget-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
     if-nez v1, :cond_4
 
-    .line 157
+    .line 199
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->syncAllToNativeLocked(Landroid/content/Context;)V
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_0
 
-    .line 159
+    .line 201
     :cond_4
     monitor-exit v0
 
     return-void
 
-    .line 142
+    .line 184
     :catchall_0
     move-exception p0
 
@@ -1617,7 +1724,7 @@
 .method private static findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
     .locals 3
 
-    .line 555
+    .line 755
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
@@ -1637,18 +1744,18 @@
 
     check-cast v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    .line 556
+    .line 756
     iget v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     if-ne v2, p0, :cond_0
 
     return-object v1
 
-    .line 557
+    .line 757
     :cond_0
     goto :goto_0
 
-    .line 558
+    .line 758
     :cond_1
     const/4 p0, 0x0
 
@@ -1658,7 +1765,7 @@
 .method public static formatIntensityLevel(F)Ljava/lang/String;
     .locals 0
 
-    .line 309
+    .line 353
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampIntensityStep(F)I
 
     move-result p0
@@ -1670,111 +1777,152 @@
     return-object p0
 .end method
 
-.method private static generatePreview(Landroid/content/Context;IJFILjava/io/File;)V
+.method private static generatePreview(Landroid/content/Context;IJFFFFILjava/io/File;)V
     .locals 18
 
-    .line 767
+    .line 1030
     move-object/from16 v0, p0
 
-    move/from16 v1, p5
+    move/from16 v1, p8
 
     invoke-static {v0, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->loadBaseSampleBitmap(Landroid/content/Context;I)Landroid/graphics/Bitmap;
 
     move-result-object v1
 
-    .line 768
+    .line 1031
     if-nez v1, :cond_0
 
     return-void
 
-    .line 769
+    .line 1032
     :cond_0
     nop
 
-    .line 770
+    .line 1033
     nop
 
-    .line 772
+    .line 1035
     const/4 v9, 0x0
 
     :try_start_0
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->getWidth()I
 
-    move-result v13
+    move-result v12
 
-    .line 773
+    .line 1036
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->getHeight()I
 
-    move-result v17
+    move-result v8
 
-    .line 774
-    mul-int v0, v13, v17
+    .line 1037
+    mul-int v10, v12, v8
 
-    new-array v11, v0, [I
+    new-array v11, v10, [I
 
-    .line 775
+    .line 1038
     const/4 v5, 0x0
 
     const/4 v6, 0x0
 
     const/4 v3, 0x0
 
-    move v7, v13
+    move v7, v12
 
     move-object v2, v11
 
-    move v4, v13
-
-    move/from16 v8, v17
+    move v4, v12
 
     invoke-virtual/range {v1 .. v8}, Landroid/graphics/Bitmap;->getPixels([IIIIIII)V
-
-    .line 776
-    move/from16 v2, p1
-
-    move/from16 v3, p4
-
-    invoke-static {v2, v11, v0, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeGradePreviewPixels(I[IIF)Z
-
-    move-result v0
     :try_end_0
     .catch Ljava/io/IOException; {:try_start_0 .. :try_end_0} :catch_1
     .catch Ljava/lang/RuntimeException; {:try_start_0 .. :try_end_0} :catch_1
     .catch Ljava/lang/LinkageError; {:try_start_0 .. :try_end_0} :catch_1
-    .catchall {:try_start_0 .. :try_end_0} :catchall_4
+    .catchall {:try_start_0 .. :try_end_0} :catchall_5
 
+    .line 1041
+    move/from16 v14, p4
+
+    move/from16 v15, p5
+
+    move/from16 v16, p6
+
+    move/from16 v17, p7
+
+    move v13, v8
+
+    move v2, v10
+
+    move/from16 v10, p1
+
+    :try_start_1
+    invoke-static/range {v10 .. v17}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeGradePreviewPixelsPolished(I[IIIFFFF)Z
+
+    move-result v0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    .line 1044
+    move/from16 v3, p1
+
+    goto :goto_0
+
+    .line 1042
+    :catchall_0
+    move-exception v0
+
+    move v8, v13
+
+    .line 1043
+    move/from16 v3, p1
+
+    move/from16 v14, p4
+
+    :try_start_2
+    invoke-static {v3, v11, v2, v14}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeGradePreviewPixels(I[IIF)Z
+
+    move-result v0
+    :try_end_2
+    .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_1
+    .catch Ljava/lang/RuntimeException; {:try_start_2 .. :try_end_2} :catch_1
+    .catch Ljava/lang/LinkageError; {:try_start_2 .. :try_end_2} :catch_1
+    .catchall {:try_start_2 .. :try_end_2} :catchall_5
+
+    .line 1045
+    :goto_0
     if-nez v0, :cond_1
 
-    .line 792
+    .line 1061
     nop
 
-    .line 793
+    .line 1062
     nop
 
-    .line 794
+    .line 1063
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 776
+    .line 1045
     return-void
 
-    .line 777
+    .line 1046
     :cond_1
-    :try_start_1
+    :try_start_3
     sget-object v0, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
 
-    invoke-static {v13, v8, v0}, Landroid/graphics/Bitmap;->createBitmap(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+    invoke-static {v12, v8, v0}, Landroid/graphics/Bitmap;->createBitmap(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
 
     move-result-object v10
-    :try_end_1
-    .catch Ljava/io/IOException; {:try_start_1 .. :try_end_1} :catch_1
-    .catch Ljava/lang/RuntimeException; {:try_start_1 .. :try_end_1} :catch_1
-    .catch Ljava/lang/LinkageError; {:try_start_1 .. :try_end_1} :catch_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_4
+    :try_end_3
+    .catch Ljava/io/IOException; {:try_start_3 .. :try_end_3} :catch_1
+    .catch Ljava/lang/RuntimeException; {:try_start_3 .. :try_end_3} :catch_1
+    .catch Ljava/lang/LinkageError; {:try_start_3 .. :try_end_3} :catch_1
+    .catchall {:try_start_3 .. :try_end_3} :catchall_5
 
-    .line 778
+    .line 1047
     const/4 v14, 0x0
 
     const/4 v15, 0x0
+
+    move v13, v12
 
     const/4 v12, 0x0
 
@@ -1782,237 +1930,237 @@
 
     move/from16 v17, v8
 
-    :try_start_2
+    :try_start_4
     invoke-virtual/range {v10 .. v17}, Landroid/graphics/Bitmap;->setPixels([IIIIIII)V
 
-    .line 779
-    invoke-virtual/range {p6 .. p6}, Ljava/io/File;->getParentFile()Ljava/io/File;
+    .line 1048
+    invoke-virtual/range {p9 .. p9}, Ljava/io/File;->getParentFile()Ljava/io/File;
 
     move-result-object v0
 
-    .line 780
+    .line 1049
     invoke-virtual {v0}, Ljava/io/File;->mkdirs()Z
 
-    .line 781
-    const-string v3, "preview-"
+    .line 1050
+    const-string v2, "preview-"
 
     const-string v4, ".jpg"
 
-    invoke-static {v3, v4, v0}, Ljava/io/File;->createTempFile(Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/io/File;
+    invoke-static {v2, v4, v0}, Ljava/io/File;->createTempFile(Ljava/lang/String;Ljava/lang/String;Ljava/io/File;)Ljava/io/File;
 
     move-result-object v9
 
-    .line 782
-    new-instance v3, Ljava/io/FileOutputStream;
+    .line 1051
+    new-instance v2, Ljava/io/FileOutputStream;
 
-    invoke-direct {v3, v9}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
-    :try_end_2
-    .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_0
-    .catch Ljava/lang/RuntimeException; {:try_start_2 .. :try_end_2} :catch_0
-    .catch Ljava/lang/LinkageError; {:try_start_2 .. :try_end_2} :catch_0
-    .catchall {:try_start_2 .. :try_end_2} :catchall_3
-
-    .line 783
-    :try_start_3
-    sget-object v0, Landroid/graphics/Bitmap$CompressFormat;->JPEG:Landroid/graphics/Bitmap$CompressFormat;
-
-    const/16 v4, 0x58
-
-    invoke-virtual {v10, v0, v4, v3}, Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z
-
-    move-result v0
-    :try_end_3
-    .catchall {:try_start_3 .. :try_end_3} :catchall_1
-
-    if-nez v0, :cond_4
-
-    .line 784
-    :try_start_4
-    invoke-virtual {v3}, Ljava/io/FileOutputStream;->close()V
+    invoke-direct {v2, v9}, Ljava/io/FileOutputStream;-><init>(Ljava/io/File;)V
     :try_end_4
     .catch Ljava/io/IOException; {:try_start_4 .. :try_end_4} :catch_0
     .catch Ljava/lang/RuntimeException; {:try_start_4 .. :try_end_4} :catch_0
     .catch Ljava/lang/LinkageError; {:try_start_4 .. :try_end_4} :catch_0
-    .catchall {:try_start_4 .. :try_end_4} :catchall_3
+    .catchall {:try_start_4 .. :try_end_4} :catchall_4
 
-    .line 792
+    .line 1052
+    :try_start_5
+    sget-object v0, Landroid/graphics/Bitmap$CompressFormat;->JPEG:Landroid/graphics/Bitmap$CompressFormat;
+
+    const/16 v4, 0x58
+
+    invoke-virtual {v10, v0, v4, v2}, Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z
+
+    move-result v0
+    :try_end_5
+    .catchall {:try_start_5 .. :try_end_5} :catchall_2
+
+    if-nez v0, :cond_4
+
+    .line 1053
+    :try_start_6
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
+    :try_end_6
+    .catch Ljava/io/IOException; {:try_start_6 .. :try_end_6} :catch_0
+    .catch Ljava/lang/RuntimeException; {:try_start_6 .. :try_end_6} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_6 .. :try_end_6} :catch_0
+    .catchall {:try_start_6 .. :try_end_6} :catchall_4
+
+    .line 1061
     if-eqz v9, :cond_2
 
     invoke-virtual {v9}, Ljava/io/File;->delete()Z
 
-    .line 793
+    .line 1062
     :cond_2
     if-eqz v10, :cond_3
 
     invoke-virtual {v10}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 794
+    .line 1063
     :cond_3
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 783
+    .line 1052
     return-void
 
-    .line 784
+    .line 1053
     :cond_4
-    :try_start_5
-    invoke-virtual {v3}, Ljava/io/FileOutputStream;->close()V
+    :try_start_7
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
 
-    .line 785
-    const-class v3, Lcom/google/android/patch/cameralooks/TomteLutManager;
+    .line 1054
+    const-class v2, Lcom/google/android/patch/cameralooks/TomteLutManager;
 
-    monitor-enter v3
-    :try_end_5
-    .catch Ljava/io/IOException; {:try_start_5 .. :try_end_5} :catch_0
-    .catch Ljava/lang/RuntimeException; {:try_start_5 .. :try_end_5} :catch_0
-    .catch Ljava/lang/LinkageError; {:try_start_5 .. :try_end_5} :catch_0
-    .catchall {:try_start_5 .. :try_end_5} :catchall_3
+    monitor-enter v2
+    :try_end_7
+    .catch Ljava/io/IOException; {:try_start_7 .. :try_end_7} :catch_0
+    .catch Ljava/lang/RuntimeException; {:try_start_7 .. :try_end_7} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_7 .. :try_end_7} :catch_0
+    .catchall {:try_start_7 .. :try_end_7} :catchall_4
 
-    .line 786
-    :try_start_6
+    .line 1055
+    :try_start_8
     invoke-static/range {p1 .. p3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isCurrentPreviewVersionLocked(IJ)Z
 
     move-result v0
 
     if-eqz v0, :cond_5
 
-    move-object/from16 v0, p6
+    move-object/from16 v3, p9
 
-    invoke-virtual {v9, v0}, Ljava/io/File;->renameTo(Ljava/io/File;)Z
+    invoke-virtual {v9, v3}, Ljava/io/File;->renameTo(Ljava/io/File;)Z
 
     move-result v0
 
     if-eqz v0, :cond_5
 
-    .line 787
+    .line 1056
     const/4 v0, 0x1
 
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
 
-    .line 789
+    .line 1058
     :cond_5
-    monitor-exit v3
-    :try_end_6
-    .catchall {:try_start_6 .. :try_end_6} :catchall_0
+    monitor-exit v2
+    :try_end_8
+    .catchall {:try_start_8 .. :try_end_8} :catchall_1
 
-    .line 792
+    .line 1061
     if-eqz v9, :cond_6
 
     invoke-virtual {v9}, Ljava/io/File;->delete()Z
 
-    .line 793
+    .line 1062
     :cond_6
     if-eqz v10, :cond_a
 
-    goto :goto_3
+    goto :goto_4
 
-    .line 789
-    :catchall_0
-    move-exception v0
-
-    :try_start_7
-    monitor-exit v3
-    :try_end_7
-    .catchall {:try_start_7 .. :try_end_7} :catchall_0
-
-    :try_start_8
-    throw v0
-    :try_end_8
-    .catch Ljava/io/IOException; {:try_start_8 .. :try_end_8} :catch_0
-    .catch Ljava/lang/RuntimeException; {:try_start_8 .. :try_end_8} :catch_0
-    .catch Ljava/lang/LinkageError; {:try_start_8 .. :try_end_8} :catch_0
-    .catchall {:try_start_8 .. :try_end_8} :catchall_3
-
-    .line 782
+    .line 1058
     :catchall_1
     move-exception v0
 
-    move-object v2, v0
-
     :try_start_9
-    invoke-virtual {v3}, Ljava/io/FileOutputStream;->close()V
+    monitor-exit v2
     :try_end_9
-    .catchall {:try_start_9 .. :try_end_9} :catchall_2
-
-    goto :goto_0
-
-    :catchall_2
-    move-exception v0
+    .catchall {:try_start_9 .. :try_end_9} :catchall_1
 
     :try_start_a
-    invoke-virtual {v2, v0}, Ljava/lang/Throwable;->addSuppressed(Ljava/lang/Throwable;)V
-
-    :goto_0
-    throw v2
+    throw v0
     :try_end_a
     .catch Ljava/io/IOException; {:try_start_a .. :try_end_a} :catch_0
     .catch Ljava/lang/RuntimeException; {:try_start_a .. :try_end_a} :catch_0
     .catch Ljava/lang/LinkageError; {:try_start_a .. :try_end_a} :catch_0
-    .catchall {:try_start_a .. :try_end_a} :catchall_3
+    .catchall {:try_start_a .. :try_end_a} :catchall_4
 
-    .line 792
-    :catchall_3
+    .line 1051
+    :catchall_2
     move-exception v0
+
+    move-object v3, v0
+
+    :try_start_b
+    invoke-virtual {v2}, Ljava/io/FileOutputStream;->close()V
+    :try_end_b
+    .catchall {:try_start_b .. :try_end_b} :catchall_3
 
     goto :goto_1
 
-    .line 790
-    :catch_0
+    :catchall_3
+    move-exception v0
+
+    :try_start_c
+    invoke-virtual {v3, v0}, Ljava/lang/Throwable;->addSuppressed(Ljava/lang/Throwable;)V
+
+    :goto_1
+    throw v3
+    :try_end_c
+    .catch Ljava/io/IOException; {:try_start_c .. :try_end_c} :catch_0
+    .catch Ljava/lang/RuntimeException; {:try_start_c .. :try_end_c} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_c .. :try_end_c} :catch_0
+    .catchall {:try_start_c .. :try_end_c} :catchall_4
+
+    .line 1061
+    :catchall_4
     move-exception v0
 
     goto :goto_2
 
-    .line 792
-    :catchall_4
+    .line 1059
+    :catch_0
+    move-exception v0
+
+    goto :goto_3
+
+    .line 1061
+    :catchall_5
     move-exception v0
 
     move-object v10, v9
 
-    :goto_1
+    :goto_2
     if-eqz v9, :cond_7
 
     invoke-virtual {v9}, Ljava/io/File;->delete()Z
 
-    .line 793
+    .line 1062
     :cond_7
     if-eqz v10, :cond_8
 
     invoke-virtual {v10}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 794
+    .line 1063
     :cond_8
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 795
+    .line 1064
     throw v0
 
-    .line 790
+    .line 1059
     :catch_1
     move-exception v0
 
     move-object v10, v9
 
-    .line 792
-    :goto_2
+    .line 1061
+    :goto_3
     if-eqz v9, :cond_9
 
     invoke-virtual {v9}, Ljava/io/File;->delete()Z
 
-    .line 793
+    .line 1062
     :cond_9
     if-eqz v10, :cond_a
 
-    :goto_3
+    :goto_4
     invoke-virtual {v10}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 794
+    .line 1063
     :cond_a
     invoke-virtual {v1}, Landroid/graphics/Bitmap;->recycle()V
 
-    .line 795
+    .line 1064
     nop
 
-    .line 796
+    .line 1065
     return-void
 .end method
 
@@ -2023,16 +2171,16 @@
 
     monitor-enter v0
 
-    .line 220
+    .line 264
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 221
+    .line 265
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
 
-    .line 222
+    .line 266
     if-eqz p0, :cond_0
 
     iget p0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->accentRgb:I
@@ -2049,7 +2197,7 @@
 
     return p0
 
-    .line 219
+    .line 263
     :catchall_0
     move-exception p0
 
@@ -2076,11 +2224,11 @@
 
     monitor-enter v1
 
-    .line 190
+    .line 232
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 191
+    .line 233
     new-instance v0, Ljava/util/ArrayList;
 
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
@@ -2091,7 +2239,7 @@
 
     invoke-direct {v0, v2}, Ljava/util/ArrayList;-><init>(I)V
 
-    .line 192
+    .line 234
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v2}, Ljava/util/List;->iterator()Ljava/util/Iterator;
@@ -2111,7 +2259,7 @@
 
     check-cast v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    .line 193
+    .line 235
     new-instance v4, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     iget v5, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
@@ -2124,7 +2272,7 @@
 
     iget-object v9, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->domainMin:[F
 
-    .line 194
+    .line 236
     invoke-virtual {v9}, [F->clone()Ljava/lang/Object;
 
     move-result-object v9
@@ -2145,21 +2293,24 @@
 
     invoke-direct/range {v4 .. v13}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;-><init>(ILjava/lang/String;IF[F[FJI)V
 
-    .line 193
+    .line 237
+    invoke-virtual {v4, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->copyTuningFrom(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 238
     invoke-interface {v0, v4}, Ljava/util/List;->add(Ljava/lang/Object;)Z
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 195
+    .line 239
     goto :goto_0
 
-    .line 196
+    .line 240
     :cond_0
     monitor-exit v1
 
     return-object v0
 
-    .line 189
+    .line 231
     :catchall_0
     move-exception v0
 
@@ -2178,11 +2329,11 @@
 
     monitor-enter v0
 
-    .line 200
+    .line 244
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 201
+    .line 245
     sget-object v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v1}, Ljava/util/List;->size()I
@@ -2191,7 +2342,7 @@
 
     new-array v1, v1, [I
 
-    .line 202
+    .line 246
     const/4 v2, 0x0
 
     :goto_0
@@ -2203,7 +2354,7 @@
 
     if-ge v2, v3, :cond_0
 
-    .line 203
+    .line 247
     sget-object v3, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v3, v2}, Ljava/util/List;->get(I)Ljava/lang/Object;
@@ -2218,18 +2369,18 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 202
+    .line 246
     add-int/lit8 v2, v2, 0x1
 
     goto :goto_0
 
-    .line 205
+    .line 249
     :cond_0
     monitor-exit v0
 
     return-object v1
 
-    .line 199
+    .line 243
     :catchall_0
     move-exception v1
 
@@ -2248,16 +2399,16 @@
 
     monitor-enter v0
 
-    .line 303
+    .line 347
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 304
+    .line 348
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
 
-    .line 305
+    .line 349
     const/high16 v1, 0x41200000    # 10.0f
 
     if-nez p0, :cond_0
@@ -2284,7 +2435,7 @@
 
     return v1
 
-    .line 302
+    .line 346
     :catchall_0
     move-exception p0
 
@@ -2303,16 +2454,16 @@
 
     monitor-enter v0
 
-    .line 214
+    .line 258
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 215
+    .line 259
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
 
-    .line 216
+    .line 260
     if-eqz p0, :cond_0
 
     iget-object p0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
@@ -2329,7 +2480,7 @@
 
     return-object p0
 
-    .line 213
+    .line 257
     :catchall_0
     move-exception p0
 
@@ -2341,6 +2492,205 @@
     throw p0
 .end method
 
+.method public static declared-synchronized getPolishStep(II)F
+    .locals 2
+
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 388
+    :try_start_0
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
+
+    .line 389
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move-result-object p0
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 390
+    if-nez p0, :cond_0
+
+    monitor-exit v0
+
+    const/4 p0, 0x0
+
+    return p0
+
+    .line 391
+    :cond_0
+    if-nez p1, :cond_1
+
+    :try_start_1
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result p0
+
+    goto :goto_0
+
+    :cond_1
+    const/4 v1, 0x1
+
+    if-ne p1, v1, :cond_2
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result p0
+
+    goto :goto_0
+
+    :cond_2
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fgetliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)F
+
+    move-result p0
+
+    .line 392
+    :goto_0
+    const/high16 p1, 0x41200000    # 10.0f
+
+    mul-float/2addr p0, p1
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampIntensityStep(F)I
+
+    move-result p0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    int-to-float p0, p0
+
+    monitor-exit v0
+
+    return p0
+
+    .line 387
+    :catchall_0
+    move-exception p0
+
+    :try_start_2
+    monitor-exit v0
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    throw p0
+.end method
+
+.method public static declared-synchronized getPresetSliders(I)[F
+    .locals 10
+
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 503
+    :try_start_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
+
+    move-result v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    const/4 v2, 0x0
+
+    if-nez v1, :cond_0
+
+    monitor-exit v0
+
+    return-object v2
+
+    .line 504
+    :cond_0
+    :try_start_1
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
+
+    .line 505
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move-result-object p0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    .line 506
+    if-nez p0, :cond_1
+
+    monitor-exit v0
+
+    return-object v2
+
+    .line 507
+    :cond_1
+    :try_start_2
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    iget v3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    iget v4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    iget v5, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    iget v6, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    iget v7, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    iget p0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    const/16 v8, 0x8
+
+    new-array v8, v8, [F
+
+    const/4 v9, 0x0
+
+    aput v1, v8, v9
+
+    const/4 v1, 0x1
+
+    aput v2, v8, v1
+
+    const/4 v1, 0x2
+
+    aput v3, v8, v1
+
+    const/4 v1, 0x3
+
+    aput v4, v8, v1
+
+    const/4 v1, 0x4
+
+    aput v5, v8, v1
+
+    const/4 v1, 0x5
+
+    aput v6, v8, v1
+
+    const/4 v1, 0x6
+
+    aput v7, v8, v1
+
+    const/4 v1, 0x7
+
+    aput p0, v8, v1
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    monitor-exit v0
+
+    return-object v8
+
+    .line 502
+    :catchall_0
+    move-exception p0
+
+    :try_start_3
+    monitor-exit v0
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    throw p0
+.end method
+
 .method public static declared-synchronized getPreviewUri(II)Landroid/net/Uri;
     .locals 5
 
@@ -2348,14 +2698,14 @@
 
     monitor-enter v0
 
-    .line 226
+    .line 270
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 227
+    .line 271
     sget-object v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
-    .line 228
+    .line 272
     if-ltz p1, :cond_0
 
     const/4 v2, 0x6
@@ -2365,18 +2715,18 @@
     :cond_0
     const/4 p1, 0x0
 
-    .line 229
+    .line 273
     :cond_1
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
 
-    .line 230
+    .line 274
     if-eqz v1, :cond_3
 
     if-eqz p0, :cond_3
 
-    .line 231
+    .line 275
     iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     iget-wide v3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
@@ -2385,14 +2735,14 @@
 
     move-result-object v2
 
-    .line 232
+    .line 276
     invoke-virtual {v2}, Ljava/io/File;->exists()Z
 
     move-result v3
 
     if-eqz v3, :cond_2
 
-    .line 233
+    .line 277
     invoke-static {v2}, Landroid/net/Uri;->fromFile(Ljava/io/File;)Landroid/net/Uri;
 
     move-result-object p0
@@ -2403,12 +2753,12 @@
 
     return-object p0
 
-    .line 235
+    .line 279
     :cond_2
     :try_start_1
     invoke-static {v1, p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 237
+    .line 281
     :cond_3
     new-instance p0, Ljava/lang/StringBuilder;
 
@@ -2444,7 +2794,7 @@
 
     return-object p0
 
-    .line 225
+    .line 269
     :catchall_0
     move-exception p0
 
@@ -2463,11 +2813,11 @@
 
     monitor-enter v0
 
-    .line 209
+    .line 253
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
 
-    .line 210
+    .line 254
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
@@ -2488,7 +2838,7 @@
 
     return p0
 
-    .line 208
+    .line 252
     :catchall_0
     move-exception p0
 
@@ -2508,12 +2858,12 @@
         }
     .end annotation
 
-    .line 298
+    .line 342
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->parseCubeUri(Landroid/content/Context;Landroid/net/Uri;)Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 
     move-result-object p1
 
-    .line 299
+    .line 343
     const/4 v0, 0x0
 
     invoke-static {p0, p1, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->commitParsedCube(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;Ljava/lang/String;)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
@@ -2526,12 +2876,12 @@
 .method private static isCurrentPreviewVersionLocked(IJ)Z
     .locals 2
 
-    .line 761
+    .line 995
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p0
 
-    .line 762
+    .line 996
     if-eqz p0, :cond_0
 
     iget-wide v0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
@@ -2554,7 +2904,7 @@
 .method public static isUserLutId(I)Z
     .locals 1
 
-    .line 129
+    .line 171
     const/16 v0, 0x64
 
     if-lt p0, v0, :cond_0
@@ -2574,52 +2924,49 @@
     return p0
 .end method
 
-.method static synthetic lambda$enqueuePreviewsLocked$0(IJLandroid/content/Context;F)V
-    .locals 8
+.method static synthetic lambda$enqueuePreviewsLocked$1(IJLandroid/content/Context;FFFF)V
+    .locals 11
 
-    .line 744
+    .line 978
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->syncIfContextAvailable()V
 
-    .line 745
+    .line 979
     const/4 v0, 0x0
 
-    move v6, v0
+    move v9, v0
 
     :goto_0
     const/4 v0, 0x6
 
-    if-ge v6, v0, :cond_2
+    if-ge v9, v0, :cond_2
 
-    .line 746
+    .line 980
     const-class v1, Lcom/google/android/patch/cameralooks/TomteLutManager;
 
     monitor-enter v1
     :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_6
+    .catchall {:try_start_0 .. :try_end_0} :catchall_3
 
-    .line 747
+    .line 981
     :try_start_1
-    invoke-static {p0, p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isCurrentPreviewVersionLocked(IJ)Z
+    invoke-static/range {p0 .. p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isCurrentPreviewVersionLocked(IJ)Z
 
     move-result v0
-    :try_end_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_2
 
     if-nez v0, :cond_0
 
-    :try_start_2
     monitor-exit v1
-    :try_end_2
-    .catchall {:try_start_2 .. :try_end_2} :catchall_1
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_1
 
-    .line 753
+    .line 987
     const-class p3, Lcom/google/android/patch/cameralooks/TomteLutManager;
 
     monitor-enter p3
 
-    .line 754
-    :try_start_3
+    .line 988
+    :try_start_2
     sget-object p4, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
 
     invoke-static {p0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
@@ -2632,54 +2979,41 @@
 
     invoke-interface {p4, p0, p1}, Ljava/util/Map;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
 
-    .line 755
+    .line 989
     monitor-exit p3
 
-    .line 747
+    .line 981
     return-void
 
-    .line 755
+    .line 989
     :catchall_0
     move-exception v0
 
     move-object p0, v0
 
     monitor-exit p3
-    :try_end_3
-    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
 
     throw p0
 
-    .line 748
-    :catchall_1
-    move-exception v0
-
-    move-object p3, v0
-
-    move v2, p0
-
-    move-wide v3, p1
-
-    goto :goto_3
-
+    .line 982
     :cond_0
-    :try_start_4
+    :try_start_3
     monitor-exit v1
-    :try_end_4
-    .catchall {:try_start_4 .. :try_end_4} :catchall_2
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_1
 
-    .line 749
-    :try_start_5
-    invoke-static {p3, p0, p1, p2, v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->previewFile(Landroid/content/Context;IJI)Ljava/io/File;
+    .line 983
+    :try_start_4
+    invoke-static {p3, p0, p1, p2, v9}, Lcom/google/android/patch/cameralooks/TomteLutManager;->previewFile(Landroid/content/Context;IJI)Ljava/io/File;
 
-    move-result-object v7
+    move-result-object v10
 
-    .line 750
-    invoke-virtual {v7}, Ljava/io/File;->exists()Z
+    .line 984
+    invoke-virtual {v10}, Ljava/io/File;->exists()Z
 
     move-result v0
-    :try_end_5
-    .catchall {:try_start_5 .. :try_end_5} :catchall_6
 
     if-nez v0, :cond_1
 
@@ -2691,170 +3025,129 @@
 
     move v5, p4
 
-    :try_start_6
-    invoke-static/range {v1 .. v7}, Lcom/google/android/patch/cameralooks/TomteLutManager;->generatePreview(Landroid/content/Context;IJFILjava/io/File;)V
-    :try_end_6
-    .catchall {:try_start_6 .. :try_end_6} :catchall_3
+    move/from16 v6, p5
 
-    goto :goto_1
+    move/from16 v7, p6
 
+    move/from16 v8, p7
+
+    invoke-static/range {v1 .. v10}, Lcom/google/android/patch/cameralooks/TomteLutManager;->generatePreview(Landroid/content/Context;IJFFFFILjava/io/File;)V
+    :try_end_4
+    .catchall {:try_start_4 .. :try_end_4} :catchall_3
+
+    .line 979
     :cond_1
-    move v2, p0
-
-    move-wide v3, p1
-
-    move-object v1, p3
-
-    move v5, p4
-
-    .line 745
-    :goto_1
-    add-int/lit8 v6, v6, 0x1
-
-    move-object p3, v1
-
-    move p0, v2
-
-    move-wide p1, v3
-
-    move p4, v5
+    add-int/lit8 v9, v9, 0x1
 
     goto :goto_0
 
-    .line 748
+    .line 982
+    :catchall_1
+    move-exception v0
+
+    move-object p3, v0
+
+    :try_start_5
+    monitor-exit v1
+    :try_end_5
+    .catchall {:try_start_5 .. :try_end_5} :catchall_1
+
+    :try_start_6
+    throw p3
+    :try_end_6
+    .catchall {:try_start_6 .. :try_end_6} :catchall_3
+
+    .line 987
+    :cond_2
+    const-class p3, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter p3
+
+    .line 988
+    :try_start_7
+    sget-object p4, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
+
+    invoke-static {p0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object p0
+
+    invoke-static {p1, p2}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+
+    move-result-object p1
+
+    invoke-interface {p4, p0, p1}, Ljava/util/Map;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
+
+    .line 989
+    monitor-exit p3
+
+    .line 990
+    nop
+
+    .line 991
+    return-void
+
+    .line 989
     :catchall_2
     move-exception v0
 
-    move v2, p0
+    move-object p0, v0
 
-    move-wide v3, p1
-
-    :goto_2
-    move-object p3, v0
-
-    :goto_3
-    :try_start_7
-    monitor-exit v1
+    monitor-exit p3
     :try_end_7
-    .catchall {:try_start_7 .. :try_end_7} :catchall_4
+    .catchall {:try_start_7 .. :try_end_7} :catchall_2
 
-    :try_start_8
-    throw p3
-    :try_end_8
-    .catchall {:try_start_8 .. :try_end_8} :catchall_3
+    throw p0
 
-    .line 753
+    .line 987
     :catchall_3
     move-exception v0
 
-    goto :goto_4
+    move-object p3, v0
 
-    .line 748
+    const-class p4, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter p4
+
+    .line 988
+    :try_start_8
+    sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
+
+    invoke-static {p0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object p0
+
+    invoke-static {p1, p2}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
+
+    move-result-object p1
+
+    invoke-interface {v0, p0, p1}, Ljava/util/Map;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
+
+    .line 989
+    monitor-exit p4
+    :try_end_8
+    .catchall {:try_start_8 .. :try_end_8} :catchall_4
+
+    .line 990
+    throw p3
+
+    .line 989
     :catchall_4
     move-exception v0
 
-    goto :goto_2
+    move-object p0, v0
 
-    .line 753
-    :cond_2
-    move v2, p0
-
-    move-wide v3, p1
-
-    const-class p0, Lcom/google/android/patch/cameralooks/TomteLutManager;
-
-    monitor-enter p0
-
-    .line 754
     :try_start_9
-    sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
-
-    invoke-static {v2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-
-    move-result-object p2
-
-    invoke-static {v3, v4}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
-
-    move-result-object p3
-
-    invoke-interface {p1, p2, p3}, Ljava/util/Map;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
-
-    .line 755
-    monitor-exit p0
-
-    .line 756
-    nop
-
-    .line 757
-    return-void
-
-    .line 755
-    :catchall_5
-    move-exception v0
-
-    move-object p1, v0
-
-    monitor-exit p0
+    monitor-exit p4
     :try_end_9
-    .catchall {:try_start_9 .. :try_end_9} :catchall_5
-
-    throw p1
-
-    .line 753
-    :catchall_6
-    move-exception v0
-
-    move v2, p0
-
-    move-wide v3, p1
-
-    :goto_4
-    move-object p0, v0
-
-    const-class p1, Lcom/google/android/patch/cameralooks/TomteLutManager;
-
-    monitor-enter p1
-
-    .line 754
-    :try_start_a
-    sget-object p2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sPendingPreviews:Ljava/util/Map;
-
-    invoke-static {v2}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
-
-    move-result-object p3
-
-    invoke-static {v3, v4}, Ljava/lang/Long;->valueOf(J)Ljava/lang/Long;
-
-    move-result-object p4
-
-    invoke-interface {p2, p3, p4}, Ljava/util/Map;->remove(Ljava/lang/Object;Ljava/lang/Object;)Z
-
-    .line 755
-    monitor-exit p1
-    :try_end_a
-    .catchall {:try_start_a .. :try_end_a} :catchall_7
-
-    .line 756
-    throw p0
-
-    .line 755
-    :catchall_7
-    move-exception v0
-
-    move-object p0, v0
-
-    :try_start_b
-    monitor-exit p1
-    :try_end_b
-    .catchall {:try_start_b .. :try_end_b} :catchall_7
+    .catchall {:try_start_9 .. :try_end_9} :catchall_4
 
     throw p0
 .end method
 
-.method static synthetic lambda$requestSampleThumbnail$1(Ljava/util/function/Consumer;Ljava/io/File;)V
+.method static synthetic lambda$requestSampleThumbnail$2(Ljava/util/function/Consumer;Ljava/io/File;)V
     .locals 0
 
-    .line 805
+    .line 1074
     invoke-virtual {p1}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
 
     move-result-object p1
@@ -2868,10 +3161,92 @@
     return-void
 .end method
 
+.method static synthetic lambda$savePresetSlidersAsync$0(ILandroid/content/Context;)V
+    .locals 2
+
+    .line 548
+    const-wide/16 v0, 0x118
+
+    :try_start_0
+    invoke-static {v0, v1}, Ljava/lang/Thread;->sleep(J)V
+    :try_end_0
+    .catch Ljava/lang/InterruptedException; {:try_start_0 .. :try_end_0} :catch_0
+
+    .line 549
+    :goto_0
+    goto :goto_1
+
+    :catch_0
+    move-exception v0
+
+    goto :goto_0
+
+    .line 550
+    :goto_1
+    sget v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSliderSaveGen:I
+
+    if-eq v0, p0, :cond_0
+
+    return-void
+
+    .line 551
+    :cond_0
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 552
+    :try_start_1
+    sget v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSliderSaveGen:I
+
+    if-eq v1, p0, :cond_1
+
+    monitor-exit v0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    return-void
+
+    .line 554
+    :cond_1
+    :try_start_2
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
+    :try_end_2
+    .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_1
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    .line 555
+    :goto_2
+    goto :goto_3
+
+    :catch_1
+    move-exception p0
+
+    goto :goto_2
+
+    .line 556
+    :goto_3
+    :try_start_3
+    monitor-exit v0
+
+    .line 557
+    return-void
+
+    .line 556
+    :catchall_0
+    move-exception p0
+
+    monitor-exit v0
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    throw p0
+.end method
+
 .method private static loadBaseSampleBitmap(Landroid/content/Context;I)Landroid/graphics/Bitmap;
     .locals 6
 
-    .line 809
+    .line 1078
     new-instance v0, Ljava/io/File;
 
     invoke-virtual {p0}, Landroid/content/Context;->getCacheDir()Ljava/io/File;
@@ -2882,7 +3257,7 @@
 
     invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 810
+    .line 1079
     invoke-virtual {v0}, Ljava/io/File;->exists()Z
 
     move-result p0
@@ -2891,7 +3266,7 @@
 
     invoke-virtual {v0}, Ljava/io/File;->mkdirs()Z
 
-    .line 811
+    .line 1080
     :cond_0
     new-instance p0, Ljava/io/File;
 
@@ -2921,7 +3296,7 @@
 
     invoke-direct {p0, v0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 812
+    .line 1081
     invoke-virtual {p0}, Ljava/io/File;->exists()Z
 
     move-result v0
@@ -2938,7 +3313,7 @@
 
     if-lez v0, :cond_1
 
-    .line 813
+    .line 1082
     invoke-virtual {p0}, Ljava/io/File;->getAbsolutePath()Ljava/lang/String;
 
     move-result-object v0
@@ -2947,12 +3322,12 @@
 
     move-result-object v0
 
-    .line 814
+    .line 1083
     if-eqz v0, :cond_1
 
     return-object v0
 
-    .line 818
+    .line 1087
     :cond_1
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sBaseDownloadAttempted:[Z
 
@@ -2966,7 +3341,7 @@
 
     return-object p0
 
-    .line 819
+    .line 1088
     :cond_2
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sBaseDownloadAttempted:[Z
 
@@ -2974,7 +3349,7 @@
 
     aput-boolean v1, v0, p1
 
-    .line 820
+    .line 1089
     new-instance v0, Ljava/lang/StringBuilder;
 
     invoke-direct {v0}, Ljava/lang/StringBuilder;-><init>()V
@@ -3025,7 +3400,7 @@
 
     move-result-object v0
 
-    .line 824
+    .line 1093
     const/4 v1, 0x0
 
     move v2, v1
@@ -3037,12 +3412,12 @@
 
     aget-object v3, v0, v2
 
-    .line 825
+    .line 1094
     invoke-static {v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->tryFetchBytes(Ljava/lang/String;)[B
 
     move-result-object v3
 
-    .line 826
+    .line 1095
     if-eqz v3, :cond_3
 
     array-length v4, v3
@@ -3051,17 +3426,17 @@
 
     if-le v4, v5, :cond_3
 
-    .line 827
+    .line 1096
     array-length v4, v3
 
     invoke-static {v3, v1, v4}, Landroid/graphics/BitmapFactory;->decodeByteArray([BII)Landroid/graphics/Bitmap;
 
     move-result-object v4
 
-    .line 828
+    .line 1097
     if-eqz v4, :cond_3
 
-    .line 829
+    .line 1098
     :try_start_0
     new-instance p1, Ljava/io/FileOutputStream;
 
@@ -3069,13 +3444,13 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_2
 
-    .line 830
+    .line 1099
     :try_start_1
     invoke-virtual {p1, v3}, Ljava/io/FileOutputStream;->write([B)V
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 831
+    .line 1100
     :try_start_2
     invoke-virtual {p1}, Ljava/io/FileOutputStream;->close()V
     :try_end_2
@@ -3083,7 +3458,7 @@
 
     goto :goto_2
 
-    .line 829
+    .line 1098
     :catchall_0
     move-exception p0
 
@@ -3105,21 +3480,21 @@
     :try_end_4
     .catchall {:try_start_4 .. :try_end_4} :catchall_2
 
-    .line 831
+    .line 1100
     :catchall_2
     move-exception p0
 
-    .line 832
+    .line 1101
     :goto_2
     return-object v4
 
-    .line 824
+    .line 1093
     :cond_3
     add-int/lit8 v2, v2, 0x1
 
     goto :goto_0
 
-    .line 836
+    .line 1105
     :cond_4
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->buildSyntheticSampleBitmap(I)Landroid/graphics/Bitmap;
 
@@ -3129,16 +3504,16 @@
 .end method
 
 .method private static loadMetadataLocked(Landroid/content/Context;)V
-    .locals 17
+    .locals 19
 
-    .line 627
+    .line 827
     move-object/from16 v0, p0
 
     sget-object v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
     invoke-interface {v1}, Ljava/util/List;->clear()V
 
-    .line 628
+    .line 828
     const-string v1, "tomte_user_luts"
 
     const/4 v2, 0x0
@@ -3147,7 +3522,7 @@
 
     move-result-object v1
 
-    .line 629
+    .line 829
     const-string v3, "luts_json"
 
     const-string v4, "[]"
@@ -3156,13 +3531,13 @@
 
     move-result-object v1
 
-    .line 631
+    .line 831
     :try_start_0
     new-instance v3, Lorg/json/JSONArray;
 
     invoke-direct {v3, v1}, Lorg/json/JSONArray;-><init>(Ljava/lang/String;)V
 
-    .line 632
+    .line 832
     move v1, v2
 
     :goto_0
@@ -3172,17 +3547,17 @@
 
     if-ge v1, v4, :cond_4
 
-    .line 633
+    .line 833
     invoke-virtual {v3, v1}, Lorg/json/JSONArray;->optJSONObject(I)Lorg/json/JSONObject;
 
     move-result-object v4
 
-    .line 634
+    .line 834
     if-nez v4, :cond_0
 
-    goto :goto_1
+    goto/16 :goto_1
 
-    .line 635
+    .line 835
     :cond_0
     const-string v5, "id"
 
@@ -3192,16 +3567,16 @@
 
     move-result v8
 
-    .line 636
+    .line 836
     invoke-static {v8}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
 
     move-result v5
 
     if-nez v5, :cond_1
 
-    goto :goto_1
+    goto/16 :goto_1
 
-    .line 637
+    .line 837
     :cond_1
     const-string v5, "name"
 
@@ -3211,14 +3586,14 @@
 
     move-result-object v9
 
-    .line 638
+    .line 838
     const-string v5, "size"
 
     invoke-virtual {v4, v5, v2}, Lorg/json/JSONObject;->optInt(Ljava/lang/String;I)I
 
     move-result v10
 
-    .line 639
+    .line 839
     const/4 v5, 0x2
 
     if-lt v10, v5, :cond_3
@@ -3227,9 +3602,9 @@
 
     if-le v10, v5, :cond_2
 
-    goto :goto_1
+    goto/16 :goto_1
 
-    .line 640
+    .line 840
     :cond_2
     const-string v5, "intensity"
 
@@ -3237,76 +3612,272 @@
 
     invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
 
-    move-result-wide v5
+    move-result-wide v11
 
-    double-to-float v11, v5
+    double-to-float v11, v11
 
-    .line 641
+    .line 841
     const-string v5, "version"
 
-    const-wide/16 v6, 0x1
+    const-wide/16 v12, 0x1
 
-    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->optLong(Ljava/lang/String;J)J
+    invoke-virtual {v4, v5, v12, v13}, Lorg/json/JSONObject;->optLong(Ljava/lang/String;J)J
 
     move-result-wide v14
 
-    .line 642
+    .line 842
     const-string v5, "accent"
 
-    const v6, -0x573806
+    const v12, -0x573806
 
-    invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->optInt(Ljava/lang/String;I)I
+    invoke-virtual {v4, v5, v12}, Lorg/json/JSONObject;->optInt(Ljava/lang/String;I)I
 
     move-result v16
 
-    .line 643
+    .line 843
     const-string v5, "domMin"
 
     invoke-virtual {v4, v5}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object v5
 
-    const/4 v6, 0x0
+    const/4 v12, 0x0
 
-    invoke-static {v5, v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->readFloatArray(Lorg/json/JSONArray;F)[F
+    invoke-static {v5, v12}, Lcom/google/android/patch/cameralooks/TomteLutManager;->readFloatArray(Lorg/json/JSONArray;F)[F
 
-    move-result-object v12
+    move-result-object v5
 
-    .line 644
-    const-string v5, "domMax"
+    .line 844
+    const-string v13, "domMax"
 
-    invoke-virtual {v4, v5}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
-
-    move-result-object v4
-
-    const/high16 v5, 0x3f800000    # 1.0f
-
-    invoke-static {v4, v5}, Lcom/google/android/patch/cameralooks/TomteLutManager;->readFloatArray(Lorg/json/JSONArray;F)[F
+    invoke-virtual {v4, v13}, Lorg/json/JSONObject;->optJSONArray(Ljava/lang/String;)Lorg/json/JSONArray;
 
     move-result-object v13
 
-    .line 645
+    const/high16 v2, 0x3f800000    # 1.0f
+
+    invoke-static {v13, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->readFloatArray(Lorg/json/JSONArray;F)[F
+
+    move-result-object v13
+
+    .line 845
+    move-wide/from16 v17, v6
+
     new-instance v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move v2, v12
+
+    move-object v12, v5
+
+    move-wide/from16 v5, v17
 
     invoke-direct/range {v7 .. v16}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;-><init>(ILjava/lang/String;IF[F[FJI)V
 
-    .line 646
+    .line 846
+    const-string v9, "halation"
+
+    const-wide/16 v10, 0x0
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    .line 847
+    const-string v9, "fade"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    .line 848
+    const-string v9, "vignette"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 849
+    iget v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    invoke-static {v7, v9}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 850
+    iget v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    invoke-static {v7, v9}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 851
+    iget v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    invoke-static {v7, v9}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 852
+    const-string v9, "contrast"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    .line 853
+    const-string v9, "shadows"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    .line 854
+    const-string v9, "highlights"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    .line 855
+    const-string v9, "vibrance"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    .line 856
+    const-string v9, "tint"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    .line 857
+    const-string v9, "warmth"
+
+    invoke-virtual {v4, v9, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v12
+
+    double-to-float v9, v12
+
+    invoke-static {v9, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result v9
+
+    iput v9, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    .line 858
+    const-string v9, "sharpness"
+
+    invoke-virtual {v4, v9, v5, v6}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v5
+
+    double-to-float v5, v5
+
+    const/high16 v6, 0x40000000    # 2.0f
+
+    invoke-static {v6, v5}, Ljava/lang/Math;->min(FF)F
+
+    move-result v5
+
+    invoke-static {v2, v5}, Ljava/lang/Math;->max(FF)F
+
+    move-result v5
+
+    iput v5, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    .line 859
+    const-string v5, "grain"
+
+    invoke-virtual {v4, v5, v10, v11}, Lorg/json/JSONObject;->optDouble(Ljava/lang/String;D)D
+
+    move-result-wide v4
+
+    double-to-float v4, v4
+
+    invoke-static {v4, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result v2
+
+    iput v2, v7, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    .line 860
     invoke-static {v0, v8}, Lcom/google/android/patch/cameralooks/TomteLutManager;->binFile(Landroid/content/Context;I)Ljava/io/File;
 
-    move-result-object v4
+    move-result-object v2
 
-    invoke-virtual {v4}, Ljava/io/File;->exists()Z
+    invoke-virtual {v2}, Ljava/io/File;->exists()Z
 
-    move-result v4
+    move-result v2
 
-    if-eqz v4, :cond_3
+    if-eqz v2, :cond_3
 
-    .line 647
-    sget-object v4, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
+    .line 861
+    sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
-    invoke-interface {v4, v7}, Ljava/util/List;->add(Ljava/lang/Object;)Z
+    invoke-interface {v2, v7}, Ljava/util/List;->add(Ljava/lang/Object;)Z
 
-    .line 648
+    .line 862
     sget-wide v4, Lcom/google/android/patch/cameralooks/TomteLutManager;->sLastPreviewVersion:J
 
     invoke-static {v4, v5, v14, v15}, Ljava/lang/Math;->max(JJ)J
@@ -3317,28 +3888,30 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 632
+    .line 832
     :cond_3
     :goto_1
     add-int/lit8 v1, v1, 0x1
 
+    const/4 v2, 0x0
+
     goto/16 :goto_0
 
-    .line 651
+    .line 865
     :catchall_0
     move-exception v0
 
     :cond_4
     nop
 
-    .line 652
+    .line 866
     return-void
 .end method
 
 .method private static lutDir(Landroid/content/Context;)Ljava/io/File;
     .locals 2
 
-    .line 562
+    .line 762
     new-instance v0, Ljava/io/File;
 
     invoke-virtual {p0}, Landroid/content/Context;->getFilesDir()Ljava/io/File;
@@ -3349,7 +3922,7 @@
 
     invoke-direct {v0, p0, v1}, Ljava/io/File;-><init>(Ljava/io/File;Ljava/lang/String;)V
 
-    .line 563
+    .line 763
     invoke-virtual {v0}, Ljava/io/File;->exists()Z
 
     move-result p0
@@ -3358,7 +3931,7 @@
 
     invoke-virtual {v0}, Ljava/io/File;->mkdirs()Z
 
-    .line 564
+    .line 764
     :cond_0
     return-object v0
 .end method
@@ -3366,12 +3939,12 @@
 .method public static markDirtyForUi()V
     .locals 1
 
-    .line 139
+    .line 181
     const/4 v0, 0x1
 
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
 
-    .line 140
+    .line 182
     return-void
 .end method
 
@@ -3381,16 +3954,22 @@
 .method private static native nativeGradePreviewPixels(I[IIF)Z
 .end method
 
+.method private static native nativeGradePreviewPixelsPolished(I[IIIFFFF)Z
+.end method
+
 .method public static native nativeSetUserLut(II[F[FF[F)Z
 .end method
 
 .method public static native nativeSetUserLutIntensity(IF)V
 .end method
 
+.method public static native nativeSetUserLutPolish(IFFF)V
+.end method
+
 .method private static nextPreviewVersionLocked()J
     .locals 6
 
-    .line 585
+    .line 785
     invoke-static {}, Ljava/lang/System;->currentTimeMillis()J
 
     move-result-wide v0
@@ -3407,7 +3986,7 @@
 
     sput-wide v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sLastPreviewVersion:J
 
-    .line 586
+    .line 786
     sget-wide v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sLastPreviewVersion:J
 
     return-wide v0
@@ -3421,7 +4000,7 @@
         }
     .end annotation
 
-    .line 408
+    .line 608
     new-instance v0, Ljava/io/BufferedReader;
 
     new-instance v1, Ljava/io/InputStreamReader;
@@ -3436,31 +4015,31 @@
 
     invoke-direct {v0, v1, v2}, Ljava/io/BufferedReader;-><init>(Ljava/io/Reader;I)V
 
-    .line 409
+    .line 609
     nop
 
-    .line 410
+    .line 610
     nop
 
-    .line 411
+    .line 611
     const/4 v1, 0x3
 
     new-array v5, v1, [F
 
     fill-array-data v5, :array_0
 
-    .line 412
+    .line 612
     new-array v6, v1, [F
 
     fill-array-data v6, :array_1
 
-    .line 413
+    .line 613
     nop
 
-    .line 414
+    .line 614
     nop
 
-    .line 415
+    .line 615
     const/4 v2, 0x0
 
     const/4 v3, -0x1
@@ -3475,7 +4054,7 @@
 
     move v10, v9
 
-    .line 418
+    .line 618
     :goto_0
     invoke-virtual {v0}, Ljava/io/BufferedReader;->readLine()Ljava/lang/String;
 
@@ -3485,27 +4064,27 @@
 
     if-eqz v11, :cond_11
 
-    .line 419
+    .line 619
     const/16 v13, 0x23
 
     invoke-virtual {v11, v13}, Ljava/lang/String;->indexOf(I)I
 
     move-result v13
 
-    .line 420
+    .line 620
     if-ltz v13, :cond_0
 
     invoke-virtual {v11, v4, v13}, Ljava/lang/String;->substring(II)Ljava/lang/String;
 
     move-result-object v11
 
-    .line 421
+    .line 621
     :cond_0
     invoke-virtual {v11}, Ljava/lang/String;->trim()Ljava/lang/String;
 
     move-result-object v11
 
-    .line 422
+    .line 622
     invoke-virtual {v11}, Ljava/lang/String;->isEmpty()Z
 
     move-result v13
@@ -3514,13 +4093,13 @@
 
     goto :goto_0
 
-    .line 424
+    .line 624
     :cond_1
     invoke-virtual {v11, v4}, Ljava/lang/String;->charAt(I)C
 
     move-result v13
 
-    .line 425
+    .line 625
     const/16 v14, 0x30
 
     if-lt v13, v14, :cond_2
@@ -3544,7 +4123,7 @@
 
     goto/16 :goto_2
 
-    .line 437
+    .line 637
     :cond_3
     const-string v13, "TITLE"
 
@@ -3556,7 +4135,7 @@
 
     if-eqz v13, :cond_6
 
-    .line 438
+    .line 638
     const/4 v13, 0x5
 
     invoke-virtual {v11, v13}, Ljava/lang/String;->substring(I)Ljava/lang/String;
@@ -3567,7 +4146,7 @@
 
     move-result-object v11
 
-    .line 439
+    .line 639
     const-string v13, "\""
 
     invoke-virtual {v11, v13}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
@@ -3588,7 +4167,7 @@
 
     if-lt v13, v12, :cond_4
 
-    .line 440
+    .line 640
     invoke-virtual {v11}, Ljava/lang/String;->length()I
 
     move-result v12
@@ -3603,7 +4182,7 @@
 
     move-result-object v11
 
-    .line 442
+    .line 642
     :cond_4
     invoke-virtual {v11}, Ljava/lang/String;->isEmpty()Z
 
@@ -3613,7 +4192,7 @@
 
     move-object v2, v11
 
-    .line 443
+    .line 643
     :cond_5
     goto/16 :goto_1
 
@@ -3626,7 +4205,7 @@
 
     if-nez v13, :cond_d
 
-    .line 445
+    .line 645
     const-string v13, "LUT_3D_SIZE"
 
     invoke-virtual {v11, v13}, Ljava/lang/String;->startsWith(Ljava/lang/String;)Z
@@ -3635,17 +4214,17 @@
 
     if-eqz v15, :cond_a
 
-    .line 446
+    .line 646
     if-ne v8, v3, :cond_9
 
-    .line 447
+    .line 647
     const-string v8, "\\s+"
 
     invoke-virtual {v11, v8}, Ljava/lang/String;->split(Ljava/lang/String;)[Ljava/lang/String;
 
     move-result-object v8
 
-    .line 448
+    .line 648
     array-length v11, v8
 
     const-string v15, "Invalid LUT_3D_SIZE line."
@@ -3660,7 +4239,7 @@
 
     if-eqz v11, :cond_8
 
-    .line 452
+    .line 652
     :try_start_0
     aget-object v8, v8, v14
 
@@ -3670,20 +4249,20 @@
     :try_end_0
     .catch Ljava/lang/NumberFormatException; {:try_start_0 .. :try_end_0} :catch_0
 
-    .line 455
+    .line 655
     nop
 
-    .line 456
+    .line 656
     if-lt v8, v12, :cond_7
 
     const/16 v11, 0x41
 
     if-gt v8, v11, :cond_7
 
-    .line 459
+    .line 659
     goto :goto_1
 
-    .line 457
+    .line 657
     :cond_7
     new-instance v0, Ljava/io/IOException;
 
@@ -3715,18 +4294,18 @@
 
     throw v0
 
-    .line 453
+    .line 653
     :catch_0
     move-exception v0
 
-    .line 454
+    .line 654
     new-instance v1, Ljava/io/IOException;
 
     invoke-direct {v1, v15, v0}, Ljava/io/IOException;-><init>(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     throw v1
 
-    .line 449
+    .line 649
     :cond_8
     new-instance v0, Ljava/io/IOException;
 
@@ -3734,7 +4313,7 @@
 
     throw v0
 
-    .line 446
+    .line 646
     :cond_9
     new-instance v0, Ljava/io/IOException;
 
@@ -3744,7 +4323,7 @@
 
     throw v0
 
-    .line 459
+    .line 659
     :cond_a
     const-string v12, "DOMAIN_MIN"
 
@@ -3756,7 +4335,7 @@
 
     if-eqz v12, :cond_b
 
-    .line 460
+    .line 660
     invoke-virtual {v11, v13}, Ljava/lang/String;->substring(I)Ljava/lang/String;
 
     move-result-object v11
@@ -3765,7 +4344,7 @@
 
     goto :goto_1
 
-    .line 461
+    .line 661
     :cond_b
     const-string v12, "DOMAIN_MAX"
 
@@ -3775,19 +4354,19 @@
 
     if-eqz v12, :cond_c
 
-    .line 462
+    .line 662
     invoke-virtual {v11, v13}, Ljava/lang/String;->substring(I)Ljava/lang/String;
 
     move-result-object v11
 
     invoke-static {v11, v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->parseDomainTriple(Ljava/lang/String;[F)V
 
-    .line 464
+    .line 664
     :cond_c
     :goto_1
     goto/16 :goto_0
 
-    .line 444
+    .line 644
     :cond_d
     new-instance v0, Ljava/io/IOException;
 
@@ -3797,34 +4376,34 @@
 
     throw v0
 
-    .line 426
+    .line 626
     :cond_e
     :goto_2
     if-lt v8, v12, :cond_10
 
-    .line 429
+    .line 629
     if-nez v7, :cond_f
 
-    .line 430
+    .line 630
     mul-int v7, v8, v8
 
     mul-int/2addr v7, v8
 
     mul-int/lit8 v10, v7, 0x3
 
-    .line 431
+    .line 631
     new-array v7, v10, [F
 
-    .line 433
+    .line 633
     :cond_f
     invoke-static {v11, v7, v9, v10}, Lcom/google/android/patch/cameralooks/TomteLutManager;->parseThreeFloats(Ljava/lang/String;[FII)I
 
     move-result v9
 
-    .line 434
+    .line 634
     goto/16 :goto_0
 
-    .line 427
+    .line 627
     :cond_10
     new-instance v0, Ljava/io/IOException;
 
@@ -3834,27 +4413,27 @@
 
     throw v0
 
-    .line 466
+    .line 666
     :cond_11
     if-lt v8, v12, :cond_14
 
     if-eqz v7, :cond_14
 
-    .line 469
+    .line 669
     mul-int v0, v8, v8
 
     mul-int/2addr v0, v8
 
     mul-int/2addr v0, v1
 
-    .line 470
+    .line 670
     array-length v3, v7
 
     if-ne v3, v0, :cond_13
 
     if-ne v9, v0, :cond_13
 
-    .line 474
+    .line 674
     if-eqz v2, :cond_12
 
     goto :goto_3
@@ -3867,7 +4446,7 @@
 
     move-result-object v3
 
-    .line 475
+    .line 675
     new-instance v2, Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 
     move v4, v8
@@ -3876,11 +4455,11 @@
 
     return-object v2
 
-    .line 470
+    .line 670
     :cond_13
     move v4, v8
 
-    .line 471
+    .line 671
     new-instance v2, Ljava/io/IOException;
 
     div-int/2addr v0, v1
@@ -3935,7 +4514,7 @@
 
     throw v2
 
-    .line 467
+    .line 667
     :cond_14
     new-instance v0, Ljava/io/IOException;
 
@@ -3970,25 +4549,25 @@
         }
     .end annotation
 
-    .line 242
+    .line 286
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->queryDisplayName(Landroid/content/Context;Landroid/net/Uri;)Ljava/lang/String;
 
     move-result-object v0
 
-    .line 243
+    .line 287
     invoke-virtual {p0}, Landroid/content/Context;->getContentResolver()Landroid/content/ContentResolver;
 
     move-result-object p0
 
-    .line 244
+    .line 288
     invoke-virtual {p0, p1}, Landroid/content/ContentResolver;->openInputStream(Landroid/net/Uri;)Ljava/io/InputStream;
 
     move-result-object p0
 
-    .line 245
+    .line 289
     if-eqz p0, :cond_1
 
-    .line 246
+    .line 290
     :try_start_0
     invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->parseCubeStream(Ljava/io/InputStream;Ljava/lang/String;)Lcom/google/android/patch/cameralooks/TomteLutManager$ParsedCube;
 
@@ -3996,22 +4575,22 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 247
+    .line 291
     if-eqz p0, :cond_0
 
     invoke-virtual {p0}, Ljava/io/InputStream;->close()V
 
-    .line 246
+    .line 290
     :cond_0
     return-object p1
 
-    .line 244
+    .line 288
     :catchall_0
     move-exception p1
 
     goto :goto_0
 
-    .line 245
+    .line 289
     :cond_1
     :try_start_1
     new-instance p1, Ljava/io/IOException;
@@ -4024,7 +4603,7 @@
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 244
+    .line 288
     :goto_0
     if-eqz p0, :cond_2
 
@@ -4053,7 +4632,7 @@
         }
     .end annotation
 
-    .line 502
+    .line 702
     invoke-virtual {p0}, Ljava/lang/String;->trim()Ljava/lang/String;
 
     move-result-object v0
@@ -4064,7 +4643,7 @@
 
     move-result-object v0
 
-    .line 503
+    .line 703
     array-length v1, v0
 
     const/4 v2, 0x3
@@ -4073,7 +4652,7 @@
 
     return-void
 
-    .line 505
+    .line 705
     :cond_0
     const/4 v1, 0x0
 
@@ -4086,7 +4665,7 @@
 
     aput v2, p1, v1
 
-    .line 506
+    .line 706
     const/4 v1, 0x1
 
     aget-object v2, v0, v1
@@ -4097,7 +4676,7 @@
 
     aput v2, p1, v1
 
-    .line 507
+    .line 707
     const/4 v1, 0x2
 
     aget-object v0, v0, v1
@@ -4110,17 +4689,17 @@
     :try_end_0
     .catch Ljava/lang/NumberFormatException; {:try_start_0 .. :try_end_0} :catch_0
 
-    .line 510
+    .line 710
     nop
 
-    .line 511
+    .line 711
     return-void
 
-    .line 508
+    .line 708
     :catch_0
     move-exception p1
 
-    .line 509
+    .line 709
     new-instance p1, Ljava/io/IOException;
 
     new-instance v0, Ljava/lang/StringBuilder;
@@ -4154,15 +4733,15 @@
         }
     .end annotation
 
-    .line 479
+    .line 679
     invoke-virtual {p0}, Ljava/lang/String;->length()I
 
     move-result v0
 
-    .line 480
+    .line 680
     nop
 
-    .line 481
+    .line 681
     const/4 v1, 0x0
 
     move v2, v1
@@ -4172,7 +4751,7 @@
 
     if-ge v1, v3, :cond_6
 
-    .line 482
+    .line 682
     :goto_1
     const/16 v3, 0x20
 
@@ -4188,14 +4767,14 @@
 
     goto :goto_1
 
-    .line 483
+    .line 683
     :cond_0
     if-ge v2, v0, :cond_5
 
-    .line 484
+    .line 684
     move v4, v2
 
-    .line 485
+    .line 685
     :goto_2
     if-ge v4, v0, :cond_1
 
@@ -4209,11 +4788,11 @@
 
     goto :goto_2
 
-    .line 486
+    .line 686
     :cond_1
     if-ge p2, p3, :cond_4
 
-    .line 491
+    .line 691
     :try_start_0
     invoke-virtual {p0, v2, v4}, Ljava/lang/String;->substring(II)Ljava/lang/String;
 
@@ -4225,10 +4804,10 @@
     :try_end_0
     .catch Ljava/lang/NumberFormatException; {:try_start_0 .. :try_end_0} :catch_0
 
-    .line 494
+    .line 694
     nop
 
-    .line 495
+    .line 695
     invoke-static {v2}, Ljava/lang/Float;->isNaN(F)Z
 
     move-result v3
@@ -4244,13 +4823,13 @@
     :cond_2
     const/4 v2, 0x0
 
-    .line 496
+    .line 696
     :cond_3
     add-int/lit8 v3, p2, 0x1
 
     aput v2, p1, p2
 
-    .line 481
+    .line 681
     add-int/lit8 v1, v1, 0x1
 
     move p2, v3
@@ -4259,11 +4838,11 @@
 
     goto :goto_0
 
-    .line 492
+    .line 692
     :catch_0
     move-exception p1
 
-    .line 493
+    .line 693
     new-instance p1, Ljava/io/IOException;
 
     invoke-virtual {p0, v2, v4}, Ljava/lang/String;->substring(II)Ljava/lang/String;
@@ -4292,7 +4871,7 @@
 
     throw p1
 
-    .line 487
+    .line 687
     :cond_4
     new-instance p0, Ljava/io/IOException;
 
@@ -4302,7 +4881,7 @@
 
     throw p0
 
-    .line 483
+    .line 683
     :cond_5
     new-instance p1, Ljava/io/IOException;
 
@@ -4328,7 +4907,7 @@
 
     throw p1
 
-    .line 498
+    .line 698
     :cond_6
     return p2
 .end method
@@ -4336,7 +4915,7 @@
 .method private static previewFile(Landroid/content/Context;IJI)Ljava/io/File;
     .locals 3
 
-    .line 572
+    .line 772
     new-instance v0, Ljava/io/File;
 
     invoke-virtual {p0}, Landroid/content/Context;->getCacheDir()Ljava/io/File;
@@ -4395,7 +4974,7 @@
 .method private static pushSlotToNativeSafe(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;[F)Z
     .locals 6
 
-    .line 729
+    .line 954
     :try_start_0
     iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
@@ -4413,17 +4992,45 @@
 
     invoke-static/range {v0 .. v5}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeSetUserLut(II[F[FF[F)Z
 
-    move-result p0
+    move-result p1
     :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_1
 
-    return p0
+    .line 955
+    if-eqz p1, :cond_0
 
-    .line 730
+    .line 957
+    :try_start_1
+    iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    iget p0, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    invoke-static {v0, v1, v2, p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeSetUserLutPolish(IFFF)V
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    goto :goto_0
+
+    .line 958
     :catchall_0
     move-exception v0
 
-    .line 731
+    :goto_0
+    nop
+
+    .line 960
+    :cond_0
+    return p1
+
+    .line 961
+    :catchall_1
+    move-exception v0
+
+    .line 962
     const/4 p0, 0x0
 
     return p0
@@ -4432,7 +5039,7 @@
 .method private static queryDisplayName(Landroid/content/Context;Landroid/net/Uri;)Ljava/lang/String;
     .locals 7
 
-    .line 525
+    .line 725
     const-string v0, "_display_name"
 
     :try_start_0
@@ -4461,7 +5068,7 @@
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_2
 
-    .line 527
+    .line 727
     if-eqz p0, :cond_2
 
     :try_start_2
@@ -4471,20 +5078,20 @@
 
     if-eqz p1, :cond_2
 
-    .line 528
+    .line 728
     invoke-interface {p0, v0}, Landroid/database/Cursor;->getColumnIndex(Ljava/lang/String;)I
 
     move-result p1
 
-    .line 529
+    .line 729
     if-ltz p1, :cond_2
 
-    .line 530
+    .line 730
     invoke-interface {p0, p1}, Landroid/database/Cursor;->getString(I)Ljava/lang/String;
 
     move-result-object p1
 
-    .line 531
+    .line 731
     if-eqz p1, :cond_2
 
     invoke-virtual {p1}, Ljava/lang/String;->isEmpty()Z
@@ -4495,7 +5102,7 @@
 
     if-nez v0, :cond_2
 
-    .line 534
+    .line 734
     if-eqz p0, :cond_0
 
     :try_start_3
@@ -4503,11 +5110,11 @@
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_2
 
-    .line 531
+    .line 731
     :cond_0
     return-object p1
 
-    .line 525
+    .line 725
     :catchall_0
     move-exception v0
 
@@ -4534,7 +5141,7 @@
     :goto_0
     throw p1
 
-    .line 534
+    .line 734
     :cond_2
     if-eqz p0, :cond_3
 
@@ -4554,14 +5161,14 @@
 
     move-object v2, p1
 
-    .line 535
+    .line 735
     :cond_3
     :goto_1
     invoke-virtual {v2}, Landroid/net/Uri;->getLastPathSegment()Ljava/lang/String;
 
     move-result-object p0
 
-    .line 536
+    .line 736
     if-eqz p0, :cond_4
 
     goto :goto_2
@@ -4581,14 +5188,14 @@
         }
     .end annotation
 
-    .line 606
+    .line 806
     iget v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->binFile(Landroid/content/Context;I)Ljava/io/File;
 
     move-result-object p0
 
-    .line 607
+    .line 807
     invoke-virtual {p0}, Ljava/io/File;->exists()Z
 
     move-result v0
@@ -4599,7 +5206,7 @@
 
     return-object v1
 
-    .line 608
+    .line 808
     :cond_0
     new-instance v0, Ljava/io/DataInputStream;
 
@@ -4615,23 +5222,23 @@
 
     invoke-direct {v0, v2}, Ljava/io/DataInputStream;-><init>(Ljava/io/InputStream;)V
 
-    .line 610
+    .line 810
     :try_start_0
     invoke-virtual {v0}, Ljava/io/DataInputStream;->readInt()I
 
     move-result p0
 
-    .line 611
+    .line 811
     invoke-virtual {v0}, Ljava/io/DataInputStream;->readInt()I
 
     move-result v2
 
-    .line 612
+    .line 812
     invoke-virtual {v0}, Ljava/io/DataInputStream;->readInt()I
 
     move-result v3
 
-    .line 613
+    .line 813
     const v4, 0x544c5533
 
     if-ne p0, v4, :cond_4
@@ -4646,7 +5253,7 @@
 
     goto :goto_2
 
-    .line 614
+    .line 814
     :cond_1
     const/4 p0, 0x0
 
@@ -4669,7 +5276,7 @@
 
     goto :goto_0
 
-    .line 615
+    .line 815
     :cond_2
     nop
 
@@ -4688,7 +5295,7 @@
 
     goto :goto_1
 
-    .line 616
+    .line 816
     :cond_3
     mul-int p0, v3, v3
 
@@ -4696,18 +5303,18 @@
 
     mul-int/2addr p0, v2
 
-    .line 617
+    .line 817
     mul-int/lit8 p1, p0, 0x4
 
     new-array p1, p1, [B
 
-    .line 618
+    .line 818
     invoke-virtual {v0, p1}, Ljava/io/DataInputStream;->readFully([B)V
 
-    .line 619
+    .line 819
     new-array p0, p0, [F
 
-    .line 620
+    .line 820
     invoke-static {p1}, Ljava/nio/ByteBuffer;->wrap([B)Ljava/nio/ByteBuffer;
 
     move-result-object p1
@@ -4722,29 +5329,29 @@
 
     move-result-object p1
 
-    .line 621
+    .line 821
     invoke-virtual {p1, p0}, Ljava/nio/FloatBuffer;->get([F)Ljava/nio/FloatBuffer;
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 622
+    .line 822
     nop
 
-    .line 623
+    .line 823
     invoke-virtual {v0}, Ljava/io/DataInputStream;->close()V
 
-    .line 622
+    .line 822
     return-object p0
 
-    .line 623
+    .line 823
     :cond_4
     :goto_2
     invoke-virtual {v0}, Ljava/io/DataInputStream;->close()V
 
-    .line 613
+    .line 813
     return-object v1
 
-    .line 608
+    .line 808
     :catchall_0
     move-exception p0
 
@@ -4767,7 +5374,7 @@
 .method private static readFloatArray(Lorg/json/JSONArray;F)[F
     .locals 5
 
-    .line 682
+    .line 907
     const/4 v0, 0x3
 
     new-array v1, v0, [F
@@ -4784,7 +5391,7 @@
 
     aput p1, v1, v3
 
-    .line 683
+    .line 908
     if-eqz p0, :cond_0
 
     invoke-virtual {p0}, Lorg/json/JSONArray;->length()I
@@ -4793,7 +5400,7 @@
 
     if-lt v3, v0, :cond_0
 
-    .line 684
+    .line 909
     nop
 
     :goto_0
@@ -4813,7 +5420,7 @@
 
     goto :goto_0
 
-    .line 686
+    .line 911
     :cond_0
     return-object v1
 .end method
@@ -4830,29 +5437,29 @@
 
     monitor-enter v0
 
-    .line 369
+    .line 569
     :try_start_0
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 370
+    .line 570
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object p1
 
-    .line 371
+    .line 571
     if-eqz p1, :cond_3
 
     if-nez p2, :cond_0
 
     goto :goto_0
 
-    .line 372
+    .line 572
     :cond_0
     invoke-virtual {p2}, Ljava/lang/String;->trim()Ljava/lang/String;
 
     move-result-object p2
 
-    .line 373
+    .line 573
     invoke-virtual {p2}, Ljava/lang/String;->isEmpty()Z
 
     move-result v1
@@ -4865,7 +5472,7 @@
 
     return-void
 
-    .line 374
+    .line 574
     :cond_1
     :try_start_1
     invoke-virtual {p2}, Ljava/lang/String;->length()I
@@ -4882,26 +5489,26 @@
 
     move-result-object p2
 
-    .line 375
+    .line 575
     :cond_2
     iget-object v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
-    .line 376
+    .line 576
     iput-object p2, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 378
+    .line 578
     :try_start_2
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
     :try_end_2
     .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_0
     .catchall {:try_start_2 .. :try_end_2} :catchall_0
 
-    .line 382
+    .line 582
     nop
 
-    .line 383
+    .line 583
     const/4 p0, 0x1
 
     :try_start_3
@@ -4909,32 +5516,32 @@
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_0
 
-    .line 384
+    .line 584
     monitor-exit v0
 
     return-void
 
-    .line 379
+    .line 579
     :catch_0
     move-exception p0
 
-    .line 380
+    .line 580
     :try_start_4
     iput-object v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
-    .line 381
+    .line 581
     throw p0
     :try_end_4
     .catchall {:try_start_4 .. :try_end_4} :catchall_0
 
-    .line 371
+    .line 571
     :cond_3
     :goto_0
     monitor-exit v0
 
     return-void
 
-    .line 368
+    .line 568
     :catchall_0
     move-exception p0
 
@@ -4944,6 +5551,189 @@
     .catchall {:try_start_5 .. :try_end_5} :catchall_0
 
     throw p0
+.end method
+
+.method public static renderSamplePreviewBitmap(Landroid/content/Context;IFFFF)Landroid/graphics/Bitmap;
+    .locals 11
+
+    .line 1001
+    const/4 v1, 0x0
+
+    if-nez p0, :cond_0
+
+    return-object v1
+
+    .line 1002
+    :cond_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    .line 1003
+    const/4 v0, 0x0
+
+    invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->loadBaseSampleBitmap(Landroid/content/Context;I)Landroid/graphics/Bitmap;
+
+    move-result-object v2
+
+    .line 1004
+    if-nez v2, :cond_1
+
+    return-object v1
+
+    .line 1006
+    :cond_1
+    :try_start_0
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->getWidth()I
+
+    move-result v5
+
+    .line 1007
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->getHeight()I
+
+    move-result v10
+
+    .line 1008
+    mul-int p0, v5, v10
+
+    new-array v4, p0, [I
+
+    .line 1009
+    const/4 v6, 0x0
+
+    const/4 v7, 0x0
+
+    move-object v3, v4
+
+    const/4 v4, 0x0
+
+    move v8, v5
+
+    move v9, v10
+
+    invoke-virtual/range {v2 .. v9}, Landroid/graphics/Bitmap;->getPixels([IIIIIII)V
+    :try_end_0
+    .catch Ljava/lang/RuntimeException; {:try_start_0 .. :try_end_0} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_0 .. :try_end_0} :catch_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_1
+
+    .line 1012
+    move v7, p2
+
+    move v8, p3
+
+    move v9, p4
+
+    move-object v4, v3
+
+    move v6, v10
+
+    move v3, p1
+
+    move/from16 v10, p5
+
+    :try_start_1
+    invoke-static/range {v3 .. v10}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeGradePreviewPixelsPolished(I[IIIFFFF)Z
+
+    move-result p0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    move-object v3, v4
+
+    move v10, v6
+
+    .line 1015
+    goto :goto_0
+
+    .line 1013
+    :catchall_0
+    move-exception v0
+
+    move-object v3, v4
+
+    move v10, v6
+
+    .line 1014
+    :try_start_2
+    invoke-static {p1, v3, p0, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nativeGradePreviewPixels(I[IIF)Z
+
+    move-result p0
+    :try_end_2
+    .catch Ljava/lang/RuntimeException; {:try_start_2 .. :try_end_2} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_2 .. :try_end_2} :catch_0
+    .catchall {:try_start_2 .. :try_end_2} :catchall_1
+
+    .line 1016
+    :goto_0
+    if-nez p0, :cond_2
+
+    .line 1023
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->recycle()V
+
+    .line 1016
+    return-object v1
+
+    .line 1017
+    :cond_2
+    :try_start_3
+    sget-object p0, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
+
+    invoke-static {v5, v10, p0}, Landroid/graphics/Bitmap;->createBitmap(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+
+    move-result-object p0
+
+    .line 1018
+    const/4 v7, 0x0
+
+    const/4 v8, 0x0
+
+    move v6, v5
+
+    const/4 v5, 0x0
+
+    move v9, v6
+
+    move-object v4, v3
+
+    move-object v3, p0
+
+    invoke-virtual/range {v3 .. v10}, Landroid/graphics/Bitmap;->setPixels([IIIIIII)V
+    :try_end_3
+    .catch Ljava/lang/RuntimeException; {:try_start_3 .. :try_end_3} :catch_0
+    .catch Ljava/lang/LinkageError; {:try_start_3 .. :try_end_3} :catch_0
+    .catchall {:try_start_3 .. :try_end_3} :catchall_1
+
+    .line 1019
+    nop
+
+    .line 1023
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->recycle()V
+
+    .line 1019
+    return-object v3
+
+    .line 1023
+    :catchall_1
+    move-exception v0
+
+    move-object p0, v0
+
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->recycle()V
+
+    .line 1024
+    throw p0
+
+    .line 1020
+    :catch_0
+    move-exception v0
+
+    .line 1021
+    nop
+
+    .line 1023
+    invoke-virtual {v2}, Landroid/graphics/Bitmap;->recycle()V
+
+    .line 1021
+    return-object v1
 .end method
 
 .method public static declared-synchronized requestSampleThumbnail(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;Ljava/util/function/Consumer;)V
@@ -4963,7 +5753,7 @@
 
     monitor-enter v0
 
-    .line 799
+    .line 1068
     :try_start_0
     iget v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
@@ -4975,14 +5765,14 @@
 
     move-result-object p0
 
-    .line 800
+    .line 1069
     iget v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     invoke-static {v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v1
 
-    .line 801
+    .line 1070
     if-eqz v1, :cond_2
 
     iget-wide v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
@@ -4995,7 +5785,7 @@
 
     goto :goto_0
 
-    .line 802
+    .line 1071
     :cond_0
     invoke-virtual {p0}, Ljava/io/File;->exists()Z
 
@@ -5007,36 +5797,36 @@
 
     if-eqz p1, :cond_1
 
-    .line 803
+    .line 1072
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
     invoke-static {p1, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 805
+    .line 1074
     :cond_1
     sget-object p1, Lcom/google/android/patch/cameralooks/TomteLutManager;->PREVIEW_EXECUTOR:Ljava/util/concurrent/ExecutorService;
 
-    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda0;
+    new-instance v1, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;
 
-    invoke-direct {v1, p2, p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda0;-><init>(Ljava/util/function/Consumer;Ljava/io/File;)V
+    invoke-direct {v1, p2, p0}, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda1;-><init>(Ljava/util/function/Consumer;Ljava/io/File;)V
 
     invoke-interface {p1, v1}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 806
+    .line 1075
     monitor-exit v0
 
     return-void
 
-    .line 801
+    .line 1070
     :cond_2
     :goto_0
     monitor-exit v0
 
     return-void
 
-    .line 798
+    .line 1067
     :catchall_0
     move-exception p0
 
@@ -5051,7 +5841,7 @@
 .method private static resolveAppContext()Landroid/content/Context;
     .locals 5
 
-    .line 170
+    .line 212
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
     if-eqz v0, :cond_0
@@ -5060,7 +5850,7 @@
 
     return-object v0
 
-    .line 172
+    .line 214
     :cond_0
     const/4 v0, 0x0
 
@@ -5071,7 +5861,7 @@
 
     move-result-object v1
 
-    .line 173
+    .line 215
     const-string v2, "currentApplication"
 
     const/4 v3, 0x0
@@ -5088,12 +5878,12 @@
 
     move-result-object v1
 
-    .line 174
+    .line 216
     instance-of v2, v1, Landroid/content/Context;
 
     if-eqz v2, :cond_1
 
-    .line 175
+    .line 217
     check-cast v1, Landroid/content/Context;
 
     invoke-virtual {v1}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
@@ -5102,26 +5892,26 @@
 
     sput-object v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
-    .line 176
+    .line 218
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
     return-object v0
 
-    .line 178
+    .line 220
     :catchall_0
     move-exception v1
 
     :cond_1
     nop
 
-    .line 179
+    .line 221
     return-object v0
 .end method
 
 .method public static safeLookMapGet(Ljava/util/Map;Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
-    .locals 7
+    .locals 10
     .annotation system Ldalvik/annotation/Signature;
         value = {
             "(",
@@ -5134,44 +5924,44 @@
         }
     .end annotation
 
-    .line 923
+    .line 1192
     const/4 v0, 0x0
 
     if-nez p0, :cond_0
 
-    .line 924
+    .line 1193
     return-object v0
 
-    .line 926
+    .line 1195
     :cond_0
     invoke-interface {p0, p1}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object v1
 
-    .line 927
+    .line 1196
     if-eqz v1, :cond_1
 
-    .line 928
+    .line 1197
     return-object v1
 
-    .line 930
+    .line 1199
     :cond_1
     if-nez p1, :cond_2
 
-    .line 931
+    .line 1200
     invoke-interface {p0, p2}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object p0
 
     return-object p0
 
-    .line 933
+    .line 1202
     :cond_2
     sget-object v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sFallbackLookMaps:Ljava/util/WeakHashMap;
 
     monitor-enter v1
 
-    .line 934
+    .line 1203
     :try_start_0
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sFallbackLookMaps:Ljava/util/WeakHashMap;
 
@@ -5181,157 +5971,301 @@
 
     check-cast v2, Ljava/util/IdentityHashMap;
 
-    .line 935
+    .line 1204
     if-eqz v2, :cond_3
 
-    .line 936
+    .line 1205
     invoke-virtual {v2, p1}, Ljava/util/IdentityHashMap;->get(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object v3
 
-    .line 937
+    .line 1206
     if-eqz v3, :cond_3
 
-    .line 938
+    .line 1207
     monitor-exit v1
 
     return-object v3
 
-    .line 941
+    .line 1210
     :cond_3
     invoke-interface {p0, p2}, Ljava/util/Map;->get(Ljava/lang/Object;)Ljava/lang/Object;
 
     move-result-object p2
 
-    .line 942
+    .line 1211
     if-nez p2, :cond_4
 
-    .line 943
+    .line 1212
     monitor-exit v1
     :try_end_0
-    .catchall {:try_start_0 .. :try_end_0} :catchall_1
+    .catchall {:try_start_0 .. :try_end_0} :catchall_3
 
     return-object v0
 
-    .line 945
+    .line 1214
     :cond_4
     nop
 
-    .line 947
+    .line 1216
     :try_start_1
     invoke-virtual {p2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
 
-    move-result-object v0
+    move-result-object v3
 
-    const-string v3, "c"
+    const-string v4, "c"
 
-    invoke-virtual {v0, v3}, Ljava/lang/Class;->getField(Ljava/lang/String;)Ljava/lang/reflect/Field;
-
-    move-result-object v0
-
-    .line 948
-    invoke-virtual {v0, p2}, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
-
-    move-result-object v0
-
-    .line 949
-    instance-of v3, v0, [F
-
-    const/4 v4, 0x0
-
-    if-eqz v3, :cond_6
-
-    .line 950
-    check-cast v0, [F
-
-    invoke-virtual {v0}, [F->clone()Ljava/lang/Object;
-
-    move-result-object v0
-
-    check-cast v0, [F
-
-    .line 951
-    array-length v3, v0
-
-    const/4 v5, 0x2
-
-    if-ne v3, v5, :cond_5
-
-    .line 952
-    const/high16 v3, 0x3f800000    # 1.0f
-
-    aput v3, v0, v4
-
-    .line 954
-    :cond_5
-    nop
-
-    .line 956
-    :cond_6
-    invoke-virtual {p2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+    invoke-virtual {v3, v4}, Ljava/lang/Class;->getField(Ljava/lang/String;)Ljava/lang/reflect/Field;
 
     move-result-object v3
+
+    .line 1217
+    invoke-virtual {v3, p2}, Ljava/lang/reflect/Field;->get(Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object v3
+
+    .line 1218
+    instance-of v4, v3, [F
 
     const/4 v5, 0x1
 
-    new-array v5, v5, [Ljava/lang/Class;
+    const/4 v6, 0x0
 
-    const-class v6, Ljava/lang/Object;
+    if-eqz v4, :cond_a
 
-    aput-object v6, v5, v4
+    .line 1219
+    check-cast v3, [F
 
-    invoke-virtual {v3, v5}, Ljava/lang/Class;->getConstructor([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;
+    invoke-virtual {v3}, [F->clone()Ljava/lang/Object;
 
     move-result-object v3
 
-    filled-new-array {v0}, [Ljava/lang/Object;
+    check-cast v3, [F
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_2
+
+    .line 1220
+    nop
+
+    .line 1222
+    :try_start_2
+    invoke-virtual {p1}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v4
+
+    const-string v7, "d"
+
+    invoke-virtual {v4, v7}, Ljava/lang/Class;->getField(Ljava/lang/String;)Ljava/lang/reflect/Field;
+
+    move-result-object v4
+
+    invoke-virtual {v4, p1}, Ljava/lang/reflect/Field;->getInt(Ljava/lang/Object;)I
+
+    move-result v4
+
+    .line 1223
+    invoke-static {v4}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
+
+    move-result v7
+
+    if-eqz v7, :cond_5
+
+    .line 1224
+    const-class v7, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v7
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_1
+
+    .line 1225
+    :try_start_3
+    invoke-static {v4}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v0
 
-    invoke-virtual {v3, v0}, Ljava/lang/reflect/Constructor;->newInstance([Ljava/lang/Object;)Ljava/lang/Object;
+    .line 1226
+    monitor-exit v7
 
-    move-result-object p2
-    :try_end_1
-    .catchall {:try_start_1 .. :try_end_1} :catchall_0
-
-    .line 958
     goto :goto_0
 
-    .line 957
     :catchall_0
+    move-exception v4
+
+    monitor-exit v7
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    :try_start_4
+    throw v4
+    :try_end_4
+    .catchall {:try_start_4 .. :try_end_4} :catchall_1
+
+    .line 1228
+    :catchall_1
+    move-exception v4
+
+    :cond_5
+    :goto_0
+    nop
+
+    .line 1229
+    const/4 v4, 0x2
+
+    if-eqz v0, :cond_8
+
+    .line 1230
+    :try_start_5
+    array-length v7, v3
+
+    const/4 v8, 0x3
+
+    if-ne v7, v8, :cond_6
+
+    .line 1231
+    iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    aput v7, v3, v6
+
+    .line 1232
+    iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    aput v7, v3, v5
+
+    .line 1233
+    iget v0, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    aput v0, v3, v4
+
+    goto :goto_1
+
+    .line 1234
+    :cond_6
+    array-length v7, v3
+
+    const/4 v9, 0x4
+
+    if-ne v7, v9, :cond_7
+
+    .line 1235
+    iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    aput v7, v3, v6
+
+    .line 1236
+    iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    aput v7, v3, v5
+
+    .line 1237
+    iget v0, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    aput v0, v3, v4
+
+    .line 1238
+    const/4 v0, 0x0
+
+    aput v0, v3, v8
+
+    goto :goto_1
+
+    .line 1239
+    :cond_7
+    array-length v7, v3
+
+    if-ne v7, v4, :cond_9
+
+    .line 1240
+    iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    aput v4, v3, v6
+
+    .line 1241
+    iget v0, v0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    aput v0, v3, v5
+
+    goto :goto_1
+
+    .line 1243
+    :cond_8
+    array-length v0, v3
+
+    if-ne v0, v4, :cond_9
+
+    .line 1244
+    const/high16 v0, 0x3f800000    # 1.0f
+
+    aput v0, v3, v6
+
+    .line 1246
+    :cond_9
+    :goto_1
+    nop
+
+    .line 1248
+    :cond_a
+    invoke-virtual {p2}, Ljava/lang/Object;->getClass()Ljava/lang/Class;
+
+    move-result-object v0
+
+    new-array v4, v5, [Ljava/lang/Class;
+
+    const-class v5, Ljava/lang/Object;
+
+    aput-object v5, v4, v6
+
+    invoke-virtual {v0, v4}, Ljava/lang/Class;->getConstructor([Ljava/lang/Class;)Ljava/lang/reflect/Constructor;
+
+    move-result-object v0
+
+    filled-new-array {v3}, [Ljava/lang/Object;
+
+    move-result-object v3
+
+    invoke-virtual {v0, v3}, Ljava/lang/reflect/Constructor;->newInstance([Ljava/lang/Object;)Ljava/lang/Object;
+
+    move-result-object p2
+    :try_end_5
+    .catchall {:try_start_5 .. :try_end_5} :catchall_2
+
+    .line 1250
+    goto :goto_2
+
+    .line 1249
+    :catchall_2
     move-exception v0
 
-    .line 959
-    :goto_0
-    if-nez v2, :cond_7
+    .line 1251
+    :goto_2
+    if-nez v2, :cond_b
 
-    .line 960
-    :try_start_2
+    .line 1252
+    :try_start_6
     new-instance v2, Ljava/util/IdentityHashMap;
 
     invoke-direct {v2}, Ljava/util/IdentityHashMap;-><init>()V
 
-    .line 961
+    .line 1253
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sFallbackLookMaps:Ljava/util/WeakHashMap;
 
     invoke-virtual {v0, p0, v2}, Ljava/util/WeakHashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 
-    .line 963
-    :cond_7
+    .line 1255
+    :cond_b
     invoke-virtual {v2, p1, p2}, Ljava/util/IdentityHashMap;->put(Ljava/lang/Object;Ljava/lang/Object;)Ljava/lang/Object;
 
-    .line 964
+    .line 1256
     monitor-exit v1
 
     return-object p2
 
-    .line 965
-    :catchall_1
+    .line 1257
+    :catchall_3
     move-exception p0
 
     monitor-exit v1
-    :try_end_2
-    .catchall {:try_start_2 .. :try_end_2} :catchall_1
+    :try_end_6
+    .catchall {:try_start_6 .. :try_end_6} :catchall_3
 
     throw p0
 .end method
@@ -5344,14 +6278,14 @@
         }
     .end annotation
 
-    .line 655
+    .line 869
     const-string v0, "Could not save custom looks."
 
     new-instance v1, Lorg/json/JSONArray;
 
     invoke-direct {v1}, Lorg/json/JSONArray;-><init>()V
 
-    .line 657
+    .line 871
     :try_start_0
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
@@ -5372,33 +6306,33 @@
 
     check-cast v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
-    .line 658
+    .line 872
     new-instance v4, Lorg/json/JSONObject;
 
     invoke-direct {v4}, Lorg/json/JSONObject;-><init>()V
 
-    .line 659
+    .line 873
     const-string v5, "id"
 
     iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
 
-    .line 660
+    .line 874
     const-string v5, "name"
 
     iget-object v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
     invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 661
+    .line 875
     const-string v5, "size"
 
     iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
 
     invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
 
-    .line 662
+    .line 876
     const-string v5, "intensity"
 
     iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
@@ -5407,21 +6341,21 @@
 
     invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
 
-    .line 663
+    .line 877
     const-string v5, "version"
 
     iget-wide v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
 
     invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;J)Lorg/json/JSONObject;
 
-    .line 664
+    .line 878
     const-string v5, "accent"
 
     iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->accentRgb:I
 
     invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;I)Lorg/json/JSONObject;
 
-    .line 665
+    .line 879
     const-string v5, "domMin"
 
     iget-object v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->domainMin:[F
@@ -5432,30 +6366,129 @@
 
     invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 666
+    .line 880
     const-string v5, "domMax"
 
-    iget-object v3, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->domainMax:[F
+    iget-object v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->domainMax:[F
 
-    invoke-static {v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->toJsonArray([F)Lorg/json/JSONArray;
+    invoke-static {v6}, Lcom/google/android/patch/cameralooks/TomteLutManager;->toJsonArray([F)Lorg/json/JSONArray;
 
-    move-result-object v3
+    move-result-object v6
 
-    invoke-virtual {v4, v5, v3}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
+    invoke-virtual {v4, v5, v6}, Lorg/json/JSONObject;->put(Ljava/lang/String;Ljava/lang/Object;)Lorg/json/JSONObject;
 
-    .line 667
+    .line 881
+    const-string v5, "halation"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 882
+    const-string v5, "fade"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 883
+    const-string v5, "vignette"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 884
+    const-string v5, "contrast"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 885
+    const-string v5, "shadows"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 886
+    const-string v5, "highlights"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 887
+    const-string v5, "vibrance"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 888
+    const-string v5, "tint"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 889
+    const-string v5, "warmth"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 890
+    const-string v5, "sharpness"
+
+    iget v6, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    float-to-double v6, v6
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 891
+    const-string v5, "grain"
+
+    iget v3, v3, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    float-to-double v6, v3
+
+    invoke-virtual {v4, v5, v6, v7}, Lorg/json/JSONObject;->put(Ljava/lang/String;D)Lorg/json/JSONObject;
+
+    .line 892
     invoke-virtual {v1, v4}, Lorg/json/JSONArray;->put(Ljava/lang/Object;)Lorg/json/JSONArray;
     :try_end_0
     .catch Lorg/json/JSONException; {:try_start_0 .. :try_end_0} :catch_0
 
-    .line 668
-    goto :goto_0
+    .line 893
+    goto/16 :goto_0
 
-    .line 671
+    .line 896
     :cond_0
     nop
 
-    .line 672
+    .line 897
     const-string v2, "tomte_user_luts"
 
     const/4 v3, 0x0
@@ -5464,7 +6497,7 @@
 
     move-result-object p0
 
-    .line 673
+    .line 898
     const/4 v2, 0x0
 
     const-string v3, "luts_json"
@@ -5473,7 +6506,7 @@
 
     move-result-object v2
 
-    .line 674
+    .line 899
     invoke-interface {p0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
     move-result-object v4
@@ -5492,10 +6525,10 @@
 
     if-eqz v1, :cond_1
 
-    .line 679
+    .line 904
     return-void
 
-    .line 676
+    .line 901
     :cond_1
     invoke-interface {p0}, Landroid/content/SharedPreferences;->edit()Landroid/content/SharedPreferences$Editor;
 
@@ -5507,23 +6540,272 @@
 
     invoke-interface {p0}, Landroid/content/SharedPreferences$Editor;->apply()V
 
-    .line 677
+    .line 902
     new-instance p0, Ljava/io/IOException;
 
     invoke-direct {p0, v0}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
 
     throw p0
 
-    .line 669
+    .line 894
     :catch_0
     move-exception p0
 
-    .line 670
+    .line 895
     new-instance v1, Ljava/io/IOException;
 
     invoke-direct {v1, v0, p0}, Ljava/io/IOException;-><init>(Ljava/lang/String;Ljava/lang/Throwable;)V
 
     throw v1
+.end method
+
+.method public static declared-synchronized savePresetSlidersAsync(IFFFFFFFF)V
+    .locals 2
+
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 517
+    :try_start_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->isUserLutId(I)Z
+
+    move-result v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    if-nez v1, :cond_0
+
+    monitor-exit v0
+
+    return-void
+
+    .line 518
+    :cond_0
+    :try_start_1
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureBootstrapped()V
+
+    .line 519
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move-result-object p0
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    .line 520
+    if-nez p0, :cond_1
+
+    monitor-exit v0
+
+    return-void
+
+    .line 521
+    :cond_1
+    :try_start_2
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    invoke-static {p1, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p1
+
+    .line 522
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    invoke-static {p2, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p2
+
+    .line 523
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    invoke-static {p3, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p3
+
+    .line 524
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    invoke-static {p4, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p4
+
+    .line 525
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    invoke-static {p5, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p5
+
+    .line 526
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    invoke-static {p6, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampSignedOr(FF)F
+
+    move-result p6
+
+    .line 527
+    invoke-static {p7}, Ljava/lang/Float;->isNaN(F)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_2
+
+    iget p7, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    goto :goto_0
+
+    :cond_2
+    const/high16 v1, 0x40000000    # 2.0f
+
+    invoke-static {v1, p7}, Ljava/lang/Math;->min(FF)F
+
+    move-result p7
+
+    const/4 v1, 0x0
+
+    invoke-static {v1, p7}, Ljava/lang/Math;->max(FF)F
+
+    move-result p7
+
+    .line 528
+    :goto_0
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    invoke-static {p8, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result p8
+
+    .line 529
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    cmpl-float v1, p1, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    cmpl-float v1, p2, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    cmpl-float v1, p3, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    cmpl-float v1, p4, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    cmpl-float v1, p5, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    cmpl-float v1, p6, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    cmpl-float v1, p7, v1
+
+    if-nez v1, :cond_3
+
+    iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    cmpl-float v1, p8, v1
+
+    if-nez v1, :cond_3
+
+    .line 532
+    monitor-exit v0
+
+    return-void
+
+    .line 534
+    :cond_3
+    :try_start_3
+    iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->contrast:F
+
+    .line 535
+    iput p2, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->shadows:F
+
+    .line 536
+    iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->highlights:F
+
+    .line 537
+    iput p4, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vibrance:F
+
+    .line 538
+    iput p5, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->tint:F
+
+    .line 539
+    iput p6, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->warmth:F
+
+    .line 540
+    iput p7, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->sharpness:F
+
+    .line 541
+    iput p8, p0, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->grain:F
+
+    .line 543
+    sget p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSliderSaveGen:I
+
+    add-int/lit8 p0, p0, 0x1
+
+    sput p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSliderSaveGen:I
+
+    .line 544
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->resolveAppContext()Landroid/content/Context;
+
+    move-result-object p1
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    .line 545
+    if-nez p1, :cond_4
+
+    monitor-exit v0
+
+    return-void
+
+    .line 546
+    :cond_4
+    :try_start_4
+    sget-object p2, Lcom/google/android/patch/cameralooks/TomteLutManager;->SLIDER_SAVE_EXECUTOR:Ljava/util/concurrent/ExecutorService;
+
+    new-instance p3, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda0;
+
+    invoke-direct {p3, p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager$$ExternalSyntheticLambda0;-><init>(ILandroid/content/Context;)V
+
+    invoke-interface {p2, p3}, Ljava/util/concurrent/ExecutorService;->execute(Ljava/lang/Runnable;)V
+    :try_end_4
+    .catchall {:try_start_4 .. :try_end_4} :catchall_0
+
+    .line 558
+    monitor-exit v0
+
+    return-void
+
+    .line 516
+    :catchall_0
+    move-exception p0
+
+    :try_start_5
+    monitor-exit v0
+    :try_end_5
+    .catchall {:try_start_5 .. :try_end_5} :catchall_0
+
+    throw p0
 .end method
 
 .method public static declared-synchronized setIntensityStep(Landroid/content/Context;IFZ)V
@@ -5538,7 +6820,7 @@
 
     monitor-enter v0
 
-    .line 318
+    .line 362
     if-eqz p0, :cond_0
 
     goto :goto_0
@@ -5549,19 +6831,19 @@
 
     move-result-object p0
 
-    .line 319
+    .line 363
     :goto_0
     if-eqz p0, :cond_1
 
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 320
+    .line 364
     :cond_1
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v1
 
-    .line 321
+    .line 365
     if-eqz v1, :cond_6
 
     invoke-static {p2}, Ljava/lang/Float;->isNaN(F)Z
@@ -5572,7 +6854,7 @@
 
     goto :goto_3
 
-    .line 322
+    .line 366
     :cond_2
     invoke-static {p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampIntensityStep(F)I
 
@@ -5584,7 +6866,7 @@
 
     div-float/2addr p2, v2
 
-    .line 323
+    .line 367
     if-eqz p3, :cond_5
 
     iget p3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
@@ -5597,11 +6879,11 @@
 
     goto :goto_2
 
-    .line 328
+    .line 372
     :cond_3
     if-eqz p0, :cond_4
 
-    .line 329
+    .line 373
     const/4 p3, 0x1
 
     :try_start_1
@@ -5610,21 +6892,21 @@
     .catch Ljava/io/IOException; {:try_start_1 .. :try_end_1} :catch_0
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 333
+    .line 377
     nop
 
-    .line 334
+    .line 378
     monitor-exit v0
 
     return-void
 
-    .line 330
+    .line 374
     :catch_0
     move-exception p0
 
     goto :goto_1
 
-    .line 328
+    .line 372
     :cond_4
     :try_start_2
     new-instance p0, Ljava/io/IOException;
@@ -5638,36 +6920,36 @@
     .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_0
     .catchall {:try_start_2 .. :try_end_2} :catchall_0
 
-    .line 331
+    .line 375
     :goto_1
     :try_start_3
     iget p1, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
 
     invoke-static {v1, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLiveIntensityLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
 
-    .line 332
+    .line 376
     throw p0
 
-    .line 324
+    .line 368
     :cond_5
     :goto_2
     invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLiveIntensityLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_0
 
-    .line 325
+    .line 369
     monitor-exit v0
 
     return-void
 
-    .line 321
+    .line 365
     :cond_6
     :goto_3
     monitor-exit v0
 
     return-void
 
-    .line 317
+    .line 361
     :catchall_0
     move-exception p0
 
@@ -5679,29 +6961,296 @@
     throw p0
 .end method
 
+.method public static declared-synchronized setPolishStep(Landroid/content/Context;IIFZ)V
+    .locals 6
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/io/IOException;
+        }
+    .end annotation
+
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 397
+    if-eqz p0, :cond_0
+
+    goto :goto_0
+
+    :cond_0
+    :try_start_0
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->resolveAppContext()Landroid/content/Context;
+
+    move-result-object p0
+
+    .line 398
+    :goto_0
+    if-eqz p0, :cond_1
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    .line 399
+    :cond_1
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move-result-object v1
+
+    .line 400
+    if-eqz v1, :cond_e
+
+    invoke-static {p3}, Ljava/lang/Float;->isNaN(F)Z
+
+    move-result v2
+
+    if-eqz v2, :cond_2
+
+    goto/16 :goto_7
+
+    .line 401
+    :cond_2
+    invoke-static {p3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clampIntensityStep(F)I
+
+    move-result p3
+
+    int-to-float p3, p3
+
+    const/high16 v2, 0x41200000    # 10.0f
+
+    div-float/2addr p3, v2
+
+    .line 402
+    const/4 v2, 0x1
+
+    if-nez p2, :cond_3
+
+    iget v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    goto :goto_1
+
+    :cond_3
+    if-ne p2, v2, :cond_4
+
+    iget v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    goto :goto_1
+
+    :cond_4
+    iget v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 403
+    :goto_1
+    if-nez p2, :cond_5
+
+    invoke-static {v1, p3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    goto :goto_2
+
+    .line 404
+    :cond_5
+    if-ne p2, v2, :cond_6
+
+    invoke-static {v1, p3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    goto :goto_2
+
+    .line 405
+    :cond_6
+    invoke-static {v1, p3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 406
+    :goto_2
+    invoke-static {v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLivePolishLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 407
+    if-eqz p4, :cond_d
+
+    cmpl-float p4, p3, v3
+
+    if-nez p4, :cond_7
+
+    goto :goto_6
+
+    .line 409
+    :cond_7
+    iget-wide v4, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+
+    .line 410
+    if-nez p2, :cond_8
+
+    iput p3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    goto :goto_3
+
+    .line 411
+    :cond_8
+    if-ne p2, v2, :cond_9
+
+    iput p3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    goto :goto_3
+
+    .line 412
+    :cond_9
+    iput p3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 413
+    :goto_3
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nextPreviewVersionLocked()J
+
+    move-result-wide p3
+
+    iput-wide p3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 415
+    if-eqz p0, :cond_a
+
+    .line 416
+    :try_start_1
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
+    :try_end_1
+    .catch Ljava/io/IOException; {:try_start_1 .. :try_end_1} :catch_0
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    .line 431
+    nop
+
+    .line 432
+    :try_start_2
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->deletePreviewsForId(Landroid/content/Context;I)V
+
+    .line 433
+    invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object p0
+
+    invoke-static {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 434
+    sput-boolean v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
+    :try_end_2
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    .line 435
+    monitor-exit v0
+
+    return-void
+
+    .line 417
+    :catch_0
+    move-exception p0
+
+    goto :goto_4
+
+    .line 415
+    :cond_a
+    :try_start_3
+    new-instance p0, Ljava/io/IOException;
+
+    const-string p1, "Could not save look settings."
+
+    invoke-direct {p0, p1}, Ljava/io/IOException;-><init>(Ljava/lang/String;)V
+
+    throw p0
+    :try_end_3
+    .catch Ljava/io/IOException; {:try_start_3 .. :try_end_3} :catch_0
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    .line 418
+    :goto_4
+    if-eqz p2, :cond_c
+
+    .line 421
+    if-ne p2, v2, :cond_b
+
+    .line 422
+    :try_start_4
+    iput v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    .line 423
+    invoke-static {v1, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    goto :goto_5
+
+    .line 425
+    :cond_b
+    iput v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 426
+    invoke-static {v1, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    goto :goto_5
+
+    .line 419
+    :cond_c
+    iput v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    .line 420
+    invoke-static {v1, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 428
+    :goto_5
+    iput-wide v4, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+
+    .line 429
+    invoke-static {v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLivePolishLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 430
+    throw p0
+    :try_end_4
+    .catchall {:try_start_4 .. :try_end_4} :catchall_0
+
+    .line 407
+    :cond_d
+    :goto_6
+    monitor-exit v0
+
+    return-void
+
+    .line 400
+    :cond_e
+    :goto_7
+    monitor-exit v0
+
+    return-void
+
+    .line 396
+    :catchall_0
+    move-exception p0
+
+    :try_start_5
+    monitor-exit v0
+    :try_end_5
+    .catchall {:try_start_5 .. :try_end_5} :catchall_0
+
+    throw p0
+.end method
+
 .method private static syncAllToNativeLocked(Landroid/content/Context;)V
     .locals 5
 
-    .line 700
+    .line 925
     sget-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
     if-eqz v0, :cond_0
 
     return-void
 
-    .line 701
+    .line 926
     :cond_0
     const/4 v0, 0x1
 
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
-    .line 704
+    .line 929
     :try_start_0
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->ensureNativeLoaded()V
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 705
+    .line 930
     :goto_0
     goto :goto_1
 
@@ -5710,7 +7259,7 @@
 
     goto :goto_0
 
-    .line 706
+    .line 931
     :goto_1
     const/4 v1, 0x0
 
@@ -5723,22 +7272,22 @@
 
     if-eqz v2, :cond_1
 
-    .line 707
+    .line 932
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sNativeSynced:Z
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_2
 
-    .line 723
+    .line 948
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
-    .line 708
+    .line 933
     return-void
 
-    .line 710
+    .line 935
     :cond_1
     nop
 
-    .line 711
+    .line 936
     :try_start_2
     sget-object v2, Lcom/google/android/patch/cameralooks/TomteLutManager;->sEntries:Ljava/util/List;
 
@@ -5761,13 +7310,13 @@
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_2
 
-    .line 713
+    .line 938
     :try_start_3
     invoke-static {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->readBinaryLut(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)[F
 
     move-result-object v4
 
-    .line 714
+    .line 939
     if-eqz v4, :cond_2
 
     invoke-static {v3, v4}, Lcom/google/android/patch/cameralooks/TomteLutManager;->pushSlotToNativeSafe(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;[F)Z
@@ -5778,54 +7327,54 @@
 
     if-nez v3, :cond_2
 
-    .line 715
+    .line 940
     move v0, v1
 
-    .line 719
+    .line 944
     :cond_2
     goto :goto_3
 
-    .line 717
+    .line 942
     :catchall_1
     move-exception v0
 
-    .line 718
+    .line 943
     move v0, v1
 
-    .line 720
+    .line 945
     :goto_3
     goto :goto_2
 
-    .line 721
+    .line 946
     :cond_3
     :try_start_4
     sput-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sNativeSynced:Z
     :try_end_4
     .catchall {:try_start_4 .. :try_end_4} :catchall_2
 
-    .line 723
+    .line 948
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
-    .line 724
+    .line 949
     nop
 
-    .line 725
+    .line 950
     return-void
 
-    .line 723
+    .line 948
     :catchall_2
     move-exception p0
 
     sput-boolean v1, Lcom/google/android/patch/cameralooks/TomteLutManager;->sSyncingNative:Z
 
-    .line 724
+    .line 949
     throw p0
 .end method
 
 .method public static syncIfContextAvailable()V
     .locals 1
 
-    .line 162
+    .line 204
     sget-boolean v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sNativeSynced:Z
 
     if-nez v0, :cond_2
@@ -5836,21 +7385,21 @@
 
     goto :goto_0
 
-    .line 163
+    .line 205
     :cond_0
     sget-object v0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sAppContext:Landroid/content/Context;
 
-    .line 164
+    .line 206
     if-eqz v0, :cond_1
 
-    .line 165
+    .line 207
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 167
+    .line 209
     :cond_1
     return-void
 
-    .line 162
+    .line 204
     :cond_2
     :goto_0
     return-void
@@ -5859,12 +7408,12 @@
 .method private static toJsonArray([F)Lorg/json/JSONArray;
     .locals 5
 
-    .line 690
+    .line 915
     new-instance v0, Lorg/json/JSONArray;
 
     invoke-direct {v0}, Lorg/json/JSONArray;-><init>()V
 
-    .line 691
+    .line 916
     array-length v1, p0
 
     const/4 v2, 0x0
@@ -5874,7 +7423,7 @@
 
     aget v3, p0, v2
 
-    .line 693
+    .line 918
     float-to-double v3, v3
 
     :try_start_0
@@ -5882,7 +7431,7 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 694
+    .line 919
     :goto_1
     goto :goto_2
 
@@ -5891,13 +7440,13 @@
 
     goto :goto_1
 
-    .line 691
+    .line 916
     :goto_2
     add-int/lit8 v2, v2, 0x1
 
     goto :goto_0
 
-    .line 696
+    .line 921
     :cond_0
     return-object v0
 .end method
@@ -5905,10 +7454,10 @@
 .method private static tryFetchBytes(Ljava/lang/String;)[B
     .locals 6
 
-    .line 840
+    .line 1109
     nop
 
-    .line 842
+    .line 1111
     const/4 v0, 0x0
 
     :try_start_0
@@ -5916,7 +7465,7 @@
 
     invoke-direct {v1, p0}, Ljava/net/URL;-><init>(Ljava/lang/String;)V
 
-    .line 843
+    .line 1112
     invoke-virtual {v1}, Ljava/net/URL;->openConnection()Ljava/net/URLConnection;
 
     move-result-object p0
@@ -5925,23 +7474,23 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_5
 
-    .line 844
+    .line 1113
     const/16 v1, 0x9c4
 
     :try_start_1
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setConnectTimeout(I)V
 
-    .line 845
+    .line 1114
     const/16 v1, 0xdac
 
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setReadTimeout(I)V
 
-    .line 846
+    .line 1115
     const/4 v1, 0x1
 
     invoke-virtual {p0, v1}, Ljava/net/HttpURLConnection;->setInstanceFollowRedirects(Z)V
 
-    .line 847
+    .line 1116
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->getResponseCode()I
 
     move-result v1
@@ -5950,14 +7499,14 @@
 
     if-ne v1, v2, :cond_4
 
-    .line 848
+    .line 1117
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->getInputStream()Ljava/io/InputStream;
 
     move-result-object v1
     :try_end_1
     .catchall {:try_start_1 .. :try_end_1} :catchall_4
 
-    .line 849
+    .line 1118
     :try_start_2
     new-instance v2, Ljava/io/ByteArrayOutputStream;
 
@@ -5965,13 +7514,13 @@
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_2
 
-    .line 850
+    .line 1119
     const/16 v3, 0x2000
 
     :try_start_3
     new-array v3, v3, [B
 
-    .line 852
+    .line 1121
     :goto_0
     invoke-virtual {v1, v3}, Ljava/io/InputStream;->read([B)I
 
@@ -5985,7 +7534,7 @@
 
     goto :goto_0
 
-    .line 853
+    .line 1122
     :cond_0
     invoke-virtual {v2}, Ljava/io/ByteArrayOutputStream;->toByteArray()[B
 
@@ -5993,7 +7542,7 @@
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_0
 
-    .line 854
+    .line 1123
     :try_start_4
     invoke-virtual {v2}, Ljava/io/ByteArrayOutputStream;->close()V
     :try_end_4
@@ -6006,17 +7555,17 @@
     :try_end_5
     .catchall {:try_start_5 .. :try_end_5} :catchall_4
 
-    .line 858
+    .line 1127
     :cond_1
     if-eqz p0, :cond_2
 
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->disconnect()V
 
-    .line 853
+    .line 1122
     :cond_2
     return-object v3
 
-    .line 848
+    .line 1117
     :catchall_0
     move-exception v3
 
@@ -6062,13 +7611,13 @@
     :try_end_9
     .catchall {:try_start_9 .. :try_end_9} :catchall_4
 
-    .line 858
+    .line 1127
     :cond_4
     if-eqz p0, :cond_5
 
     goto :goto_4
 
-    .line 856
+    .line 1125
     :catchall_4
     move-exception v1
 
@@ -6079,14 +7628,14 @@
 
     move-object p0, v0
 
-    .line 858
+    .line 1127
     :goto_3
     if-eqz p0, :cond_5
 
     :goto_4
     invoke-virtual {p0}, Ljava/net/HttpURLConnection;->disconnect()V
 
-    .line 860
+    .line 1129
     :cond_5
     return-object v0
 .end method
@@ -6103,16 +7652,16 @@
 
     monitor-enter v0
 
-    .line 345
+    .line 439
     :try_start_0
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
 
-    .line 346
+    .line 440
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     move-result-object v1
 
-    .line 347
+    .line 441
     if-eqz v1, :cond_3
 
     invoke-static {p2}, Ljava/lang/Float;->isNaN(F)Z
@@ -6123,7 +7672,7 @@
 
     goto :goto_0
 
-    .line 348
+    .line 442
     :cond_0
     const/high16 v2, 0x3f800000    # 1.0f
 
@@ -6137,16 +7686,16 @@
 
     move-result p2
 
-    .line 349
+    .line 443
     iget v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
 
-    .line 350
+    .line 444
     iget-wide v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
 
-    .line 351
+    .line 445
     iput p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
 
-    .line 352
+    .line 446
     if-eqz p3, :cond_1
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nextPreviewVersionLocked()J
@@ -6157,7 +7706,7 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 354
+    .line 448
     :cond_1
     :try_start_1
     invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
@@ -6165,67 +7714,238 @@
     .catch Ljava/io/IOException; {:try_start_1 .. :try_end_1} :catch_0
     .catchall {:try_start_1 .. :try_end_1} :catchall_0
 
-    .line 359
+    .line 453
     nop
 
-    .line 360
+    .line 454
     :try_start_2
     invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLiveIntensityLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
 
-    .line 361
+    .line 455
     if-eqz p3, :cond_2
 
-    .line 362
+    .line 456
     invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->deletePreviewsForId(Landroid/content/Context;I)V
 
-    .line 363
+    .line 457
     invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
 
     move-result-object p0
 
     invoke-static {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
 
-    .line 364
+    .line 458
     const/4 p0, 0x1
 
     sput-boolean p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
     :try_end_2
     .catchall {:try_start_2 .. :try_end_2} :catchall_0
 
-    .line 366
+    .line 460
     :cond_2
     monitor-exit v0
 
     return-void
 
-    .line 355
+    .line 449
     :catch_0
     move-exception p0
 
-    .line 356
+    .line 450
     :try_start_3
     iput v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
 
-    .line 357
+    .line 451
     iput-wide v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
 
-    .line 358
+    .line 452
     throw p0
     :try_end_3
     .catchall {:try_start_3 .. :try_end_3} :catchall_0
 
-    .line 347
+    .line 441
     :cond_3
     :goto_0
     monitor-exit v0
 
     return-void
 
-    .line 344
+    .line 438
     :catchall_0
     move-exception p0
 
     :try_start_4
+    monitor-exit v0
+    :try_end_4
+    .catchall {:try_start_4 .. :try_end_4} :catchall_0
+
+    throw p0
+.end method
+
+.method public static declared-synchronized updatePresetPolish(Landroid/content/Context;IFFFF)V
+    .locals 8
+    .annotation system Ldalvik/annotation/Throws;
+        value = {
+            Ljava/io/IOException;
+        }
+    .end annotation
+
+    const-class v0, Lcom/google/android/patch/cameralooks/TomteLutManager;
+
+    monitor-enter v0
+
+    .line 465
+    :try_start_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->ensureInitialized(Landroid/content/Context;)V
+
+    .line 466
+    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->findEntryLocked(I)Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+
+    move-result-object v1
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catchall_0
+
+    .line 467
+    if-nez v1, :cond_0
+
+    monitor-exit v0
+
+    return-void
+
+    .line 468
+    :cond_0
+    :try_start_1
+    iget v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
+
+    iget v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    iget v4, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    iget v5, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 469
+    iget-wide v6, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+
+    .line 471
+    invoke-static {p2, v2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result p2
+
+    iput p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
+
+    .line 472
+    invoke-static {p3, v3}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result p2
+
+    iput p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    .line 473
+    invoke-static {p4, v4}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result p2
+
+    iput p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    .line 474
+    invoke-static {p5, v5}, Lcom/google/android/patch/cameralooks/TomteLutManager;->clamp01Or(FF)F
+
+    move-result p2
+
+    iput p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 475
+    iget p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveHalation(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 476
+    iget p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveFade(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 477
+    iget p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->-$$Nest$fputliveVignette(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 478
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteLutManager;->nextPreviewVersionLocked()J
+
+    move-result-wide p2
+
+    iput-wide p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+    :try_end_1
+    .catchall {:try_start_1 .. :try_end_1} :catchall_0
+
+    .line 480
+    :try_start_2
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->saveMetadataLocked(Landroid/content/Context;)V
+    :try_end_2
+    .catch Ljava/io/IOException; {:try_start_2 .. :try_end_2} :catch_0
+    .catchall {:try_start_2 .. :try_end_2} :catchall_0
+
+    .line 488
+    nop
+
+    .line 489
+    :try_start_3
+    iget p2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
+
+    invoke-static {v1, p2}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLiveIntensityLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;F)V
+
+    .line 490
+    invoke-static {v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->applyLivePolishLocked(Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 491
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->deletePreviewsForId(Landroid/content/Context;I)V
+
+    .line 492
+    invoke-virtual {p0}, Landroid/content/Context;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object p0
+
+    invoke-static {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutManager;->enqueuePreviewsLocked(Landroid/content/Context;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+
+    .line 493
+    const/4 p0, 0x1
+
+    sput-boolean p0, Lcom/google/android/patch/cameralooks/TomteLutManager;->sDirtyForUi:Z
+    :try_end_3
+    .catchall {:try_start_3 .. :try_end_3} :catchall_0
+
+    .line 494
+    monitor-exit v0
+
+    return-void
+
+    .line 481
+    :catch_0
+    move-exception p0
+
+    .line 482
+    :try_start_4
+    iput v2, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->intensity:F
+
+    .line 483
+    iput v3, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->halation:F
+
+    .line 484
+    iput v4, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->fade:F
+
+    .line 485
+    iput v5, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->vignette:F
+
+    .line 486
+    iput-wide v6, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->version:J
+
+    .line 487
+    throw p0
+
+    .line 464
+    :catchall_0
+    move-exception p0
+
     monitor-exit v0
     :try_end_4
     .catchall {:try_start_4 .. :try_end_4} :catchall_0
@@ -6241,14 +7961,14 @@
         }
     .end annotation
 
-    .line 590
+    .line 790
     iget v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->id:I
 
     invoke-static {p0, v0}, Lcom/google/android/patch/cameralooks/TomteLutManager;->binFile(Landroid/content/Context;I)Ljava/io/File;
 
     move-result-object p0
 
-    .line 591
+    .line 791
     iget v0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
 
     iget v1, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
@@ -6263,7 +7983,7 @@
 
     mul-int/2addr v0, v1
 
-    .line 592
+    .line 792
     mul-int/lit8 v2, v0, 0x4
 
     invoke-static {v2}, Ljava/nio/ByteBuffer;->allocate(I)Ljava/nio/ByteBuffer;
@@ -6276,7 +7996,7 @@
 
     move-result-object v2
 
-    .line 593
+    .line 793
     invoke-virtual {v2}, Ljava/nio/ByteBuffer;->asFloatBuffer()Ljava/nio/FloatBuffer;
 
     move-result-object v3
@@ -6285,7 +8005,7 @@
 
     invoke-virtual {v3, p2, v4, v0}, Ljava/nio/FloatBuffer;->put([FII)Ljava/nio/FloatBuffer;
 
-    .line 594
+    .line 794
     new-instance p2, Ljava/io/DataOutputStream;
 
     new-instance v0, Ljava/io/BufferedOutputStream;
@@ -6300,23 +8020,23 @@
 
     invoke-direct {p2, v0}, Ljava/io/DataOutputStream;-><init>(Ljava/io/OutputStream;)V
 
-    .line 596
+    .line 796
     const p0, 0x544c5533
 
     :try_start_0
     invoke-virtual {p2, p0}, Ljava/io/DataOutputStream;->writeInt(I)V
 
-    .line 597
+    .line 797
     const/4 p0, 0x1
 
     invoke-virtual {p2, p0}, Ljava/io/DataOutputStream;->writeInt(I)V
 
-    .line 598
+    .line 798
     iget p0, p1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->size:I
 
     invoke-virtual {p2, p0}, Ljava/io/DataOutputStream;->writeInt(I)V
 
-    .line 599
+    .line 799
     move p0, v4
 
     :goto_0
@@ -6332,7 +8052,7 @@
 
     goto :goto_0
 
-    .line 600
+    .line 800
     :cond_0
     nop
 
@@ -6349,7 +8069,7 @@
 
     goto :goto_1
 
-    .line 601
+    .line 801
     :cond_1
     invoke-virtual {v2}, Ljava/nio/ByteBuffer;->array()[B
 
@@ -6359,13 +8079,13 @@
     :try_end_0
     .catchall {:try_start_0 .. :try_end_0} :catchall_0
 
-    .line 602
+    .line 802
     invoke-virtual {p2}, Ljava/io/DataOutputStream;->close()V
 
-    .line 603
+    .line 803
     return-void
 
-    .line 594
+    .line 794
     :catchall_0
     move-exception p0
 
