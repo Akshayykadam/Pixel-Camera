@@ -197,7 +197,9 @@ def patch_settings(decoded, stock_version, patch_version):
     notify = f"    invoke-virtual {{p0}}, {PREF}->d()V"
     replace_once(
         list_preference, notify,
-        notify + "\n\n    if-eqz v2, :cond_1\n\n"
+        notify + "\n\n"
+        f"    invoke-static {{p0, p1}}, {PHOTO_VIEWER}->syncSummary({PREF}{STRING})V\n\n"
+        "    if-eqz v2, :cond_1\n\n"
         f"    invoke-static {{p0}}, {SETTINGS}->restartForTuning({PREF})V",
         setter,
     )

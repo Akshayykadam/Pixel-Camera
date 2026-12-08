@@ -154,6 +154,30 @@ def patch_manifest_for_package(manifest_path, target_package):
             <action android:name="android.intent.action.VIEW"/>
             <data android:scheme="content" android:mimeType="image/*"/>
         </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="android.provider.action.REVIEW"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="android.provider.action.REVIEW_SECURE"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="com.android.camera.action.REVIEW"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="com.google.android.apps.photos.mars.api.ACTION_REVIEW"/>
+            <data android:mimeType="image/*"/>
+        </intent>
+        <intent>
+            <action android:name="com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE"/>
+            <data android:mimeType="image/*"/>
+        </intent>
 """, 1)
     content = content.replace(f'package="{STOCK_PACKAGE}"', f'package="{target_package}"')
     content = content.replace(
