@@ -24,6 +24,7 @@ ICONS = {
     "camera": 0x7F08033C,
     "photo_viewer": 0x7F08033D,  # gs_photo_library_vd_24
     "raw": 0x7F080340,
+    "colors": 0x7F0802D5,
     "texture": 0x7F080368,
     "time": 0x7F080378,
     "stabilization": 0x7F080382,
@@ -422,6 +423,8 @@ def patch_settings(decoded, stock_version, patch_version):
     invoke-static {{v0, v1}}, {SETTINGS}->migrateBoolPref(Landroid/content/SharedPreferences;{STRING})V
     const-string v1, "pref_camera_timestamp_time_key"
     invoke-static {{v0, v1}}, {SETTINGS}->migrateBoolPref(Landroid/content/SharedPreferences;{STRING})V
+    const-string v1, "pref_camera_timestamp_look_key"
+    invoke-static {{v0, v1}}, {SETTINGS}->migrateBoolPref(Landroid/content/SharedPreferences;{STRING})V
     :done
     return-void
 .end method
@@ -608,11 +611,12 @@ def patch_settings(decoded, stock_version, patch_version):
         "pref_camera_timestamp_enabled_key", "Photo timestamp", "Stamp saved photos with the details you choose",
         "camera", False,
     )
-    prefs += "    move-object v7, v1\n    const/4 v8, 0x3\n    new-array v8, v8, [Landroidx/preference/Preference;\n\n"
+    prefs += "    move-object v7, v1\n    const/4 v8, 0x4\n    new-array v8, v8, [Landroidx/preference/Preference;\n\n"
     for index, (key, title, icon, default) in enumerate((
         ("model", "Phone model", "model", True),
         ("date", "Date", "date", True),
         ("time", "Time", "time", False),
+        ("look", "Look name", "colors", False),
     )):
         prefs += add_switch(f"pref_camera_timestamp_{key}_key", title, "", icon, default)
         prefs += f"    const/4 v2, {index}\n    aput-object v1, v8, v2\n\n"
@@ -621,6 +625,9 @@ def patch_settings(decoded, stock_version, patch_version):
     invoke-virtual {{v7, v1}}, {PREF}->K(Lgdx;)V
     iget-boolean v2, v7, Landroidx/preference/TwoStatePreference;->a:Z
     invoke-virtual {{v1, v2}}, {LISTENER}->show(Z)V
+
+"""
+    prefs += f"""
 
     const-string v2, "pref_category_help_and_feedback"
     invoke-virtual {{p0, v2}}, {GROUP}->l({TEXT}){PREF}

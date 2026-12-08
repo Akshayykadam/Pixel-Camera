@@ -142,6 +142,7 @@ def patch_resources(res_dir):
     yml = res_dir / "apktool.yml"
     if yml.exists():
         yml_text = yml.read_text(encoding="utf-8")
+        yml_text = re.sub(r"minSdkVersion:\s*\d+", "minSdkVersion: 30", yml_text)
         yml_text = re.sub(r"targetSdkVersion:\s*\d+", "targetSdkVersion: 35", yml_text)
         yml.write_text(yml_text, encoding="utf-8")
 
@@ -310,14 +311,14 @@ def build_signed_eng_apk(args, stock_merged, res_eng_apk, dex_dir, output_apk, l
                 for name, payload in replacements.items():
                     new_info = ZipInfo(name)
                     comp_type = res_compress.get(name, ZIP_DEFLATED)
-                    if name == "resources.arsc" or name.endswith(".dex"):
+                    if name == "resources.arsc" or name.endswith((".dex", ".so")):
                         comp_type = ZIP_STORED
                     new_info.compress_type = comp_type
-                    dst.writestr(new_info, payload)
+                    dst.writestr(new_info, payload, compress_type=comp_type)
         finally:
             _zipfile.ZIP64_LIMIT = prev_limit
 
-        subprocess.run([find_sdk_tool("zipalign"), "-f", "-p", "4", str(unaligned), str(aligned)], check=True)
+        subprocess.run([find_sdk_tool("zipalign"), "-f", "-P", "16", "4", str(unaligned), str(aligned)], check=True)
         unaligned.unlink(missing_ok=True)
         if output_apk.exists():
             output_apk.unlink()

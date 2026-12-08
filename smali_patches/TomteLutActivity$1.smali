@@ -30,7 +30,7 @@
         }
     .end annotation
 
-    .line 124
+    .line 129
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;->val$ctx:Landroid/content/Context;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
@@ -43,11 +43,11 @@
 .method public onClick(Landroid/view/View;)V
     .locals 0
 
-    .line 127
+    .line 132
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$1;->val$ctx:Landroid/content/Context;
 
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->launch(Landroid/content/Context;)V
 
-    .line 128
+    .line 133
     return-void
 .end method

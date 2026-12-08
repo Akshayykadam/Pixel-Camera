@@ -1,4 +1,4 @@
-.class Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;
+.class Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;
 .super Ljava/lang/Object;
 .source "TomteLutActivity.java"
 
@@ -8,7 +8,7 @@
 
 # annotations
 .annotation system Ldalvik/annotation/EnclosingMethod;
-    value = Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->run()V
+    value = Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->run()V
 .end annotation
 
 .annotation system Ldalvik/annotation/InnerClass;
@@ -18,13 +18,13 @@
 
 
 # instance fields
-.field final synthetic this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+.field final synthetic this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
 .field final synthetic val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
 
 # direct methods
-.method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity$4;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
+.method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity$5;Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;)V
     .locals 0
     .annotation system Ldalvik/annotation/Signature;
         value = {
@@ -32,10 +32,10 @@
         }
     .end annotation
 
-    .line 418
-    iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    .line 459
+    iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     invoke-direct {p0}, Ljava/lang/Object;-><init>()V
 
@@ -47,10 +47,10 @@
 .method public run()V
     .locals 4
 
-    .line 421
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    .line 462
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->isFinishing()Z
 
@@ -58,9 +58,9 @@
 
     if-nez v0, :cond_1
 
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->isDestroyed()Z
 
@@ -70,11 +70,11 @@
 
     goto :goto_0
 
-    .line 422
+    .line 463
     :cond_0
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$fgetmAddButton(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/view/View;
 
@@ -84,12 +84,12 @@
 
     invoke-virtual {v0, v1}, Landroid/view/View;->setEnabled(Z)V
 
-    .line 423
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    .line 464
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
+    iget-object v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->val$entry:Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;
 
     iget-object v1, v1, Lcom/google/android/patch/cameralooks/TomteLutManager$LutEntry;->name:Ljava/lang/String;
 
@@ -123,20 +123,20 @@
 
     move-result-object v0
 
-    .line 425
+    .line 466
     invoke-virtual {v0}, Landroid/widget/Toast;->show()V
 
-    .line 426
-    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$4;
+    .line 467
+    iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5$1;->this$1:Lcom/google/android/patch/cameralooks/TomteLutActivity$5;
 
-    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$4;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
+    iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$5;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$mrefreshUi(Lcom/google/android/patch/cameralooks/TomteLutActivity;)V
 
-    .line 427
+    .line 468
     return-void
 
-    .line 421
+    .line 462
     :cond_1
     :goto_0
     return-void

@@ -3,7 +3,7 @@
 .source "TomteLutActivity.java"
 
 # interfaces
-.implements Landroid/content/DialogInterface$OnDismissListener;
+.implements Landroid/content/DialogInterface$OnClickListener;
 
 
 # annotations
@@ -32,7 +32,7 @@
         }
     .end annotation
 
-    .line 785
+    .line 1134
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$12;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     iput-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$12;->val$dismissed:[Z
@@ -44,18 +44,18 @@
 
 
 # virtual methods
-.method public onDismiss(Landroid/content/DialogInterface;)V
-    .locals 2
+.method public onClick(Landroid/content/DialogInterface;I)V
+    .locals 1
 
-    .line 788
+    .line 1137
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$12;->val$dismissed:[Z
 
-    const/4 v0, 0x0
+    const/4 p2, 0x0
 
-    const/4 v1, 0x1
+    const/4 v0, 0x1
 
-    aput-boolean v1, p1, v0
+    aput-boolean v0, p1, p2
 
-    .line 789
+    .line 1138
     return-void
 .end method

@@ -78,13 +78,13 @@
 .method constructor <init>(Lcom/google/android/patch/cameralooks/TomteLutActivity;Landroid/content/Context;IZ)V
     .locals 2
 
-    .line 846
+    .line 1202
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
-    .line 847
+    .line 1203
     invoke-direct {p0, p2}, Landroid/view/View;-><init>(Landroid/content/Context;)V
 
-    .line 831
+    .line 1187
     new-instance v0, Landroid/graphics/Paint;
 
     const/4 v1, 0x1
@@ -93,31 +93,31 @@
 
     iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
-    .line 832
+    .line 1188
     new-instance v0, Landroid/graphics/Paint;
 
     invoke-direct {v0, v1}, Landroid/graphics/Paint;-><init>(I)V
 
     iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
-    .line 833
+    .line 1189
     new-instance v0, Landroid/graphics/Path;
 
     invoke-direct {v0}, Landroid/graphics/Path;-><init>()V
 
     iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackPath:Landroid/graphics/Path;
 
-    .line 834
+    .line 1190
     new-instance v0, Landroid/graphics/RectF;
 
     invoke-direct {v0}, Landroid/graphics/RectF;-><init>()V
 
     iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
-    .line 848
+    .line 1204
     invoke-virtual {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->setHapticFeedbackEnabled(Z)V
 
-    .line 849
+    .line 1205
     invoke-virtual {p2}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
     move-result-object v0
@@ -128,71 +128,71 @@
 
     iget v0, v0, Landroid/util/DisplayMetrics;->density:F
 
-    .line 850
+    .line 1206
     invoke-static {v1, p3}, Ljava/lang/Math;->max(II)I
 
     move-result p3
 
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
 
-    .line 851
+    .line 1207
     iput-boolean p4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mShowAllStops:Z
 
-    .line 852
+    .line 1208
     const/high16 p3, 0x41800000    # 16.0f
 
     mul-float/2addr p3, v0
 
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackH:F
 
-    .line 853
+    .line 1209
     const/high16 p3, 0x42300000    # 44.0f
 
     mul-float/2addr p3, v0
 
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleH:F
 
-    .line 854
+    .line 1210
     const/high16 p3, 0x40800000    # 4.0f
 
     mul-float/2addr p3, v0
 
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleIdleW:F
 
-    .line 855
+    .line 1211
     const/high16 p3, 0x40000000    # 2.0f
 
     mul-float/2addr p3, v0
 
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleDragW:F
 
-    .line 856
+    .line 1212
     const/high16 p4, 0x40c00000    # 6.0f
 
     mul-float/2addr p4, v0
 
     iput p4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mGap:F
 
-    .line 857
+    .line 1213
     const/high16 p4, 0x41000000    # 8.0f
 
     mul-float/2addr v0, p4
 
     iput v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mOuterR:F
 
-    .line 858
+    .line 1214
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mInnerR:F
 
-    .line 859
+    .line 1215
     iput p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStopR:F
 
-    .line 860
+    .line 1216
     iput v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mEndInset:F
 
-    .line 862
+    .line 1218
     iget-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
-    .line 863
+    .line 1219
     invoke-virtual {p2}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
 
     move-result-object p2
@@ -201,7 +201,7 @@
 
     move-result-object p2
 
-    .line 862
+    .line 1218
     const/4 p4, 0x2
 
     const/high16 v0, 0x41400000    # 12.0f
@@ -212,7 +212,7 @@
 
     invoke-virtual {p3, p2}, Landroid/graphics/Paint;->setTextSize(F)V
 
-    .line 864
+    .line 1220
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity;->-$$Nest$fgetmFontTitleMedium(Lcom/google/android/patch/cameralooks/TomteLutActivity;)Landroid/graphics/Typeface;
@@ -233,21 +233,21 @@
     :goto_0
     invoke-virtual {p2, p1}, Landroid/graphics/Paint;->setTypeface(Landroid/graphics/Typeface;)Landroid/graphics/Typeface;
 
-    .line 865
+    .line 1221
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     sget-object p2, Landroid/graphics/Paint$Align;->CENTER:Landroid/graphics/Paint$Align;
 
     invoke-virtual {p1, p2}, Landroid/graphics/Paint;->setTextAlign(Landroid/graphics/Paint$Align;)V
 
-    .line 866
+    .line 1222
     return-void
 .end method
 
 .method private animatePress(Z)V
     .locals 4
 
-    .line 887
+    .line 1243
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
     if-eqz v0, :cond_0
@@ -256,7 +256,7 @@
 
     invoke-virtual {v0}, Landroid/animation/ValueAnimator;->cancel()V
 
-    .line 888
+    .line 1244
     :cond_0
     iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnim:F
 
@@ -288,7 +288,7 @@
 
     iput-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
-    .line 889
+    .line 1245
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
     if-eqz p1, :cond_2
@@ -303,7 +303,7 @@
     :goto_1
     invoke-virtual {v0, v1, v2}, Landroid/animation/ValueAnimator;->setDuration(J)Landroid/animation/ValueAnimator;
 
-    .line 890
+    .line 1246
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
     new-instance v0, Landroid/view/animation/DecelerateInterpolator;
@@ -312,7 +312,7 @@
 
     invoke-virtual {p1, v0}, Landroid/animation/ValueAnimator;->setInterpolator(Landroid/animation/TimeInterpolator;)V
 
-    .line 891
+    .line 1247
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
     new-instance v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$$ExternalSyntheticLambda0;
@@ -321,19 +321,19 @@
 
     invoke-virtual {p1, v0}, Landroid/animation/ValueAnimator;->addUpdateListener(Landroid/animation/ValueAnimator$AnimatorUpdateListener;)V
 
-    .line 895
+    .line 1251
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnimator:Landroid/animation/ValueAnimator;
 
     invoke-virtual {p1}, Landroid/animation/ValueAnimator;->start()V
 
-    .line 896
+    .line 1252
     return-void
 .end method
 
 .method private drawTrackSegment(Landroid/graphics/Canvas;FFFFFFI)V
     .locals 2
 
-    .line 954
+    .line 1310
     sub-float v0, p4, p2
 
     const/high16 v1, 0x3fc00000    # 1.5f
@@ -344,18 +344,18 @@
 
     return-void
 
-    .line 955
+    .line 1311
     :cond_0
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackPath:Landroid/graphics/Path;
 
     invoke-virtual {v0}, Landroid/graphics/Path;->reset()V
 
-    .line 956
+    .line 1312
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     invoke-virtual {v0, p2, p3, p4, p5}, Landroid/graphics/RectF;->set(FFFF)V
 
-    .line 957
+    .line 1313
     const/16 p2, 0x8
 
     new-array p2, p2, [F
@@ -392,7 +392,7 @@
 
     aput p6, p2, p3
 
-    .line 961
+    .line 1317
     iget-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackPath:Landroid/graphics/Path;
 
     iget-object p4, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
@@ -401,26 +401,26 @@
 
     invoke-virtual {p3, p4, p2, p5}, Landroid/graphics/Path;->addRoundRect(Landroid/graphics/RectF;[FLandroid/graphics/Path$Direction;)V
 
-    .line 962
+    .line 1318
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {p2, p8}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 963
+    .line 1319
     iget-object p2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackPath:Landroid/graphics/Path;
 
     iget-object p3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {p1, p2, p3}, Landroid/graphics/Canvas;->drawPath(Landroid/graphics/Path;Landroid/graphics/Paint;)V
 
-    .line 964
+    .line 1320
     return-void
 .end method
 
 .method private synthetic lambda$animatePress$0(Landroid/animation/ValueAnimator;)V
     .locals 0
 
-    .line 892
+    .line 1248
     invoke-virtual {p1}, Landroid/animation/ValueAnimator;->getAnimatedValue()Ljava/lang/Object;
 
     move-result-object p1
@@ -433,17 +433,17 @@
 
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPressAnim:F
 
-    .line 893
+    .line 1249
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->invalidate()V
 
-    .line 894
+    .line 1250
     return-void
 .end method
 
 .method private performStepHaptic(Z)V
     .locals 3
 
-    .line 899
+    .line 1255
     sget v0, Landroid/os/Build$VERSION;->SDK_INT:I
 
     const/4 v1, 0x4
@@ -452,7 +452,7 @@
 
     if-lt v0, v2, :cond_1
 
-    .line 900
+    .line 1256
     if-eqz p1, :cond_0
 
     const/16 p1, 0x1a
@@ -464,11 +464,11 @@
 
     goto :goto_0
 
-    .line 901
+    .line 1257
     :cond_1
     move p1, v1
 
-    .line 902
+    .line 1258
     :goto_0
     invoke-virtual {p0, p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->performHapticFeedback(I)Z
 
@@ -480,10 +480,10 @@
 
     if-lt p1, v2, :cond_2
 
-    .line 903
+    .line 1259
     invoke-virtual {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->performHapticFeedback(I)Z
 
-    .line 905
+    .line 1261
     :cond_2
     return-void
 .end method
@@ -493,19 +493,19 @@
 .method protected onDraw(Landroid/graphics/Canvas;)V
     .locals 19
 
-    .line 968
+    .line 1324
     move-object/from16 v0, p0
 
     invoke-super/range {p0 .. p1}, Landroid/view/View;->onDraw(Landroid/graphics/Canvas;)V
 
-    .line 969
+    .line 1325
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getWidth()I
 
     move-result v1
 
     int-to-float v9, v1
 
-    .line 970
+    .line 1326
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getHeight()I
 
     move-result v1
@@ -516,7 +516,7 @@
 
     mul-float v11, v1, v10
 
-    .line 971
+    .line 1327
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getPaddingLeft()I
 
     move-result v1
@@ -527,7 +527,7 @@
 
     add-float/2addr v2, v1
 
-    .line 972
+    .line 1328
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getPaddingRight()I
 
     move-result v1
@@ -540,7 +540,7 @@
 
     sub-float v12, v1, v3
 
-    .line 973
+    .line 1329
     const/high16 v1, 0x40800000    # 4.0f
 
     add-float/2addr v1, v2
@@ -551,7 +551,7 @@
 
     return-void
 
-    .line 975
+    .line 1331
     :cond_0
     iget v1, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackH:F
 
@@ -559,14 +559,14 @@
 
     sub-float v3, v11, v1
 
-    .line 976
+    .line 1332
     iget v1, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTrackH:F
 
     mul-float/2addr v1, v10
 
     add-float v5, v11, v1
 
-    .line 978
+    .line 1334
     iget v1, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleIdleW:F
 
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleDragW:F
@@ -581,10 +581,10 @@
 
     add-float/2addr v1, v4
 
-    .line 979
+    .line 1335
     mul-float v13, v1, v10
 
-    .line 980
+    .line 1336
     sub-float v14, v12, v2
 
     iget v1, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
@@ -593,21 +593,21 @@
 
     add-float v15, v2, v1
 
-    .line 982
+    .line 1338
     sub-float v1, v15, v13
 
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mGap:F
 
     sub-float v4, v1, v4
 
-    .line 983
+    .line 1339
     add-float v6, v15, v13
 
     iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mGap:F
 
     add-float/2addr v7, v6
 
-    .line 985
+    .line 1341
     invoke-static {v4, v12}, Ljava/lang/Math;->min(FF)F
 
     move-result v4
@@ -644,7 +644,7 @@
 
     invoke-direct/range {v0 .. v8}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->drawTrackSegment(Landroid/graphics/Canvas;FFFFFFI)V
 
-    .line 987
+    .line 1343
     move v1, v2
 
     invoke-static {v12, v1}, Ljava/lang/Math;->max(FF)F
@@ -669,7 +669,7 @@
 
     invoke-direct/range {v0 .. v8}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->drawTrackSegment(Landroid/graphics/Canvas;FFFFFFI)V
 
-    .line 990
+    .line 1346
     invoke-virtual {v0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getResources()Landroid/content/res/Resources;
 
     move-result-object v2
@@ -680,20 +680,20 @@
 
     iget v2, v2, Landroid/util/DisplayMetrics;->density:F
 
-    .line 991
+    .line 1347
     const/high16 v3, 0x40c00000    # 6.0f
 
     mul-float/2addr v3, v2
 
-    .line 992
+    .line 1348
     nop
 
-    .line 993
+    .line 1349
     iget-boolean v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mShowAllStops:Z
 
     if-eqz v4, :cond_8
 
-    .line 994
+    .line 1350
     const/4 v6, 0x0
 
     :goto_0
@@ -701,7 +701,7 @@
 
     if-gt v6, v7, :cond_7
 
-    .line 995
+    .line 1351
     if-nez v6, :cond_1
 
     iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mOuterR:F
@@ -710,7 +710,7 @@
 
     goto :goto_1
 
-    .line 996
+    .line 1352
     :cond_1
     iget v7, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
 
@@ -722,7 +722,7 @@
 
     goto :goto_1
 
-    .line 997
+    .line 1353
     :cond_2
     int-to-float v7, v6
 
@@ -736,7 +736,7 @@
 
     add-float/2addr v7, v12
 
-    .line 998
+    .line 1354
     :goto_1
     sub-float v8, v7, v15
 
@@ -758,7 +758,7 @@
 
     goto :goto_5
 
-    .line 999
+    .line 1355
     :cond_3
     cmpg-float v4, v7, v15
 
@@ -771,7 +771,7 @@
     :cond_4
     const/4 v4, 0x0
 
-    .line 1000
+    .line 1356
     :goto_2
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
@@ -793,7 +793,7 @@
     :goto_3
     invoke-virtual {v5, v8}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 1001
+    .line 1357
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     if-eqz v4, :cond_6
@@ -808,20 +808,20 @@
     :goto_4
     invoke-virtual {v5, v4}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1002
+    .line 1358
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStopR:F
 
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v1, v7, v11, v4, v5}, Landroid/graphics/Canvas;->drawCircle(FFFLandroid/graphics/Paint;)V
 
-    .line 994
+    .line 1350
     :goto_5
     add-int/lit8 v6, v6, 0x1
 
     goto :goto_0
 
-    .line 1004
+    .line 1360
     :cond_7
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
@@ -831,11 +831,11 @@
 
     goto :goto_6
 
-    .line 1006
+    .line 1362
     :cond_8
     sub-float v12, v18, v3
 
-    .line 1007
+    .line 1363
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mGap:F
 
     add-float v6, v9, v4
@@ -848,7 +848,7 @@
 
     if-gez v4, :cond_9
 
-    .line 1008
+    .line 1364
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
@@ -859,28 +859,28 @@
 
     invoke-virtual {v4, v5}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 1009
+    .line 1365
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     const/16 v5, 0xb4
 
     invoke-virtual {v4, v5}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1010
+    .line 1366
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStopR:F
 
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v1, v12, v11, v4, v5}, Landroid/graphics/Canvas;->drawCircle(FFFLandroid/graphics/Paint;)V
 
-    .line 1011
+    .line 1367
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     const/16 v5, 0xff
 
     invoke-virtual {v4, v5}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1015
+    .line 1371
     :cond_9
     :goto_6
     iget v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleH:F
@@ -889,19 +889,19 @@
 
     sub-float v4, v11, v4
 
-    .line 1016
+    .line 1372
     iget v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mHandleH:F
 
     mul-float v5, v5, v17
 
     add-float/2addr v11, v5
 
-    .line 1017
+    .line 1373
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     invoke-virtual {v5, v10, v4, v9, v11}, Landroid/graphics/RectF;->set(FFFF)V
 
-    .line 1018
+    .line 1374
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     iget-object v6, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
@@ -912,14 +912,14 @@
 
     invoke-virtual {v5, v6}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 1019
+    .line 1375
     iget-object v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     iget-object v6, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v1, v5, v13, v13, v6}, Landroid/graphics/Canvas;->drawRoundRect(Landroid/graphics/RectF;FFLandroid/graphics/Paint;)V
 
-    .line 1021
+    .line 1377
     iget-boolean v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mDragging:Z
 
     if-nez v5, :cond_a
@@ -932,7 +932,7 @@
 
     if-lez v5, :cond_c
 
-    .line 1022
+    .line 1378
     :cond_a
     iget v5, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
 
@@ -962,24 +962,24 @@
 
     move-result-object v5
 
-    .line 1023
+    .line 1379
     const/high16 v6, 0x41400000    # 12.0f
 
     mul-float/2addr v6, v2
 
-    .line 1024
+    .line 1380
     const/high16 v7, 0x41d00000    # 26.0f
 
     mul-float/2addr v7, v2
 
-    .line 1025
+    .line 1381
     iget-object v8, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v8, v5}, Landroid/graphics/Paint;->measureText(Ljava/lang/String;)F
 
     move-result v8
 
-    .line 1026
+    .line 1382
     const/high16 v9, 0x42200000    # 40.0f
 
     mul-float/2addr v2, v9
@@ -994,13 +994,13 @@
 
     move-result v2
 
-    .line 1027
+    .line 1383
     sub-float/2addr v4, v3
 
-    .line 1028
+    .line 1384
     sub-float v3, v4, v7
 
-    .line 1029
+    .line 1385
     sub-float v9, v16, v2
 
     mul-float v10, v2, v17
@@ -1017,14 +1017,14 @@
 
     move-result v6
 
-    .line 1030
+    .line 1386
     iget-object v8, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     add-float/2addr v2, v6
 
     invoke-virtual {v8, v6, v3, v2, v4}, Landroid/graphics/RectF;->set(FFFF)V
 
-    .line 1032
+    .line 1388
     iget-boolean v2, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mDragging:Z
 
     if-eqz v2, :cond_b
@@ -1045,7 +1045,7 @@
 
     move-result v2
 
-    .line 1033
+    .line 1389
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     iget-object v6, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
@@ -1056,12 +1056,12 @@
 
     invoke-virtual {v4, v6}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 1034
+    .line 1390
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v4, v2}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1035
+    .line 1391
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     mul-float v7, v7, v17
@@ -1070,14 +1070,14 @@
 
     invoke-virtual {v1, v4, v7, v7, v6}, Landroid/graphics/Canvas;->drawRoundRect(Landroid/graphics/RectF;FFLandroid/graphics/Paint;)V
 
-    .line 1036
+    .line 1392
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mPaint:Landroid/graphics/Paint;
 
     const/16 v6, 0xff
 
     invoke-virtual {v4, v6}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1038
+    .line 1394
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     iget-object v6, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
@@ -1088,19 +1088,19 @@
 
     invoke-virtual {v4, v6}, Landroid/graphics/Paint;->setColor(I)V
 
-    .line 1039
+    .line 1395
     iget-object v4, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v4, v2}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1040
+    .line 1396
     iget-object v2, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     invoke-virtual {v2}, Landroid/graphics/Paint;->getFontMetrics()Landroid/graphics/Paint$FontMetrics;
 
     move-result-object v2
 
-    .line 1041
+    .line 1397
     add-float/2addr v3, v7
 
     iget v4, v2, Landroid/graphics/Paint$FontMetrics;->ascent:F
@@ -1113,7 +1113,7 @@
 
     sub-float/2addr v3, v4
 
-    .line 1042
+    .line 1398
     iget-object v2, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mRect:Landroid/graphics/RectF;
 
     invoke-virtual {v2}, Landroid/graphics/RectF;->centerX()F
@@ -1124,14 +1124,14 @@
 
     invoke-virtual {v1, v5, v2, v3, v4}, Landroid/graphics/Canvas;->drawText(Ljava/lang/String;FFLandroid/graphics/Paint;)V
 
-    .line 1043
+    .line 1399
     iget-object v0, v0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mTextPaint:Landroid/graphics/Paint;
 
     const/16 v5, 0xff
 
     invoke-virtual {v0, v5}, Landroid/graphics/Paint;->setAlpha(I)V
 
-    .line 1045
+    .line 1401
     :cond_c
     return-void
 .end method
@@ -1139,12 +1139,12 @@
 .method protected onMeasure(II)V
     .locals 2
 
-    .line 881
+    .line 1237
     invoke-static {p1}, Landroid/view/View$MeasureSpec;->getSize(I)I
 
     move-result p1
 
-    .line 882
+    .line 1238
     iget-object v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->this$0:Lcom/google/android/patch/cameralooks/TomteLutActivity;
 
     const/16 v1, 0x30
@@ -1153,21 +1153,21 @@
 
     move-result v0
 
-    .line 883
+    .line 1239
     invoke-static {v0, p2}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->resolveSize(II)I
 
     move-result p2
 
     invoke-virtual {p0, p1, p2}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->setMeasuredDimension(II)V
 
-    .line 884
+    .line 1240
     return-void
 .end method
 
 .method public onTouchEvent(Landroid/view/MotionEvent;)Z
     .locals 4
 
-    .line 909
+    .line 1265
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getPaddingLeft()I
 
     move-result v0
@@ -1178,7 +1178,7 @@
 
     add-float/2addr v0, v1
 
-    .line 910
+    .line 1266
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getWidth()I
 
     move-result v1
@@ -1195,7 +1195,7 @@
 
     sub-float/2addr v1, v2
 
-    .line 911
+    .line 1267
     sub-float/2addr v1, v0
 
     const/high16 v2, 0x3f800000    # 1.0f
@@ -1204,7 +1204,7 @@
 
     move-result v1
 
-    .line 912
+    .line 1268
     invoke-virtual {p1}, Landroid/view/MotionEvent;->getX()F
 
     move-result v3
@@ -1223,7 +1223,7 @@
 
     move-result v0
 
-    .line 913
+    .line 1269
     iget v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
 
     iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
@@ -1246,7 +1246,7 @@
 
     move-result v0
 
-    .line 915
+    .line 1271
     invoke-virtual {p1}, Landroid/view/MotionEvent;->getActionMasked()I
 
     move-result v2
@@ -1255,14 +1255,14 @@
 
     packed-switch v2, :pswitch_data_0
 
-    .line 949
+    .line 1305
     invoke-super {p0, p1}, Landroid/view/View;->onTouchEvent(Landroid/view/MotionEvent;)Z
 
     move-result p1
 
     return p1
 
-    .line 931
+    .line 1287
     :pswitch_0
     int-to-float p1, v0
 
@@ -1274,15 +1274,15 @@
 
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
 
-    .line 932
+    .line 1288
     iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
     if-eq v0, p1, :cond_2
 
-    .line 933
+    .line 1289
     iput v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
-    .line 934
+    .line 1290
     if-eqz v0, :cond_0
 
     iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
@@ -1295,7 +1295,7 @@
     :cond_1
     invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->performStepHaptic(Z)V
 
-    .line 935
+    .line 1291
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mListener:Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;
 
     if-eqz p1, :cond_2
@@ -1306,14 +1306,14 @@
 
     invoke-interface {p1, v0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;->onValueChanged(IZ)V
 
-    .line 937
+    .line 1293
     :cond_2
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->invalidate()V
 
-    .line 938
+    .line 1294
     return v3
 
-    .line 941
+    .line 1297
     :pswitch_1
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getParent()Landroid/view/ViewParent;
 
@@ -1327,14 +1327,14 @@
 
     invoke-interface {p1, v1}, Landroid/view/ViewParent;->requestDisallowInterceptTouchEvent(Z)V
 
-    .line 942
+    .line 1298
     :cond_3
     iput-boolean v1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mDragging:Z
 
-    .line 943
+    .line 1299
     invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->animatePress(Z)V
 
-    .line 944
+    .line 1300
     iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
     int-to-float p1, p1
@@ -1347,7 +1347,7 @@
 
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
 
-    .line 945
+    .line 1301
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mListener:Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;
 
     if-eqz p1, :cond_4
@@ -1356,14 +1356,14 @@
 
     invoke-interface {p1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;->onStopTracking()V
 
-    .line 946
+    .line 1302
     :cond_4
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->invalidate()V
 
-    .line 947
+    .line 1303
     return v3
 
-    .line 917
+    .line 1273
     :pswitch_2
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->getParent()Landroid/view/ViewParent;
 
@@ -1377,14 +1377,14 @@
 
     invoke-interface {p1, v3}, Landroid/view/ViewParent;->requestDisallowInterceptTouchEvent(Z)V
 
-    .line 918
+    .line 1274
     :cond_5
     iput-boolean v3, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mDragging:Z
 
-    .line 919
+    .line 1275
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->animatePress(Z)V
 
-    .line 920
+    .line 1276
     int-to-float p1, v0
 
     iget v2, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
@@ -1395,15 +1395,15 @@
 
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
 
-    .line 921
+    .line 1277
     iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
     if-eq v0, p1, :cond_8
 
-    .line 922
+    .line 1278
     iput v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
-    .line 923
+    .line 1279
     if-eqz v0, :cond_6
 
     iget p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
@@ -1416,7 +1416,7 @@
     :cond_7
     invoke-direct {p0, v1}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->performStepHaptic(Z)V
 
-    .line 924
+    .line 1280
     iget-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mListener:Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;
 
     if-eqz p1, :cond_9
@@ -1429,16 +1429,16 @@
 
     goto :goto_0
 
-    .line 926
+    .line 1282
     :cond_8
     invoke-direct {p0, v3}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->performStepHaptic(Z)V
 
-    .line 928
+    .line 1284
     :cond_9
     :goto_0
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->invalidate()V
 
-    .line 929
+    .line 1285
     return v3
 
     nop
@@ -1455,17 +1455,17 @@
 .method setOnValueChangeListener(Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;)V
     .locals 0
 
-    .line 869
+    .line 1225
     iput-object p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mListener:Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView$OnValueChangeListener;
 
-    .line 870
+    .line 1226
     return-void
 .end method
 
 .method setStepProgress(I)V
     .locals 1
 
-    .line 873
+    .line 1229
     iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
 
     invoke-static {v0, p1}, Ljava/lang/Math;->min(II)I
@@ -1478,10 +1478,10 @@
 
     move-result p1
 
-    .line 874
+    .line 1230
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mStep:I
 
-    .line 875
+    .line 1231
     int-to-float p1, p1
 
     iget v0, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mMaxStep:I
@@ -1492,9 +1492,9 @@
 
     iput p1, p0, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->mVisualFraction:F
 
-    .line 876
+    .line 1232
     invoke-virtual {p0}, Lcom/google/android/patch/cameralooks/TomteLutActivity$M3SliderView;->invalidate()V
 
-    .line 877
+    .line 1233
     return-void
 .end method

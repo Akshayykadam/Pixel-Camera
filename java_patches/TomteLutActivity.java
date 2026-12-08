@@ -19,12 +19,14 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
+import android.text.TextUtils;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.view.Window;
 import android.view.animation.DecelerateInterpolator;
 import android.widget.EditText;
@@ -52,9 +54,12 @@ public final class TomteLutActivity extends Activity {
     private static final int REQ_PICK_CUBE = 4107;
 
     private final ExecutorService mExecutor = Executors.newSingleThreadExecutor();
+    private ScrollView mScrollView;
     private LinearLayout mListContainer;
     private TextView mStatusLabel;
+    private TextView mSortPill;
     private View mAddButton;
+    private boolean mDraggingRow;
 
     private int mSurfaceColor;
     private int mCardColor;
@@ -290,23 +295,45 @@ public final class TomteLutActivity extends Activity {
         header.addView(mAddButton);
         root.addView(header);
 
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
+        mScrollView = new ScrollView(this);
+        mScrollView.setFillViewport(true);
         LinearLayout scrollBody = new LinearLayout(this);
         scrollBody.setOrientation(LinearLayout.VERTICAL);
         scrollBody.setPadding(dp(16), dp(8), dp(16), dp(28));
+        scrollBody.setClipChildren(false);
+        scrollBody.setClipToPadding(false);
+
+        LinearLayout statusRow = new LinearLayout(this);
+        statusRow.setOrientation(LinearLayout.HORIZONTAL);
+        statusRow.setGravity(Gravity.CENTER_VERTICAL);
+        statusRow.setPadding(dp(12), dp(4), dp(4), dp(12));
 
         mStatusLabel = new TextView(this);
         applyTextStyle(mStatusLabel, "TextAppearance.SettingsLib.BodyMedium", 14, mFontTitleMedium, mPrimaryColor);
-        mStatusLabel.setPadding(dp(12), dp(4), dp(12), dp(12));
-        scrollBody.addView(mStatusLabel);
+        statusRow.addView(mStatusLabel, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        mSortPill = buildSubheaderPill("Sort", new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                showSortDialog();
+            }
+        });
+        LinearLayout.LayoutParams spLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        spLp.leftMargin = dp(8);
+        statusRow.addView(mSortPill, spLp);
+
+        scrollBody.addView(statusRow);
 
         mListContainer = new LinearLayout(this);
         mListContainer.setOrientation(LinearLayout.VERTICAL);
+        mListContainer.setClipChildren(false);
+        mListContainer.setClipToPadding(false);
         scrollBody.addView(mListContainer);
 
-        scroll.addView(scrollBody);
-        root.addView(scroll, new LinearLayout.LayoutParams(
+        mScrollView.addView(scrollBody);
+        root.addView(mScrollView, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1.0f));
 
         setContentView(root);
@@ -351,6 +378,20 @@ public final class TomteLutActivity extends Activity {
             }
         });
         return pill;
+    }
+
+    private TextView buildSubheaderPill(String label, View.OnClickListener listener) {
+        TextView tv = new TextView(this);
+        tv.setText(label);
+        tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        tv.setTypeface(mFontTitleMedium);
+        tv.setTextColor(mOnSurfaceColor);
+        tv.setPadding(dp(14), dp(7), dp(14), dp(7));
+        tv.setBackground(makeRoundedBg(mSecondaryContainerColor, dp(18)));
+        tv.setClickable(true);
+        tv.setFocusable(true);
+        tv.setOnClickListener(listener);
+        return tv;
     }
 
     private View buildCircleIconButton(
@@ -450,12 +491,14 @@ public final class TomteLutActivity extends Activity {
     }
 
     private void refreshUi() {
+        if (mDraggingRow) return;
         mListContainer.removeAllViews();
         List<TomteLutManager.LutEntry> entries = TomteLutManager.getEntriesSnapshot();
 
         mStatusLabel.setText(entries.isEmpty()
                 ? "Saved looks"
                 : "Saved looks · " + entries.size() + " of " + TomteLutManager.MAX_SLOTS);
+        mSortPill.setVisibility(entries.size() >= 2 ? View.VISIBLE : View.GONE);
 
         if (entries.isEmpty()) {
             LinearLayout card = new LinearLayout(this);
@@ -482,30 +525,33 @@ public final class TomteLutActivity extends Activity {
         }
 
         int count = entries.size();
+        boolean showHandles = count >= 2;
         for (int i = 0; i < count; i++) {
-            mListContainer.addView(buildSettingsRow(entries.get(i), i == 0, i == count - 1));
+            mListContainer.addView(buildSettingsRow(entries.get(i), i == 0, i == count - 1, showHandles));
         }
     }
 
-    private View buildSettingsRow(final TomteLutManager.LutEntry entry, boolean isFirst, boolean isLast) {
-        LinearLayout row = new LinearLayout(this);
+    private View buildSettingsRow(final TomteLutManager.LutEntry entry, boolean isFirst, boolean isLast, boolean showDragHandle) {
+        final LinearLayout row = new LinearLayout(this);
+        row.setTag(Integer.valueOf(entry.id));
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(dp(16), dp(14), dp(14), dp(14));
-
-        float outer = dp(24);
-        float inner = dp(4);
-        float topR = isFirst ? outer : inner;
-        float botR = isLast ? outer : inner;
-        GradientDrawable bg = new GradientDrawable();
-        bg.setColor(mCardColor);
-        bg.setCornerRadii(new float[]{topR, topR, topR, topR, botR, botR, botR, botR});
-        row.setBackground(bg);
+        row.setPadding(showDragHandle ? dp(6) : dp(16), dp(14), dp(14), dp(14));
+        applyRowCardStyle(row, isFirst, isLast, false);
 
         LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         if (!isLast) rlp.bottomMargin = dp(2);
         row.setLayoutParams(rlp);
+
+        if (showDragHandle) {
+            final DragHandleView handle = new DragHandleView(this);
+            handle.setContentDescription("Drag to reorder " + entry.name);
+            LinearLayout.LayoutParams hLp = new LinearLayout.LayoutParams(dp(34), dp(44));
+            hLp.rightMargin = dp(4);
+            row.addView(handle, hLp);
+            attachDragHandle(handle, row);
+        }
 
         final ImageView thumb = new ImageView(this);
         thumb.setScaleType(ImageView.ScaleType.CENTER_CROP);
@@ -531,28 +577,15 @@ public final class TomteLutActivity extends Activity {
         stLp.topMargin = dp(2);
         textCol.addView(subTv, stLp);
         row.addView(textCol, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
         row.setClickable(true);
         row.setFocusable(true);
         row.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
-                showPresetPolishDialog(entry);
+                if (!mDraggingRow) showPresetPolishDialog(entry);
             }
         });
-
-        View editBtn = buildCircleIconButton(
-                "gs_edit_fill1rond100_vd_theme_24", "✎",
-                "Rename " + entry.name, mOnSurfaceVariantColor, dp(40),
-                new View.OnClickListener() {
-                    @Override
-                    public void onClick(View v) {
-                        promptRename(entry);
-                    }
-                });
-        LinearLayout.LayoutParams editLp = new LinearLayout.LayoutParams(dp(40), dp(40));
-        editLp.leftMargin = dp(10);
-        editLp.rightMargin = dp(8);
-        row.addView(editBtn, editLp);
 
         View delBtn = buildCircleIconButton(
                 "gs_delete_vd_theme_24", "✕",
@@ -560,12 +593,302 @@ public final class TomteLutActivity extends Activity {
                 new View.OnClickListener() {
                     @Override
                     public void onClick(View v) {
-                        confirmDelete(entry);
+                        if (!mDraggingRow) confirmDelete(entry);
                     }
                 });
-        row.addView(delBtn);
+        LinearLayout.LayoutParams delLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        delLp.leftMargin = dp(10);
+        row.addView(delBtn, delLp);
 
         return row;
+    }
+
+    private void applyRowCardStyle(View row, boolean isFirst, boolean isLast, boolean active) {
+        float outer = dp(24);
+        float inner = dp(4);
+        float topR = isFirst ? outer : inner;
+        float botR = isLast ? outer : inner;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(active ? mSurfaceHighColor : mCardColor);
+        bg.setCornerRadii(new float[]{topR, topR, topR, topR, botR, botR, botR, botR});
+        row.setBackground(bg);
+    }
+
+    private void refreshCardGroupRadii(View activeRow) {
+        int count = mListContainer.getChildCount();
+        for (int i = 0; i < count; i++) {
+            View child = mListContainer.getChildAt(i);
+            boolean isFirst = (i == 0);
+            boolean isLast = (i == count - 1);
+            applyRowCardStyle(child, isFirst, isLast, child == activeRow);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            int targetMargin = isLast ? 0 : dp(2);
+            if (lp != null && lp.bottomMargin != targetMargin) {
+                lp.bottomMargin = targetMargin;
+                child.setLayoutParams(lp);
+            }
+        }
+    }
+
+    private final class DragHandleView extends View {
+        private final Paint mPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private boolean mPressed;
+
+        DragHandleView(Context ctx) {
+            super(ctx);
+            setClickable(true);
+        }
+
+        void setGrabbed(boolean grabbed) {
+            mPressed = grabbed;
+            invalidate();
+        }
+
+        @Override
+        protected void onDraw(Canvas canvas) {
+            super.onDraw(canvas);
+            float d = getResources().getDisplayMetrics().density;
+            float cx = getWidth() * 0.5f;
+            float cy = getHeight() * 0.5f;
+            float dx = 2.8f * d;
+            float dy = 4.8f * d;
+            float r = 1.65f * d;
+            mPaint.setColor(mPressed ? mPrimaryColor : mOnSurfaceVariantColor);
+            mPaint.setAlpha(mPressed ? 255 : 175);
+            for (int row = -1; row <= 1; row++) {
+                float y = cy + row * dy;
+                canvas.drawCircle(cx - dx, y, r, mPaint);
+                canvas.drawCircle(cx + dx, y, r, mPaint);
+            }
+        }
+    }
+
+    private void attachDragHandle(final DragHandleView handle, final View row) {
+        handle.setOnTouchListener(new View.OnTouchListener() {
+            private boolean active;
+            private float grabOffsetFromTop;
+            private float lastRawY;
+            private Runnable autoScrollTask;
+
+            private void stopAutoScroll() {
+                if (autoScrollTask != null) {
+                    mScrollView.removeCallbacks(autoScrollTask);
+                    autoScrollTask = null;
+                }
+            }
+
+            private void performDragHaptic(boolean isStart) {
+                int code = (Build.VERSION.SDK_INT >= 34)
+                        ? (isStart ? 25 : 27)
+                        : (isStart ? HapticFeedbackConstants.LONG_PRESS : HapticFeedbackConstants.CLOCK_TICK);
+                if (!handle.performHapticFeedback(code) && Build.VERSION.SDK_INT >= 34) {
+                    handle.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                }
+            }
+
+            private float clampDesiredTop(float desiredTop) {
+                int count = mListContainer.getChildCount();
+                if (count == 0) return desiredTop;
+                int[] loc = new int[2];
+                View first = mListContainer.getChildAt(0);
+                View last = mListContainer.getChildAt(count - 1);
+                first.getLocationOnScreen(loc);
+                float minTop = (loc[1] - first.getTranslationY()) - dp(8);
+                last.getLocationOnScreen(loc);
+                float maxTop = (loc[1] - last.getTranslationY()) + last.getHeight() - row.getHeight() + dp(8);
+                return Math.max(minTop, Math.min(maxTop, desiredTop));
+            }
+
+            private float computeCenterY(View child, int[] loc) {
+                child.getLocationOnScreen(loc);
+                return (loc[1] - child.getTranslationY()) + child.getHeight() * 0.5f;
+            }
+
+            private void updateDrag(float rawY) {
+                lastRawY = rawY;
+                float desiredTop = clampDesiredTop(rawY - grabOffsetFromTop);
+                int[] loc = new int[2];
+                row.getLocationOnScreen(loc);
+                float layoutTop = loc[1] - row.getTranslationY();
+                row.setTranslationY(desiredTop - layoutTop);
+
+                float draggedCenter = desiredTop + row.getHeight() * 0.5f;
+                int idx = mListContainer.indexOfChild(row);
+                int count = mListContainer.getChildCount();
+                if (idx < 0 || count < 2) return;
+
+                int targetIdx = idx;
+                for (int k = idx - 1; k >= 0; k--) {
+                    if (draggedCenter < computeCenterY(mListContainer.getChildAt(k), loc)) {
+                        targetIdx = k;
+                    } else {
+                        break;
+                    }
+                }
+                if (targetIdx == idx) {
+                    for (int k = idx + 1; k < count; k++) {
+                        if (draggedCenter > computeCenterY(mListContainer.getChildAt(k), loc)) {
+                            targetIdx = k;
+                        } else {
+                            break;
+                        }
+                    }
+                }
+                if (targetIdx == idx) return;
+
+                final List<View> displacedViews = new ArrayList<>();
+                final List<Float> displacedOldTops = new ArrayList<>();
+                if (targetIdx < idx) {
+                    for (int s = idx - 1; s >= targetIdx; s--) {
+                        View displaced = mListContainer.getChildAt(s);
+                        displaced.getLocationOnScreen(loc);
+                        displacedViews.add(displaced);
+                        displacedOldTops.add(Float.valueOf(loc[1]));
+                    }
+                    // Move displaced siblings around `row` instead of removing `row`,
+                    // so `handle` stays attached and continues receiving touch events.
+                    for (int s = idx - 1; s >= targetIdx; s--) {
+                        View displaced = mListContainer.getChildAt(s);
+                        mListContainer.removeViewAt(s);
+                        mListContainer.addView(displaced, s + 1);
+                    }
+                } else {
+                    for (int s = idx + 1; s <= targetIdx; s++) {
+                        View displaced = mListContainer.getChildAt(s);
+                        displaced.getLocationOnScreen(loc);
+                        displacedViews.add(displaced);
+                        displacedOldTops.add(Float.valueOf(loc[1]));
+                    }
+                    for (int s = idx + 1; s <= targetIdx; s++) {
+                        View displaced = mListContainer.getChildAt(s);
+                        mListContainer.removeViewAt(s);
+                        mListContainer.addView(displaced, s - 1);
+                    }
+                }
+
+                refreshCardGroupRadii(row);
+                performDragHaptic(false);
+
+                final ViewTreeObserver vto = mListContainer.getViewTreeObserver();
+                vto.addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener() {
+                    @Override
+                    public boolean onPreDraw() {
+                        if (vto.isAlive()) vto.removeOnPreDrawListener(this);
+                        int[] pLoc = new int[2];
+                        float freshDesiredTop = clampDesiredTop(lastRawY - grabOffsetFromTop);
+                        row.getLocationOnScreen(pLoc);
+                        float rLayoutTop = pLoc[1] - row.getTranslationY();
+                        row.setTranslationY(freshDesiredTop - rLayoutTop);
+
+                        for (int i = 0; i < displacedViews.size(); i++) {
+                            View displaced = displacedViews.get(i);
+                            displaced.getLocationOnScreen(pLoc);
+                            float dLayoutTop = pLoc[1] - displaced.getTranslationY();
+                            displaced.animate().cancel();
+                            displaced.setTranslationY(displacedOldTops.get(i).floatValue() - dLayoutTop);
+                            displaced.animate().translationY(0f).setDuration(140L)
+                                    .setInterpolator(new DecelerateInterpolator()).start();
+                        }
+                        return true;
+                    }
+                });
+            }
+
+            private void finishDrag() {
+                if (!active) return;
+                active = false;
+                mDraggingRow = false;
+                stopAutoScroll();
+                handle.setGrabbed(false);
+                if (mScrollView != null) mScrollView.requestDisallowInterceptTouchEvent(false);
+
+                row.animate().translationY(0f).scaleX(1f).scaleY(1f).translationZ(0f)
+                        .setDuration(150L).setInterpolator(new DecelerateInterpolator()).start();
+                refreshCardGroupRadii(null);
+                performDragHaptic(false);
+
+                int count = mListContainer.getChildCount();
+                final int[] orderedIds = new int[count];
+                for (int i = 0; i < count; i++) {
+                    Object tag = mListContainer.getChildAt(i).getTag();
+                    orderedIds[i] = (tag instanceof Integer) ? ((Integer) tag).intValue() : -1;
+                }
+                mExecutor.execute(() -> {
+                    try {
+                        TomteLutManager.reorderEntries(TomteLutActivity.this, orderedIds);
+                    } catch (final IOException ex) {
+                        runOnUiThread(() -> {
+                            if (!isFinishing() && !isDestroyed()) {
+                                showErrorDialog("Couldn't reorder looks", ex);
+                                refreshUi();
+                            }
+                        });
+                    }
+                });
+            }
+
+            @Override
+            public boolean onTouch(View v, MotionEvent ev) {
+                switch (ev.getActionMasked()) {
+                    case MotionEvent.ACTION_DOWN: {
+                        if (mDraggingRow || mListContainer.getChildCount() < 2) return false;
+                        active = true;
+                        mDraggingRow = true;
+                        if (handle.getParent() != null) {
+                            handle.getParent().requestDisallowInterceptTouchEvent(true);
+                        }
+                        if (mScrollView != null) mScrollView.requestDisallowInterceptTouchEvent(true);
+                        row.animate().cancel();
+                        int[] loc = new int[2];
+                        row.getLocationOnScreen(loc);
+                        grabOffsetFromTop = ev.getRawY() - (loc[1] - row.getTranslationY());
+                        lastRawY = ev.getRawY();
+                        handle.setGrabbed(true);
+                        refreshCardGroupRadii(row);
+                        row.setTranslationZ(dp(8));
+                        row.animate().scaleX(1.02f).scaleY(1.02f).setDuration(110L)
+                                .setInterpolator(new DecelerateInterpolator()).start();
+                        performDragHaptic(true);
+
+                        autoScrollTask = new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!active || mScrollView == null) return;
+                                int[] sLoc = new int[2];
+                                mScrollView.getLocationOnScreen(sLoc);
+                                int edge = dp(56);
+                                int step = 0;
+                                if (lastRawY < sLoc[1] + edge) {
+                                    step = -dp(8);
+                                } else if (lastRawY > sLoc[1] + mScrollView.getHeight() - edge) {
+                                    step = dp(8);
+                                }
+                                if (step != 0) {
+                                    int before = mScrollView.getScrollY();
+                                    mScrollView.scrollBy(0, step);
+                                    if (mScrollView.getScrollY() != before) {
+                                        updateDrag(lastRawY);
+                                    }
+                                }
+                                mScrollView.postOnAnimation(this);
+                            }
+                        };
+                        if (mScrollView != null) mScrollView.postOnAnimation(autoScrollTask);
+                        return true;
+                    }
+                    case MotionEvent.ACTION_MOVE:
+                        if (!active) return false;
+                        if (mScrollView != null) mScrollView.requestDisallowInterceptTouchEvent(true);
+                        updateDrag(ev.getRawY());
+                        return true;
+                    case MotionEvent.ACTION_UP:
+                    case MotionEvent.ACTION_CANCEL:
+                        finishDrag();
+                        return true;
+                }
+                return false;
+            }
+        });
     }
 
     private void loadThumbnailAsync(final ImageView target, final TomteLutManager.LutEntry entry) {
@@ -760,8 +1083,41 @@ public final class TomteLutActivity extends Activity {
 
         schedulePreview.run();
 
+        LinearLayout titleBar = new LinearLayout(this);
+        titleBar.setOrientation(LinearLayout.HORIZONTAL);
+        titleBar.setGravity(Gravity.CENTER_VERTICAL);
+        titleBar.setPadding(dp(24), dp(18), dp(16), dp(4));
+
+        final TextView dialogTitleTv = new TextView(this);
+        dialogTitleTv.setText(entry.name);
+        dialogTitleTv.setMaxLines(2);
+        dialogTitleTv.setEllipsize(TextUtils.TruncateAt.END);
+        applyTextStyle(dialogTitleTv, "TextAppearance.SettingsLib.HeadlineSmall", 22, mFontHeadline, mOnSurfaceColor);
+        titleBar.addView(dialogTitleTv, new LinearLayout.LayoutParams(
+                0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.0f));
+
+        View renameBtn = buildCircleIconButton(
+                "gs_edit_fill1rond100_vd_theme_24", "✎",
+                "Rename " + entry.name, mOnSurfaceVariantColor, dp(40),
+                new View.OnClickListener() {
+                    @Override
+                    public void onClick(View v) {
+                        promptRename(entry, new Runnable() {
+                            @Override
+                            public void run() {
+                                if (!dismissed[0] && !isFinishing() && !isDestroyed()) {
+                                    dialogTitleTv.setText(entry.name);
+                                }
+                            }
+                        });
+                    }
+                });
+        LinearLayout.LayoutParams rBtnLp = new LinearLayout.LayoutParams(dp(40), dp(40));
+        rBtnLp.leftMargin = dp(12);
+        titleBar.addView(renameBtn, rBtnLp);
+
         final AlertDialog dialog = new AlertDialog.Builder(this, dialogTheme())
-                .setTitle(entry.name)
+                .setCustomTitle(titleBar)
                 .setView(scroll)
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override
@@ -1045,7 +1401,38 @@ public final class TomteLutActivity extends Activity {
         }
     }
 
-    private void promptRename(final TomteLutManager.LutEntry entry) {
+    private void showSortDialog() {
+        final String[] labels = new String[]{
+                "Name (A to Z)",
+                "Name (Z to A)",
+                "Newest added",
+                "Oldest added",
+                "Edited looks first"
+        };
+        final int[] modes = new int[]{
+                TomteLutManager.SORT_NAME_ASC,
+                TomteLutManager.SORT_NAME_DESC,
+                TomteLutManager.SORT_NEWEST,
+                TomteLutManager.SORT_OLDEST,
+                TomteLutManager.SORT_CUSTOMIZED
+        };
+        new AlertDialog.Builder(this, dialogTheme())
+                .setTitle("Sort custom looks")
+                .setItems(labels, new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        if (which < 0 || which >= modes.length) return;
+                        final int mode = modes[which];
+                        runLookEdit("Couldn't sort looks",
+                                () -> TomteLutManager.sortEntries(TomteLutActivity.this, mode),
+                                null);
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
+    }
+
+    private void promptRename(final TomteLutManager.LutEntry entry, final Runnable onRenamed) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(dp(24), dp(8), dp(24), dp(4));
@@ -1066,10 +1453,20 @@ public final class TomteLutActivity extends Activity {
                 .setPositiveButton("Save", new DialogInterface.OnClickListener() {
                     @Override
                     public void onClick(DialogInterface dialog, int which) {
-                        String name = input.getText().toString();
+                        final String name = input.getText().toString();
                         runLookEdit("Couldn't rename look",
                                 () -> TomteLutManager.renameEntry(TomteLutActivity.this, entry.id, name),
-                                null);
+                                new Runnable() {
+                                    @Override
+                                    public void run() {
+                                        String trimmed = name.trim();
+                                        if (!trimmed.isEmpty()) {
+                                            if (trimmed.length() > 28) trimmed = trimmed.substring(0, 28);
+                                            entry.name = trimmed;
+                                        }
+                                        if (onRenamed != null) onRenamed.run();
+                                    }
+                                });
                     }
                 })
                 .setNegativeButton("Cancel", null)

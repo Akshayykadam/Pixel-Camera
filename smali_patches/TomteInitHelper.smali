@@ -5079,6 +5079,74 @@
     return-void
 .end method
 
+.method public static applyPhotoIspToBuilder(Landroid/hardware/camera2/CaptureRequest$Builder;)V
+    .locals 3
+
+    if-nez p0, :cond_0
+
+    return-void
+
+    :cond_0
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isVideoMode()Z
+
+    move-result v0
+
+    if-eqz v0, :cond_1
+
+    return-void
+
+    :cond_1
+    const/4 v2, 0x2
+
+    :try_start_0
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getEdgeMode()I
+
+    move-result v0
+
+    if-ge v0, v2, :cond_2
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCamera2EdgeMode()I
+
+    move-result v0
+
+    sget-object v1, Landroid/hardware/camera2/CaptureRequest;->EDGE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v0
+
+    invoke-virtual {p0, v1, v0}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
+    :try_end_0
+    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_0
+
+    :catch_0
+    :cond_2
+    :try_start_1
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getNoiseReductionMode()I
+
+    move-result v0
+
+    if-ge v0, v2, :cond_3
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getCamera2NoiseReductionMode()I
+
+    move-result v0
+
+    sget-object v1, Landroid/hardware/camera2/CaptureRequest;->NOISE_REDUCTION_MODE:Landroid/hardware/camera2/CaptureRequest$Key;
+
+    invoke-static {v0}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;
+
+    move-result-object v0
+
+    invoke-virtual {p0, v1, v0}, Landroid/hardware/camera2/CaptureRequest$Builder;->set(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V
+    :try_end_1
+    .catch Ljava/lang/Throwable; {:try_start_1 .. :try_end_1} :catch_1
+
+    :catch_1
+    :cond_3
+    return-void
+.end method
+
 .method public static applyVideoIspToBuilder(Landroid/hardware/camera2/CaptureRequest$Builder;)V
     .locals 2
 
@@ -5092,6 +5160,8 @@
     move-result v0
 
     if-nez v0, :cond_chk_edge
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->applyPhotoIspToBuilder(Landroid/hardware/camera2/CaptureRequest$Builder;)V
 
     return-void
 

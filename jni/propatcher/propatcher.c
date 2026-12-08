@@ -2738,44 +2738,103 @@ static void read_edge_luma(uint8_t* luma, const uint8_t* row, int width, int cha
     }
 }
 
-// Adjust visible edges and optionally smooth small luma variations in flat areas.
+static void compute_edge_hblur_5(const uint8_t* src, uint8_t* dst, int width) {
+    for (int x = 0; x < 2 && x < width; x++) {
+        int xm2 = x >= 2 ? x - 2 : 0;
+        int xm1 = x >= 1 ? x - 1 : 0;
+        int xp1 = x + 1 < width ? x + 1 : width - 1;
+        int xp2 = x + 2 < width ? x + 2 : width - 1;
+        dst[x] = (uint8_t)((src[xm2] + 4 * src[xm1] + 6 * src[x] + 4 * src[xp1] + src[xp2] + 8) >> 4);
+    }
+    int x = 2;
+    const uint16x8_t k6 = vdupq_n_u16(6);
+    for (; x <= width - 10; x += 8) {
+        uint8x8_t s_m2 = vld1_u8(src + x - 2);
+        uint8x8_t s_m1 = vld1_u8(src + x - 1);
+        uint8x8_t s_0  = vld1_u8(src + x);
+        uint8x8_t s_p1 = vld1_u8(src + x + 1);
+        uint8x8_t s_p2 = vld1_u8(src + x + 2);
+        uint16x8_t sum = vaddl_u8(s_m2, s_p2);
+        sum = vaddq_u16(sum, vshlq_n_u16(vaddl_u8(s_m1, s_p1), 2));
+        sum = vmlaq_u16(sum, vmovl_u8(s_0), k6);
+        vst1_u8(dst + x, vrshrn_n_u16(sum, 4));
+    }
+    for (; x < width; x++) {
+        int xm2 = x >= 2 ? x - 2 : 0;
+        int xm1 = x >= 1 ? x - 1 : 0;
+        int xp1 = x + 1 < width ? x + 1 : width - 1;
+        int xp2 = x + 2 < width ? x + 2 : width - 1;
+        dst[x] = (uint8_t)((src[xm2] + 4 * src[xm1] + 6 * src[x] + 4 * src[xp1] + src[xp2] + 8) >> 4);
+    }
+}
+
+// Adjust visible edges and optionally smooth flat-area noise using a 5x5 DoG-scale
+// binomial filter so Photo Sharpness (Soft/Natural) visibly cancels multi-pixel HDR+
+// unsharp halos while Light Noise Reduction cleans flat regions without smearing edges.
 // All three RGB channels receive the same delta, with shared clipping limits.
 static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels, int stride,
                               int strength, int denoise) {
-    uint8_t* rows = malloc((size_t)width * 3);
-    if (!rows) return;
-    const uint8x8_t scale = vdup_n_u8((uint8_t)abs(strength));
+    uint8_t* buf = malloc((size_t)width * 10);
+    if (!buf) return;
+    uint8_t* u[5];
+    uint8_t* h[5];
+    for (int i = 0; i < 5; i++) {
+        u[i] = buf + (size_t)i * width;
+        h[i] = buf + (size_t)(5 + i) * width;
+    }
+
+    int edge_scale = strength < 0
+        ? (abs(strength) * 80 + 64) >> 7
+        : (abs(strength) * 112 + 64) >> 7;
+    if (edge_scale > 128) edge_scale = 128;
+    const uint8x8_t scale = vdup_n_u8((uint8_t)edge_scale);
     const uint8x8_t sharpen = vdup_n_u8(strength < 0 ? 255 : 0);
-    uint8_t* above = rows;
-    uint8_t* center = above + width;
-    uint8_t* below = center + width;
-    read_edge_luma(above, data, width, channels);
-    read_edge_luma(center, data + stride, width, channels);
-    for (int y = 1; y < height - 1; y++) {
+    const uint8x8_t edge_thresh = vdup_n_u8(strength != 0 ? 6 : 255);
+    const uint8x8_t flat_thresh = vdup_n_u8(14);
+    const uint8x8_t cap_edge = vdup_n_u8(40);
+    const uint8x8_t cap_flat = vdup_n_u8(14);
+    const uint8x8_t scale_flat = vdup_n_u8(96);
+    const uint16x8_t k6 = vdupq_n_u16(6);
+
+    read_edge_luma(u[2], data, width, channels);
+    memcpy(u[0], u[2], (size_t)width);
+    memcpy(u[1], u[2], (size_t)width);
+    read_edge_luma(u[3], data + (size_t)(height > 1 ? 1 : 0) * stride, width, channels);
+    read_edge_luma(u[4], data + (size_t)(height > 2 ? 2 : height - 1) * stride, width, channels);
+    for (int i = 0; i < 5; i++) {
+        compute_edge_hblur_5(u[i], h[i], width);
+    }
+
+    for (int y = 0; y < height; y++) {
         uint8_t* row = data + (size_t)y * stride;
-        read_edge_luma(below, row + stride, width, channels);
-        int x = 1;
-        for (; x <= width - 9; x += 8) {
-            uint8x8_t left = vld1_u8(center + x - 1);
-            uint8x8_t right = vld1_u8(center + x + 1);
-            uint8x8_t top = vld1_u8(above + x);
-            uint8x8_t bottom = vld1_u8(below + x);
-            uint8x8_t mid = vld1_u8(center + x);
-            uint16x8_t sum = vaddq_u16(vaddl_u8(left, right), vaddl_u8(top, bottom));
-            uint8x8_t blur = vrshrn_n_u16(sum, 2);
-            uint8x8_t edge = vmax_u8(vabd_u8(left, right), vabd_u8(top, bottom));
-            uint8x8_t active = vcge_u8(edge, vdup_n_u8(14));
+        int x = 2;
+        for (; x <= width - 10; x += 8) {
+            uint8x8_t bsum_lo = vld1_u8(h[0] + x);
+            uint16x8_t bsum = vaddl_u8(bsum_lo, vld1_u8(h[4] + x));
+            bsum = vaddq_u16(bsum, vshlq_n_u16(vaddl_u8(vld1_u8(h[1] + x), vld1_u8(h[3] + x)), 2));
+            bsum = vmlaq_u16(bsum, vmovl_u8(vld1_u8(h[2] + x)), k6);
+            uint8x8_t blur = vrshrn_n_u16(bsum, 4);
+
+            uint8x8_t mid = vld1_u8(u[2] + x);
+            uint8x8_t grad1 = vmax_u8(
+                vabd_u8(vld1_u8(u[2] + x - 1), vld1_u8(u[2] + x + 1)),
+                vabd_u8(vld1_u8(u[1] + x), vld1_u8(u[3] + x))
+            );
+            uint8x8_t grad2 = vmax_u8(
+                vabd_u8(vld1_u8(u[2] + x - 2), vld1_u8(u[2] + x + 2)),
+                vabd_u8(vld1_u8(u[0] + x), vld1_u8(u[4] + x))
+            );
+            uint8x8_t edge = vmax_u8(grad1, grad2);
+            uint8x8_t active = vcge_u8(edge, edge_thresh);
             uint8x8_t residual = vabd_u8(blur, mid);
-            uint8x8_t amount = vmin_u8(residual, vdup_n_u8(16));
-            amount = vshrn_n_u16(vmull_u8(amount, scale), 7);
+            uint8x8_t amount = vmin_u8(residual, cap_edge);
+            amount = vrshrn_n_u16(vmull_u8(amount, scale), 7);
             amount = vand_u8(amount, active);
             uint8x8_t brighten = veor_u8(vcgt_u8(blur, mid), sharpen);
             if (denoise) {
-                uint8x8_t horizontal = vmax_u8(vabd_u8(left, mid), vabd_u8(right, mid));
-                uint8x8_t vertical = vmax_u8(vabd_u8(top, mid), vabd_u8(bottom, mid));
-                uint8x8_t flat = vcge_u8(vdup_n_u8(10), vmax_u8(horizontal, vertical));
-                flat = vbic_u8(flat, active);
-                uint8x8_t smooth = vrshr_n_u8(vmin_u8(residual, vdup_n_u8(8)), 1);
+                uint8x8_t flat = vcle_u8(edge, flat_thresh);
+                if (strength != 0) flat = vbic_u8(flat, active);
+                uint8x8_t smooth = vrshrn_n_u16(vmull_u8(vmin_u8(residual, cap_flat), scale_flat), 7);
                 amount = vbsl_u8(flat, smooth, amount);
                 brighten = vbsl_u8(flat, vcgt_u8(blur, mid), brighten);
             }
@@ -2804,21 +2863,32 @@ static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels
                 }
             }
         }
-        for (; x < width - 1; x++) {
-            int edge = abs(center[x - 1] - center[x + 1]) >= 14 || abs(above[x] - below[x]) >= 14;
-            int delta = ((center[x - 1] + center[x + 1] + above[x] + below[x] + 2) >> 2) - center[x];
+        for (int tx = 0; tx < width; tx++) {
+            if (tx >= 2 && tx < x) continue;
+            int xm1 = tx >= 1 ? tx - 1 : 0;
+            int xp1 = tx + 1 < width ? tx + 1 : width - 1;
+            int xm2 = tx >= 2 ? tx - 2 : 0;
+            int xp2 = tx + 2 < width ? tx + 2 : width - 1;
+            int grad1 = abs(u[2][xm1] - u[2][xp1]);
+            int gradv1 = abs(u[1][tx] - u[3][tx]);
+            if (gradv1 > grad1) grad1 = gradv1;
+            int grad2 = abs(u[2][xm2] - u[2][xp2]);
+            int gradv2 = abs(u[0][tx] - u[4][tx]);
+            if (gradv2 > grad2) grad2 = gradv2;
+            int edge = grad1 > grad2 ? grad1 : grad2;
+            int blur = (h[0][tx] + 4 * h[1][tx] + 6 * h[2][tx] + 4 * h[3][tx] + h[4][tx] + 8) >> 4;
+            int delta = blur - u[2][tx];
             int amount = 0;
-            if (edge) {
-                amount = abs(delta) < 16 ? abs(delta) : 16;
-                amount = amount * abs(strength) / 128;
+            if (strength != 0 && edge >= 6) {
+                amount = abs(delta) < 40 ? abs(delta) : 40;
+                amount = (amount * edge_scale + 64) >> 7;
                 if (strength < 0) delta = -delta;
-            } else if (denoise && abs(center[x] - center[x - 1]) <= 10 &&
-                       abs(center[x] - center[x + 1]) <= 10 && abs(center[x] - above[x]) <= 10 &&
-                       abs(center[x] - below[x]) <= 10) {
-                amount = (abs(delta) < 8 ? abs(delta) + 1 : 8) / 2;
+            } else if (denoise && edge <= 14) {
+                amount = abs(delta) < 14 ? abs(delta) : 14;
+                amount = (amount * 96 + 64) >> 7;
             }
             if (!amount) continue;
-            uint8_t* p = row + (size_t)x * channels;
+            uint8_t* p = row + (size_t)tx * channels;
             const int color_channels = channels == 1 ? 1 : 3;
             for (int c = 0; c < color_channels; c++) {
                 int headroom = delta > 0 ? 255 - p[c] : p[c];
@@ -2826,12 +2896,20 @@ static void adjust_jpeg_edges(uint8_t* data, int width, int height, int channels
             }
             for (int c = 0; c < color_channels; c++) p[c] += delta > 0 ? amount : -amount;
         }
-        uint8_t* recycled = above;
-        above = center;
-        center = below;
-        below = recycled;
+        uint8_t* recycled_u = u[0];
+        uint8_t* recycled_h = h[0];
+        for (int i = 0; i < 4; i++) {
+            u[i] = u[i + 1];
+            h[i] = h[i + 1];
+        }
+        u[4] = recycled_u;
+        h[4] = recycled_h;
+        int next_y = y + 3;
+        if (next_y >= height) next_y = height - 1;
+        read_edge_luma(u[4], data + (size_t)next_y * stride, width, channels);
+        compute_edge_hblur_5(u[4], h[4], width);
     }
-    free(rows);
+    free(buf);
 }
 
 static inline int16x8_t jpeg_grain_delta(uint32x4_t* state, uint8x8_t luma, int channels, int strength) {

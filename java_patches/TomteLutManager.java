@@ -33,6 +33,7 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
@@ -54,6 +55,11 @@ public final class TomteLutManager {
     private static final int MIN_CUBE_SIZE = 2;
     private static final int MAX_CUBE_SIZE = 65;
     private static final int INTENSITY_STEPS = 10;
+    public static final int SORT_NAME_ASC = 0;
+    public static final int SORT_NAME_DESC = 1;
+    public static final int SORT_NEWEST = 2;
+    public static final int SORT_OLDEST = 3;
+    public static final int SORT_CUSTOMIZED = 4;
     private static final int BIN_MAGIC = 0x544C5533;
     private static final int BIN_VERSION = 1;
     private static final String PREFS_NAME = "tomte_user_luts";
@@ -97,6 +103,7 @@ public final class TomteLutManager {
         public final float[] domainMin;
         public final float[] domainMax;
         public long version;
+        public long createdAt;
         public int accentRgb;
 
         LutEntry(int id, String name, int size, float intensity,
@@ -109,10 +116,12 @@ public final class TomteLutManager {
             this.domainMin = domainMin;
             this.domainMax = domainMax;
             this.version = version;
+            this.createdAt = id;
             this.accentRgb = accentRgb;
         }
 
         void copyTuningFrom(LutEntry src) {
+            this.createdAt = src.createdAt;
             this.intensity = src.intensity;
             this.liveIntensity = src.liveIntensity;
             this.halation = src.halation;
@@ -319,6 +328,7 @@ public final class TomteLutManager {
         LutEntry entry = new LutEntry(
                 freeId, finalName, parsed.size, 1.0f,
                 parsed.domainMin.clone(), parsed.domainMax.clone(), nextPreviewVersionLocked(), accent);
+        entry.createdAt = System.currentTimeMillis();
 
         boolean saved = false;
         try {
@@ -583,6 +593,125 @@ public final class TomteLutManager {
         sDirtyForUi = true;
     }
 
+    public static synchronized boolean reorderEntries(Context ctx, int[] orderedIds) throws IOException {
+        ensureInitialized(ctx);
+        if (orderedIds == null || sEntries.size() < 2) return false;
+        List<LutEntry> prev = new ArrayList<>(sEntries);
+        Map<Integer, LutEntry> byId = new HashMap<>();
+        for (LutEntry e : sEntries) {
+            byId.put(e.id, e);
+        }
+        List<LutEntry> reordered = new ArrayList<>(sEntries.size());
+        for (int id : orderedIds) {
+            LutEntry e = byId.remove(id);
+            if (e != null) reordered.add(e);
+        }
+        for (LutEntry leftover : prev) {
+            if (byId.remove(leftover.id) != null) reordered.add(leftover);
+        }
+        boolean changed = reordered.size() == prev.size();
+        if (changed) {
+            boolean anyDiff = false;
+            for (int i = 0; i < prev.size(); i++) {
+                if (prev.get(i).id != reordered.get(i).id) {
+                    anyDiff = true;
+                    break;
+                }
+            }
+            if (!anyDiff) return false;
+        }
+        sEntries.clear();
+        sEntries.addAll(reordered);
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            sEntries.clear();
+            sEntries.addAll(prev);
+            throw ex;
+        }
+        sDirtyForUi = true;
+        return true;
+    }
+
+    public static synchronized boolean moveEntry(Context ctx, int lookId, int delta) throws IOException {
+        ensureInitialized(ctx);
+        int idx = -1;
+        for (int i = 0; i < sEntries.size(); i++) {
+            if (sEntries.get(i).id == lookId) {
+                idx = i;
+                break;
+            }
+        }
+        int target = idx + delta;
+        if (idx < 0 || target < 0 || target >= sEntries.size() || target == idx) {
+            return false;
+        }
+        Collections.swap(sEntries, idx, target);
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            Collections.swap(sEntries, idx, target);
+            throw ex;
+        }
+        sDirtyForUi = true;
+        return true;
+    }
+
+    public static synchronized void sortEntries(Context ctx, final int mode) throws IOException {
+        ensureInitialized(ctx);
+        if (sEntries.size() < 2) return;
+        List<LutEntry> prev = new ArrayList<>(sEntries);
+        Collections.sort(sEntries, new Comparator<LutEntry>() {
+            @Override
+            public int compare(LutEntry a, LutEntry b) {
+                switch (mode) {
+                    case SORT_NAME_DESC:
+                        return String.CASE_INSENSITIVE_ORDER.compare(b.name, a.name);
+                    case SORT_NEWEST: {
+                        int c = Long.compare(b.createdAt, a.createdAt);
+                        return c != 0 ? c : Integer.compare(b.id, a.id);
+                    }
+                    case SORT_OLDEST: {
+                        int c = Long.compare(a.createdAt, b.createdAt);
+                        return c != 0 ? c : Integer.compare(a.id, b.id);
+                    }
+                    case SORT_CUSTOMIZED: {
+                        int ca = isEntryCustomized(a) ? 1 : 0;
+                        int cb = isEntryCustomized(b) ? 1 : 0;
+                        if (ca != cb) return Integer.compare(cb, ca);
+                        return String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name);
+                    }
+                    case SORT_NAME_ASC:
+                    default:
+                        return String.CASE_INSENSITIVE_ORDER.compare(a.name, b.name);
+                }
+            }
+        });
+        try {
+            saveMetadataLocked(ctx);
+        } catch (IOException ex) {
+            sEntries.clear();
+            sEntries.addAll(prev);
+            throw ex;
+        }
+        sDirtyForUi = true;
+    }
+
+    private static boolean isEntryCustomized(LutEntry e) {
+        return Math.round(e.intensity * 100.0f) != 100
+                || e.halation > 0.01f
+                || e.fade > 0.01f
+                || e.vignette > 0.01f
+                || Math.abs(e.contrast) > 0.01f
+                || Math.abs(e.shadows) > 0.01f
+                || Math.abs(e.highlights) > 0.01f
+                || Math.abs(e.vibrance) > 0.01f
+                || Math.abs(e.tint) > 0.01f
+                || Math.abs(e.warmth) > 0.01f
+                || Math.abs(e.sharpness - 1.0f) > 0.02f
+                || e.grain > 0.01f;
+    }
+
     public static synchronized void deleteEntry(Context ctx, int lookId) throws IOException {
         ensureInitialized(ctx);
         LutEntry entry = findEntryLocked(lookId);
@@ -839,10 +968,12 @@ public final class TomteLutManager {
                 if (size < MIN_CUBE_SIZE || size > MAX_CUBE_SIZE) continue;
                 float intensity = (float) o.optDouble("intensity", 1.0);
                 long version = o.optLong("version", 1L);
+                long createdAt = o.optLong("createdAt", id);
                 int accent = o.optInt("accent", 0xFFA8C7FA);
                 float[] dmin = readFloatArray(o.optJSONArray("domMin"), 0.0f);
                 float[] dmax = readFloatArray(o.optJSONArray("domMax"), 1.0f);
                 LutEntry entry = new LutEntry(id, name, size, intensity, dmin, dmax, version, accent);
+                entry.createdAt = createdAt;
                 entry.halation = clamp01Or((float) o.optDouble("halation", 0.0), 0.0f);
                 entry.fade = clamp01Or((float) o.optDouble("fade", 0.0), 0.0f);
                 entry.vignette = clamp01Or((float) o.optDouble("vignette", 0.0), 0.0f);
@@ -875,6 +1006,7 @@ public final class TomteLutManager {
                 o.put("size", e.size);
                 o.put("intensity", e.intensity);
                 o.put("version", e.version);
+                o.put("createdAt", e.createdAt);
                 o.put("accent", e.accentRgb);
                 o.put("domMin", toJsonArray(e.domainMin));
                 o.put("domMax", toJsonArray(e.domainMax));
@@ -1259,5 +1391,66 @@ public final class TomteLutManager {
 
     private static float clamp01(float v) {
         return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+    }
+
+    private static final String XMP_DC_LI_START = "<dc:description><rdf:Alt><rdf:li xml:lang=\"x-default\">";
+    private static final String XMP_DC_LI_END = "</rdf:li></rdf:Alt></dc:description>";
+
+    public static String escapeXmlText(String value) {
+        if (value == null) return "";
+        StringBuilder sb = new StringBuilder(value.length());
+        for (int i = 0; i < value.length(); i++) {
+            char c = value.charAt(i);
+            switch (c) {
+                case '&': sb.append("&amp;"); break;
+                case '<': sb.append("&lt;"); break;
+                case '>': sb.append("&gt;"); break;
+                case '"': sb.append("&quot;"); break;
+                case '\'': sb.append("&apos;"); break;
+                default:
+                    if (c >= 0x20 || c == '\t' || c == '\n' || c == '\r') sb.append(c);
+                    break;
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String unescapeXmlText(String value) {
+        if (value == null || value.isEmpty()) return value;
+        return value.replace("&apos;", "'")
+                .replace("&quot;", "\"")
+                .replace("&gt;", ">")
+                .replace("&lt;", "<")
+                .replace("&amp;", "&");
+    }
+
+    public static String mergeLookDescriptionIntoXmp(String existingXmp, String lookTag) {
+        if (lookTag == null || lookTag.isEmpty()) return existingXmp;
+        String descBlock = "<rdf:Description rdf:about=\"\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">"
+                + XMP_DC_LI_START + escapeXmlText(lookTag) + XMP_DC_LI_END
+                + "</rdf:Description>";
+        if (existingXmp == null || existingXmp.trim().isEmpty()) {
+            return "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">"
+                    + "<rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
+                    + descBlock
+                    + "</rdf:RDF></x:xmpmeta>";
+        }
+        if (existingXmp.contains("dc:description")) return existingXmp;
+        int idx = existingXmp.lastIndexOf("</rdf:RDF>");
+        if (idx >= 0) {
+            return existingXmp.substring(0, idx) + descBlock + existingXmp.substring(idx);
+        }
+        return existingXmp;
+    }
+
+    public static String extractLookDescriptionFromXmp(String xmp) {
+        if (xmp == null || xmp.isEmpty()) return null;
+        int start = xmp.indexOf(XMP_DC_LI_START);
+        if (start < 0) return null;
+        start += XMP_DC_LI_START.length();
+        int end = xmp.indexOf(XMP_DC_LI_END, start);
+        if (end <= start) return null;
+        String extracted = unescapeXmlText(xmp.substring(start, end));
+        return extracted.startsWith("Look: ") ? extracted : null;
     }
 }
