@@ -18,5 +18,6 @@ val proImageQualityPatch = resourcePatch(
     execute {
         PixelCameraPatchUtils.injectImageQualityPreferences(this)
         PixelCameraPatchUtils.injectPhotoTimestampPreferences(this)
+        PixelCameraPatchUtils.injectGalleryQueries(this)
     }
 }

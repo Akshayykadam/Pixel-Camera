@@ -1,10 +1,20 @@
 package app.morphe.patches.pixelcamera
 
+import app.morphe.patcher.extensions.InstructionExtensions.addInstructionsWithLabels
+import app.morphe.patcher.patch.BytecodePatchContext
 import app.morphe.patcher.patch.ResourcePatchContext
 import app.morphe.patcher.util.proxy.mutableTypes.MutableClass
 import app.morphe.patcher.util.proxy.mutableTypes.MutableMethod
+import app.morphe.patcher.util.smali.ExternalLabel
 import app.morphe.patcher.util.smali.toInstructions
+import com.android.tools.smali.dexlib2.AccessFlags
 import com.android.tools.smali.dexlib2.Opcode
+import com.android.tools.smali.dexlib2.iface.ClassDef
+import com.android.tools.smali.dexlib2.iface.instruction.OneRegisterInstruction
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference
+import com.android.tools.smali.dexlib2.iface.reference.StringReference
+import org.w3c.dom.Element
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11n
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction11x
 import com.android.tools.smali.dexlib2.builder.instruction.BuilderInstruction10x
@@ -570,6 +580,371 @@ object PixelCameraPatchUtils {
         }
 
         clazz.methods.add(newMethod)
+    }
+
+    /**
+     * Rebinds stock getLaunchIntentForPackage("com.google.android.apps.photos") helpers
+     * (hpq.cE / hwb.x) so patched/cloned Google Photos and custom galleries resolve cleanly.
+     */
+    fun hookGalleryLaunchIntent(clazz: MutableClass?) {
+        if (clazz == null) return
+        for (method in clazz.methods) {
+            if (!AccessFlags.STATIC.isSet(method.accessFlags)) continue
+            if (method.parameterTypes != listOf("Landroid/content/Context;")) continue
+            val impl = method.implementation ?: continue
+            val insns = impl.instructions.toList()
+            val hasLaunchCall = insns.any { ins ->
+                val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                ref?.name == "getLaunchIntentForPackage"
+            }
+            if (!hasLaunchCall) continue
+
+            for (i in insns.indices.reversed()) {
+                val ins = insns[i]
+                if (ins.opcode != Opcode.CONST_STRING && ins.opcode != Opcode.CONST_STRING_JUMBO) continue
+                val strRef = (ins as? ReferenceInstruction)?.reference as? StringReference ?: continue
+                if (strRef.string != "com.google.android.apps.photos") continue
+                val reg = (ins as? OneRegisterInstruction)?.registerA ?: continue
+                val replacement = """
+                    invoke-static/range {p0 .. p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolvePhotosOrGalleryPackage(Landroid/content/Context;)Ljava/lang/String;
+                    move-result-object v$reg
+                """.trimIndent().toInstructions(method)
+                if (replacement.size == 2) {
+                    impl.replaceInstruction(i, replacement[0])
+                    impl.addInstruction(i + 1, replacement[1])
+                }
+            }
+        }
+    }
+
+    /**
+     * Hooks lys.e(Intent, View, Bitmap)Z to handle third-party / System default galleries
+     * without hanging on FilmstripTransitionLayout, while preserving the 100% native seamless
+     * transition and in-flight processing handoff for stock, patched, and cloned Google Photos.
+     */
+    fun hookLysReviewMethod(clazz: MutableClass?) {
+        if (clazz == null) return
+        val method = clazz.methods.firstOrNull {
+            it.name == "e" &&
+            it.parameterTypes == listOf("Landroid/content/Intent;", "Landroid/view/View;", "Landroid/graphics/Bitmap;") &&
+            it.returnType == "Z"
+        } ?: return
+        val impl = method.implementation ?: return
+        val alreadyHooked = impl.instructions.any { ins ->
+            val ref = (ins as? ReferenceInstruction)?.reference?.toString().orEmpty()
+            ref.contains("handleCustomGalleryReview") || ref.contains("prepareReviewIntent")
+        }
+        if (alreadyHooked) return
+
+        val paramRegs = 4 // p0(this), p1(Intent), p2(View), p3(Bitmap)
+        val localCount = impl.registerCount - paramRegs
+        val activityField = clazz.fields.firstOrNull { it.type == "Landroid/app/Activity;" }
+        val filmstripField = clazz.fields.firstOrNull { it.type.contains("FilmstripTransitionLayout") }
+
+        if (activityField != null && localCount >= 2) {
+            val filmstripLoad = if (filmstripField != null) {
+                "iget-object v1, p0, ${clazz.type}->${filmstripField.name}:${filmstripField.type}"
+            } else {
+                "const/4 v1, 0x0"
+            }
+            val smali = """
+                iget-object v0, p0, ${clazz.type}->${activityField.name}:${activityField.type}
+                $filmstripLoad
+                invoke-static {v0, p1, p2, v1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->handleCustomGalleryReview(Landroid/app/Activity;Landroid/content/Intent;Landroid/view/View;Landroid/view/View;)Z
+                move-result v0
+                if-eqz v0, :cond_native_review
+                const/4 v0, 0x0
+                return v0
+                :cond_native_review
+                invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
+                move-result-object p1
+            """.trimIndent()
+            method.addInstructionsWithLabels(0, smali)
+        } else {
+            val smali = """
+                invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
+                move-result-object p1
+            """.trimIndent()
+            val newIns = smali.toInstructions(method)
+            var pos = 0
+            for (ni in newIns) {
+                impl.addInstruction(pos++, ni)
+            }
+        }
+    }
+
+    private fun getReadOnlyClassDef(wrapper: Any): ClassDef? {
+        if (wrapper is ClassDef) return wrapper
+        try {
+            val m = wrapper.javaClass.methods.firstOrNull {
+                it.name == "getClassDef" && it.parameterTypes.isEmpty()
+            }
+            if (m != null) {
+                m.isAccessible = true
+                return m.invoke(wrapper) as? ClassDef
+            }
+            val f = wrapper.javaClass.declaredFields.firstOrNull {
+                ClassDef::class.java.isAssignableFrom(it.type)
+            }
+            if (f != null) {
+                f.isAccessible = true
+                return f.get(wrapper) as? ClassDef
+            }
+        } catch (_: Throwable) {}
+        return null
+    }
+
+    private fun computeLocalRegisterCount(method: MutableMethod): Int {
+        val impl = method.implementation ?: return 0
+        val isStatic = AccessFlags.STATIC.isSet(method.accessFlags)
+        var paramRegs = if (isStatic) 0 else 1
+        for (p in method.parameterTypes) {
+            paramRegs += if (p == "J" || p == "D") 2 else 1
+        }
+        return impl.registerCount - paramRegs
+    }
+
+    /**
+     * Ensures patched (custom-signed) and cloned/renamed Google Photos installations work
+     * natively without triggering the "Download Google Photos" prompt:
+     *  1. Bypasses Play Services GoogleSignatureVerifier checks specifically for Google Photos
+     *     (stock, patched, or cloned) and the user-selected photo viewer.
+     *  2. Rewrites PackageManager lookups hardcoded to "com.google.android.apps.photos" to
+     *     TomteInitHelper.resolvePhotosOrGalleryPackageNoCtx().
+     *  3. Short-circuits boolean Google Photos availability checks on lys's Photos checker field
+     *     whenever any valid photo viewer is installed.
+     */
+    fun bypassPhotosSignatureAndAvailabilityChecks(context: BytecodePatchContext) {
+        val (_, classMap) = resolvePatchClassesAndMap(context)
+        if (classMap == null || classMap.isEmpty()) return
+
+        val pmMethods = setOf(
+            "getPackageInfo",
+            "getApplicationInfo",
+            "getLaunchIntentForPackage",
+            "getApplicationEnabledSetting",
+            "getPackageUid",
+            "isPackageSuspended"
+        )
+
+        val lysFieldTypes = mutableSetOf<String>()
+        val lysWrapper = classMap["Llys;"]
+        if (lysWrapper != null) {
+            getReadOnlyClassDef(lysWrapper)?.fields?.forEach { field ->
+                val t = field.type
+                if (t.startsWith("L") && !t.startsWith("Landroid/") && !t.startsWith("Ljava/") && !t.startsWith("Lj\$/")) {
+                    lysFieldTypes.add(t)
+                }
+            }
+        }
+
+        val verifierTypes = mutableListOf<String>()
+        val pmPhotosTypes = mutableListOf<String>()
+        val lysCheckerTypes = mutableListOf<String>()
+
+        for ((desc, wrapper) in classMap.entries) {
+            if (desc.startsWith("Lcom/google/android/patch/")) continue
+            val classDef = getReadOnlyClassDef(wrapper) ?: continue
+
+            var isVerifier = desc.contains("GoogleSignatureVerifier")
+            var hasPmPhotosLookup = false
+            var hasPhotosString = false
+
+            for (method in classDef.methods) {
+                val impl = method.implementation ?: continue
+                var methodHasPhotosStr = false
+                var methodHasPmCall = false
+                for (ins in impl.instructions) {
+                    val ref = (ins as? ReferenceInstruction)?.reference ?: continue
+                    if (ref is StringReference) {
+                        val str = ref.string
+                        if (str == "GoogleSignatureVerifier") {
+                            isVerifier = true
+                        } else if (str == "com.google.android.apps.photos") {
+                            methodHasPhotosStr = true
+                            hasPhotosString = true
+                        }
+                    } else if (ref is MethodReference) {
+                        if (ref.definingClass == "Landroid/content/pm/PackageManager;" && ref.name in pmMethods) {
+                            methodHasPmCall = true
+                        }
+                    }
+                }
+                if (methodHasPhotosStr && methodHasPmCall) {
+                    hasPmPhotosLookup = true
+                }
+            }
+
+            if (isVerifier) verifierTypes.add(desc)
+            if (hasPmPhotosLookup) pmPhotosTypes.add(desc)
+            if (hasPhotosString && desc in lysFieldTypes) lysCheckerTypes.add(desc)
+        }
+
+        // 1. Bypass GoogleSignatureVerifier for trusted Google Photos & configured gallery packages
+        for (desc in verifierTypes) {
+            val clazz = context.mutableClassDefByOrNull(desc) ?: continue
+            for (method in clazz.methods) {
+                if (method.returnType != "Z") continue
+                val impl = method.implementation ?: continue
+                if (impl.instructions.isEmpty()) continue
+                val firstParam = method.parameterTypes.firstOrNull() ?: continue
+                if (firstParam != "Ljava/lang/String;" && firstParam != "Landroid/content/pm/PackageInfo;") continue
+                if (computeLocalRegisterCount(method) < 1) continue
+                val alreadyHooked = impl.instructions.any { ins ->
+                    (ins as? ReferenceInstruction)?.reference?.toString()?.contains("isTrustedGalleryOrPhotosPackage") == true
+                }
+                if (alreadyHooked) continue
+
+                val isStatic = AccessFlags.STATIC.isSet(method.accessFlags)
+                val paramReg = if (isStatic) "p0" else "p1"
+                val helperCall = if (firstParam == "Ljava/lang/String;") {
+                    "invoke-static/range {$paramReg .. $paramReg}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isTrustedGalleryOrPhotosPackage(Ljava/lang/String;)Z"
+                } else {
+                    "invoke-static/range {$paramReg .. $paramReg}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isTrustedGalleryOrPhotosPackageInfo(Landroid/content/pm/PackageInfo;)Z"
+                }
+                try {
+                    method.addInstructionsWithLabels(
+                        0,
+                        """
+                            $helperCall
+                            move-result v0
+                            if-eqz v0, :stock
+                            const/4 v0, 0x1
+                            return v0
+                        """.trimIndent(),
+                        ExternalLabel("stock", impl.instructions.first())
+                    )
+                } catch (_: Throwable) {}
+            }
+        }
+
+        // 2. Rebind hardcoded PackageManager lookups for "com.google.android.apps.photos"
+        for (desc in pmPhotosTypes) {
+            val clazz = context.mutableClassDefByOrNull(desc) ?: continue
+            for (method in clazz.methods) {
+                // Skip gallery intent factory/launch methods already hooked explicitly
+                if ((desc == "Lhwb;" || desc == "Lhpq;") &&
+                    (method.returnType == "Landroid/content/Intent;" || method.parameterTypes == listOf("Landroid/content/Context;"))) continue
+                val impl = method.implementation ?: continue
+                val insns = impl.instructions.toList()
+                val hasPmCall = insns.any { ins ->
+                    val ref = (ins as? ReferenceInstruction)?.reference as? MethodReference
+                    ref?.definingClass == "Landroid/content/pm/PackageManager;" && ref.name in pmMethods
+                }
+                if (!hasPmCall) continue
+
+                for (i in insns.indices.reversed()) {
+                    val ins = insns[i]
+                    if (ins.opcode != Opcode.CONST_STRING && ins.opcode != Opcode.CONST_STRING_JUMBO) continue
+                    val strRef = (ins as? ReferenceInstruction)?.reference as? StringReference ?: continue
+                    if (strRef.string != "com.google.android.apps.photos") continue
+                    val reg = (ins as? OneRegisterInstruction)?.registerA ?: continue
+                    try {
+                        val replacement = """
+                            invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolvePhotosOrGalleryPackageNoCtx()Ljava/lang/String;
+                            move-result-object v$reg
+                        """.trimIndent().toInstructions(method)
+                        if (replacement.size == 2) {
+                            impl.replaceInstruction(i, replacement[0])
+                            impl.addInstruction(i + 1, replacement[1])
+                        }
+                    } catch (_: Throwable) {}
+                }
+            }
+        }
+
+        // 3. Short-circuit boolean Google Photos availability checks on lys's Photos checker helper
+        for (desc in lysCheckerTypes) {
+            val clazz = context.mutableClassDefByOrNull(desc) ?: continue
+            for (method in clazz.methods) {
+                if (method.returnType != "Z") continue
+                val impl = method.implementation ?: continue
+                if (impl.instructions.isEmpty()) continue
+                if (computeLocalRegisterCount(method) < 1) continue
+                val hasPhotosOrResolve = impl.instructions.any { ins ->
+                    val ref = (ins as? ReferenceInstruction)?.reference ?: return@any false
+                    (ref is StringReference && ref.string == "com.google.android.apps.photos") ||
+                        (ref is MethodReference && ref.name == "resolvePhotosOrGalleryPackageNoCtx")
+                }
+                if (!hasPhotosOrResolve) continue
+                val alreadyHooked = impl.instructions.any { ins ->
+                    (ins as? ReferenceInstruction)?.reference?.toString()?.contains("hasAvailablePhotoViewer") == true
+                }
+                if (alreadyHooked) continue
+                try {
+                    method.addInstructionsWithLabels(
+                        0,
+                        """
+                            invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->hasAvailablePhotoViewer()Z
+                            move-result v0
+                            if-eqz v0, :stock
+                            const/4 v0, 0x1
+                            return v0
+                        """.trimIndent(),
+                        ExternalLabel("stock", impl.instructions.first())
+                    )
+                } catch (_: Throwable) {}
+            }
+        }
+    }
+
+    /**
+     * Ensures Android 11+ <queries> visibility for stock, patched, and cloned Google Photos
+     * as well as third-party gallery apps. Idempotent across multiple resource patches.
+     */
+    fun injectGalleryQueries(context: ResourcePatchContext) {
+        context.document("AndroidManifest.xml").use { doc ->
+            val root = doc.documentElement
+            val existingQueries = doc.getElementsByTagName("queries")
+            val queriesElem = if (existingQueries.length > 0) {
+                existingQueries.item(0) as Element
+            } else {
+                val created = doc.createElement("queries")
+                root.appendChild(created)
+                created
+            }
+
+            val required = listOf(
+                Triple("android.intent.action.VIEW", "content", "image/*"),
+                Triple("android.intent.action.VIEW", null, "image/*"),
+                Triple("android.provider.action.REVIEW", null, "image/*"),
+                Triple("android.provider.action.REVIEW_SECURE", null, "image/*"),
+                Triple("com.android.camera.action.REVIEW", null, "image/*"),
+                Triple("com.google.android.apps.photos.mars.api.ACTION_REVIEW", null, "image/*"),
+                Triple("com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE", null, "image/*")
+            )
+
+            val present = mutableSetOf<Triple<String, String?, String>>()
+            val intentNodes = queriesElem.getElementsByTagName("intent")
+            for (i in 0 until intentNodes.length) {
+                val intentEl = intentNodes.item(i) as? Element ?: continue
+                val actions = intentEl.getElementsByTagName("action")
+                val datas = intentEl.getElementsByTagName("data")
+                if (actions.length == 0 || datas.length == 0) continue
+                val act = (actions.item(0) as? Element)?.getAttribute("android:name").orEmpty()
+                val dataEl = datas.item(0) as? Element ?: continue
+                val scheme = dataEl.getAttribute("android:scheme").ifEmpty { null }
+                val mime = dataEl.getAttribute("android:mimeType").orEmpty()
+                if (act.isNotEmpty() && mime.isNotEmpty()) {
+                    present.add(Triple(act, scheme, mime))
+                }
+            }
+
+            for (spec in required) {
+                if (spec in present) continue
+                val intentEl = doc.createElement("intent")
+                val actionEl = doc.createElement("action")
+                actionEl.setAttribute("android:name", spec.first)
+                intentEl.appendChild(actionEl)
+                val dataEl = doc.createElement("data")
+                if (spec.second != null) {
+                    dataEl.setAttribute("android:scheme", spec.second)
+                }
+                dataEl.setAttribute("android:mimeType", spec.third)
+                intentEl.appendChild(dataEl)
+                queriesElem.appendChild(intentEl)
+            }
+        }
     }
 
     /**

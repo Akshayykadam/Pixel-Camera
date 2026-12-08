@@ -154,6 +154,11 @@ val pixelCameraClonePatch = resourcePatch(
             }
         }
 
+        // 6c. Ensure Android 11+ package visibility for patched/cloned Google Photos and gallery apps
+        try {
+            app.morphe.patches.pixelcamera.PixelCameraPatchUtils.injectGalleryQueries(this)
+        } catch (_: Throwable) {}
+
         // 6. Update app name with comprehensive international localization
         try {
             app.morphe.patches.pixelcamera.PixelCameraPatchUtils.injectLocalizedAppNames(this)
