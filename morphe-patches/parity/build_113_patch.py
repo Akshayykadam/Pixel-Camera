@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 
 from port_113_features import (
     PORTRAIT_DEPTH_MODEL,
+    PORTRAIT_DEPTH_POSTPROCESSOR,
     PORTRAIT_HAIR_MODEL,
     PORTRAIT_MATTING_MODEL,
     PORTRAIT_SEGMENTER,
@@ -25,6 +26,7 @@ from port_113_features import (
     patch_native_flags,
     patch_portrait,
     patch_quick_access,
+    patch_telephoto_portrait,
     patch_video,
     patch_zoom_and_focal_cycling,
     replace_once,
@@ -71,6 +73,7 @@ def patch_smali(decoded, package_name, fast_night_sight=False):
         patch_fast_night_sight(decoded)
     patch_video(decoded)
     patch_zoom_and_focal_cycling(decoded)
+    patch_telephoto_portrait(decoded)
     patch_compatibility_and_immersive(decoded)
     patch_content_provider_and_pro_and_creator(decoded, package_name=package_name)
     patch_settings(decoded, STOCK_VERSION, PATCH_VERSION)
@@ -359,8 +362,12 @@ def build_signed_eng_apk(args, stock_merged, res_eng_apk, dex_dir, output_apk, l
 
 def build(args):
     with ZipFile(args.stock_merged) as stock:
-        for model in (PORTRAIT_SEGMENTER, PORTRAIT_DEPTH_MODEL, PORTRAIT_MATTING_MODEL, PORTRAIT_HAIR_MODEL):
-            stock.getinfo(f"assets/{model}")
+        for model in (
+            PORTRAIT_SEGMENTER, PORTRAIT_DEPTH_MODEL, PORTRAIT_DEPTH_POSTPROCESSOR,
+            PORTRAIT_MATTING_MODEL, PORTRAIT_HAIR_MODEL,
+        ):
+            if stock.getinfo(f"assets/{model}").compress_type != ZIP_STORED:
+                raise ValueError(f"Portrait model must be uncompressed for AssetManager.openFd: {model}")
     looks_library = read_looks_library()
     with tempfile.TemporaryDirectory(prefix="camera-113-", dir=args.output.parent) as temporary:
         temp = Path(temporary).resolve()

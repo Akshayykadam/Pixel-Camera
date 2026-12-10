@@ -1,5 +1,52 @@
 # Technical Reverse-Engineering Report: 5x Telephoto Portrait Mode & 10x Quick Zoom
 
+## Pixel Camera 11.3 experiment
+
+The 11.3 patch includes an experimental 5× Portrait route for Pixel 7 Pro,
+8 Pro, 9 Pro and Pro XL, and 10 Pro and Pro XL. These phones have physical
+5× cameras. Coverage in the patch is distinct from device validation. The
+older tables below describe the earlier 11.0 investigation and should not be
+read as verification of this build.
+
+On Pixel 8 Pro, 5× → 1.5× → 5× captures switched between the 18 mm telephoto
+and 6.9 mm main cameras. Both lenses saved JPEGs. The 5× object-scene
+captures, including a tap-to-focus attempt, saved as `.PORTRAIT.ORIGINAL.jpg`
+without depth. The camera log reported that no usable face was detected.
+The remaining Pro models still need hardware testing.
+
+A later face capture used the 18 mm lens and embedded a Dynamic Depth
+container with `ItemSemantic=Segmentation`. Its map was a silhouette of the
+subject. The same shot logged `Invalid fd: -1` in the ML depth postprocessor.
+The previous model override supplied an empty path for that stage. The patch
+now selects the bundled CPU depth postprocessor, and the build checks that
+the model can be opened as an uncompressed APK asset.
+
+After this change, a fresh Pixel 8 Pro face capture used the 18 mm lens and
+saved a 4016 × 3024 embedded depth map with `ItemSemantic=Depth` and
+`Format=RangeInverse`. The door and wall details were visibly softer in the
+rendered JPEG than in its embedded original. The JPEG appeared about 16 seconds
+after the scripted shutter press. Some foreground edges still show artifacts.
+This test verified a single face capture. Object scenes and other phones
+still need validation with the updated build.
+
+The next build adds two opt-in controls for testing those remaining quality and
+latency issues. `TelePortraitEdges` enables portrait matting and edge cleanup
+for the telephoto request. `TelePortraitOpenCL` enables OpenCL depth only on
+Pixel 8 Pro. Both controls require the 5× backport to be enabled. Set either
+log tag to `DEBUG` with `adb shell setprop log.tag.<tag> DEBUG` to try it, or
+to `INFO` to restore the previous behavior. The controls are independent so
+save time and edge quality can be compared on the same scene.
+
+Both controls were verified in the built DEX. The user chose to continue
+without fresh photos, so the effect of either control on output and save time
+is unverified.
+
+To enable the experiment on a patched build, run
+`adb shell setprop log.tag.TelephotoPortrait DEBUG` and restart the camera
+process. Set the property to `INFO` and restart the process to disable it.
+The app reads the switch at initialization so that session routing and zoom
+controls use the same value.
+
 This report provides an exhaustive reverse-engineering investigation into enabling **Portrait Mode using the 5x optical telephoto camera** and exposing the **10x quick zoom toggle** on older Google Pixel Pro devices (Pixel 6 Pro, Pixel 7 Pro, Pixel 8 Pro, Pixel 9 Pro, Pixel 9 Pro XL, and Pixel 10 Pro) using **Google Pixel Camera `11.0.073.972752740.32`** (version code `69623294`).
 
 ---

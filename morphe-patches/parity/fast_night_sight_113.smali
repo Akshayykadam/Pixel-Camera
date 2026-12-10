@@ -24,15 +24,15 @@
 
     # Only the standard handheld Night Sight branch consumes this budget.
     iget-boolean v0, p1, Lmtm;->e:Z
-    if-nez v0, :done
+    if-nez v0, :skip_tripod
     iget-boolean v0, p1, Lmtm;->g:Z
-    if-nez v0, :done
+    if-nez v0, :skip_catfish
     iget-boolean v0, p1, Lmtm;->i:Z
-    if-nez v0, :done
+    if-nez v0, :skip_layla
     iget-boolean v0, p1, Lmtm;->j:Z
-    if-nez v0, :done
+    if-nez v0, :skip_layla_v2
     iget-boolean v0, p1, Lmtm;->k:Z
-    if-nez v0, :done
+    if-nez v0, :skip_special_night
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->is50MPActive()Z
     move-result v0
@@ -96,7 +96,7 @@
     const-wide v4, 0xba43b7400    # 50,000,000,000 ns × ISO
     div-long/2addr v4, v2
     cmp-long v2, v0, v4
-    if-gtz v2, :done
+    if-gtz v2, :skip_dark
 
     const-wide/16 v0, 0x4b0    # 1200 ms total burst budget
     iget-object v2, p1, Lmtm;->p:Lj$/util/Optional;
@@ -124,6 +124,36 @@
     const-string v0, "FastNightSight"
     const-string v1, "Applying 1200 ms main-camera burst budget"
     invoke-static {v0, v1}, Landroid/util/Log;->i(Ljava/lang/String;Ljava/lang/String;)I
+
+    goto :done
+
+    :skip_tripod
+    const-string v1, "Skipped tripod capture"
+    goto :log_skip
+
+    :skip_catfish
+    const-string v1, "Skipped Catfish capture"
+    goto :log_skip
+
+    :skip_layla
+    const-string v1, "Skipped Layla capture"
+    goto :log_skip
+
+    :skip_layla_v2
+    const-string v1, "Skipped Layla v2 capture"
+    goto :log_skip
+
+    :skip_special_night
+    const-string v1, "Skipped special Night Sight capture"
+    goto :log_skip
+
+    :skip_dark
+    const-string v1, "Skipped scene above exposure threshold"
+    goto :log_skip
+
+    :log_skip
+    const-string v0, "FastNightSight"
+    invoke-static {v0, v1}, Landroid/util/Log;->d(Ljava/lang/String;Ljava/lang/String;)I
 
     :done
     return-void

@@ -83,6 +83,7 @@ DISABLE_FLAGS = (
 
 PORTRAIT_SEGMENTER = "1c33c30c31a74d99b66f54c22014a27a/1c33c30c31a74d99b66f54c22014a27a.uncompressed"
 PORTRAIT_DEPTH_MODEL = "midasnet_mobilenetv2_dptmqn_dec256_sep_082421_384_384_fp16_opt.tflite.uncompressed"
+PORTRAIT_DEPTH_POSTPROCESSOR = "de8bc16ea114427d88425742785fccac/de8bc16ea114427d88425742785fccac.uncompressed"
 PORTRAIT_MATTING_MODEL = "portrait_matting_mask_1024_768.tflite.uncompressed"
 PORTRAIT_HAIR_MODEL = "matting_v2_768.f16.tflite.uncompressed"
 
@@ -2326,7 +2327,9 @@ def patch_portrait(decoded):
     # Port the 1.1.5 software models to 11.3's Portrait asset provider.
     for flag, field, model in (
         ("o", "f", PORTRAIT_DEPTH_MODEL),
-        ("p", "g", ""),
+        # The monocular pipeline still refines depth after inference and fails
+        # with fd=-1 when this asset is missing. Use the bundled CPU model.
+        ("p", "g", PORTRAIT_DEPTH_POSTPROCESSOR),
         ("q", "h", PORTRAIT_MATTING_MODEL),
         ("e", "i", PORTRAIT_SEGMENTER),
         ("u", "l", PORTRAIT_HAIR_MODEL),
@@ -2393,6 +2396,95 @@ def patch_portrait(decoded):
         "    sget-object v3, Lkrv;->R:Lkqi;"
     ))
     patch_front_portrait_depth_backend(request)
+    patch_telephoto_portrait_processing(request)
+
+
+def patch_telephoto_portrait_processing(request):
+    edge_cleanup = (
+        f"    invoke-static {{v2, v3, v11, v0}}, {GCAM}GcamModuleJNI;"
+        f"->PortraitRequest_enable_edge_cleanup_set(J{GCAM}PortraitRequest;Z)V"
+    )
+    replace_once(request, edge_cleanup, edge_cleanup + (
+        "\n\n    move-object/from16 v0, v26\n\n"
+        "    iget-object v0, v0, Lqjd;->b:Ljava/lang/String;\n\n"
+        f"    invoke-static {{v11, v0}}, Lngi;->tuneTelephotoPortrait({GCAM}PortraitRequest;Ljava/lang/String;)V"
+    ))
+    with request.open("a", encoding="utf-8") as smali:
+        smali.write("\n" + Path(__file__).with_name("telephoto_portrait_processing_113.smali").read_text())
+
+
+def patch_telephoto_portrait(decoded):
+    config = decoded / "smali/qiq.smali"
+    field = ".field private static final R:Lzbb;"
+    replace_once(config, field, field + "\n.field public static final backportTelephotoPortrait:Z")
+    init = "    sput-object v0, Lqiq;->R:Lzbb;"
+    replace_once(config, init, init + """
+
+    invoke-static {}, Lqiq;->enableTelephotoPortraitExperiment()Z
+
+    move-result v0
+
+    sput-boolean v0, Lqiq;->backportTelephotoPortrait:Z""", ".method static constructor <clinit>()V")
+
+    experiment = """.method private static enableTelephotoPortraitExperiment()Z
+    .locals 2
+
+    const-string v0, "TelephotoPortrait"
+    const/4 v1, 0x3
+    invoke-static {v0, v1}, Landroid/util/Log;->isLoggable(Ljava/lang/String;I)Z
+    move-result v1
+    if-eqz v1, :unsupported
+    sget-object v0, Landroid/os/Build;->DEVICE:Ljava/lang/String;
+"""
+    for device in ("cheetah", "husky", "caiman", "komodo", "blazer", "mustang"):
+        experiment += f"""
+    const-string v1, "{device}"
+    invoke-virtual {{v1, v0}}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+    move-result v1
+    if-nez v1, :enabled
+"""
+    experiment += """
+    :unsupported
+    const/4 v0, 0x0
+    return v0
+
+    :enabled
+    const/4 v0, 0x1
+    return v0
+.end method
+"""
+    with config.open("a", encoding="utf-8") as smali:
+        smali.write("\n" + experiment)
+
+    # Enable the lens route without making Gcam synthesize Pixel 11 sensor metadata.
+    for field, value in (("f", 1), ("i", 0)):
+        store = f"    iput-boolean v0, p0, Lqiq;->{field}:Z"
+        replace_once(config, store, (
+            "    sget-boolean v1, Lqiq;->backportTelephotoPortrait:Z\n\n"
+            f"    if-eqz v1, :stock_portrait_{field}\n\n"
+            f"    const/4 v0, {value:#x}\n\n"
+            f"    :stock_portrait_{field}\n"
+            + store
+        ))
+
+    # Rear Portrait uses the existing monocular processor. Avoid requesting
+    # the additional telephoto phase-detection surface on the backport.
+    streams = decoded / "smali/qfh.smali"
+    route = "    sget-object v0, Lqjs;->d:Lqjs;\n\n    if-ne v8, v0, :cond_4"
+    replace_once(streams, route, route + """
+
+    sget-boolean v0, Lqiq;->backportTelephotoPortrait:Z
+
+    if-nez v0, :cond_6""")
+
+    zoom = decoded / "smali/knd.smali"
+    purge = "    :cond_purge_portrait_5x_knd\n"
+    replace_once(zoom, purge, purge + """
+    sget-boolean v4, Lqiq;->backportTelephotoPortrait:Z
+
+    if-nez v4, :cond_skip_10x_knd
+
+""")
 
 
 def patch_front_portrait_depth_backend(request):
