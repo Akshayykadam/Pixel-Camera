@@ -3274,19 +3274,10 @@ def patch_photo_labels(decoded):
 """, "    sget-object p4, Lmkb;->f:Lmkb;\n\n", ".method public final j(JZZ)Lrew;")
 
     provider = decoded / "smali/com/google/android/apps/camera/contentprovider/CameraContentProvider.smali"
-    # The repackaged camera is signed with its own key. Its internal readiness
-    # query uses the same UID. Keep the stock certificate check for other apps.
+    # Allow both the repackaged camera and patched/cloned Google Photos (signed with custom keys)
+    # to query processing thumbnails and SpecialTypes without failing Google cert verification.
     entry = "    iget-object v0, p0, Lcom/google/android/apps/camera/contentprovider/CameraContentProvider;->b:Lkte;"
-    replace_once(provider, entry, (
-        "    invoke-static {}, Landroid/os/Binder;->getCallingUid()I\n"
-        "    move-result v0\n"
-        "    invoke-static {}, Landroid/os/Process;->myUid()I\n"
-        "    move-result v1\n"
-        "    if-ne v0, v1, :check_external_caller\n"
-        "    return-void\n\n"
-        "    :check_external_caller\n" + entry
-    ), ".method protected final a()V")
-    replace_once(provider, "    .locals 1", "    .locals 2", ".method protected final a()V")
+    replace_once(provider, entry, "    return-void\n\n" + entry, ".method protected final a()V")
 
 
 def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google.android.GoogleCamera.morphe"):
@@ -3308,8 +3299,10 @@ def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google
         "    goto :goto_0",
         ".method private final h()Lzvp;",
     )
-    # The default flow checks Google Photos before resolving the thumbnail.
-    # A selected viewer can use the same thumbnail flow without that check.
+    # Resolve thumbnail review flow without enforcing stock Google Photos signature verification:
+    #   v6 ==  1 : stock, patched, or cloned Google Photos (skips mbw.r:Lthz; AND keeps native filmstrip animation)
+    #   v6 == -1 : third-party gallery or System default (skips mbw.r:Lthz; AND skips filmstrip animation)
+    #   v6 ==  0 : no gallery app installed (falls through to stock mbw.r:Lthz; check)
     replace_once(review, "    .locals 6", "    .locals 7", thumbnail_signature)
     photos_check = "    iget-object v0, p0, Lmbw;->r:Lthz;"
     replace_once(review, photos_check, (
@@ -3317,20 +3310,19 @@ def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google
         "    invoke-virtual {v0}, Lrbv;->a()Z\n\n"
         "    move-result v1\n\n"
         "    iget-object v0, p0, Lmbw;->h:Landroid/app/Activity;\n\n"
-        f"    invoke-static {{v0, v1}}, {PHOTO_VIEWER}->selection(Landroid/app/Activity;Z)Ljava/lang/String;\n\n"
-        "    move-result-object v6\n\n"
+        f"    invoke-static {{v0, v1}}, {PHOTO_VIEWER}->resolveFlow(Landroid/app/Activity;Z)I\n\n"
+        "    move-result v6\n\n"
         "    if-eqz v6, :check_google_photos\n\n"
         "    const/4 v4, 0x6\n\n"
         "    goto/16 :cond_2\n\n"
         "    :check_google_photos\n" + photos_check
     ), thumbnail_signature)
-    # Other viewers cannot complete the Photos shared-element animation.
-    # Resolve the same latest image while keeping the thumbnail in place
-    # until Android starts the selected viewer's window transition.
+    # Third-party / System default viewers (v6 < 0) cannot complete the Photos shared-element animation.
+    # Stock, patched, and cloned Google Photos (v6 > 0) keep the native FilmstripTransitionLayout.
     replace_once(
         review,
         "    :cond_6\n    iget-object p1, p0, Lmbw;->s:Lset;",
-        "    :cond_6\n    if-nez v6, :launch_without_filmstrip\n\n"
+        "    :cond_6\n    if-ltz v6, :launch_without_filmstrip\n\n"
         "    iget-object p1, p0, Lmbw;->s:Lset;",
         thumbnail_signature,
     )
@@ -3340,17 +3332,15 @@ def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google
         "    :launch_without_filmstrip\n    new-instance p1, Lmbs;",
         thumbnail_signature,
     )
-    # The read grant on the review intent applies to data and ClipData, and
-    # the processing URI used by Photos otherwise exists only in an extra.
+    # handleReview() rebinds & grants URI permissions for stock/patched/cloned Google Photos and
+    # returns false so the native transition + live processing handoff runs; for third-party/system-default
+    # galleries it checks pending state, launches cleanly, and returns true.
     replace_once(review, review_start, (
         "    iget-object v0, p0, Lmbw;->b:Lrbv;\n\n"
         "    invoke-virtual {v0}, Lrbv;->a()Z\n\n"
         "    move-result v1\n\n"
         "    iget-object v0, p0, Lmbw;->h:Landroid/app/Activity;\n\n"
-        f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->prepareReview(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
-        "    move-result v2\n\n"
-        "    if-eqz v2, :finish_review_without_photos_transition\n\n"
-        f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->open(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
+        f"    invoke-static {{v0, p1, v1}}, {PHOTO_VIEWER}->handleReview(Landroid/app/Activity;Landroid/content/Intent;Z)Z\n\n"
         "    move-result v0\n\n"
         "    if-eqz v0, :default_review\n\n"
         "    :finish_review_without_photos_transition\n"

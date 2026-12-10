@@ -9093,554 +9093,288 @@
 .end method
 
 .method public static configureGalleryIntent(Landroid/content/Intent;)Landroid/content/Intent;
-    .locals 7
+    .locals 1
 
-    if-nez p0, :cond_start
-
-    return-object p0
-
-    :cond_start
-    const/4 v0, 0x1
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
-
-    :try_start_full
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
 
     move-result-object v0
 
-    if-nez v0, :cond_has_context
-
-    return-object p0
-
-    :cond_has_context
-    invoke-virtual {v0}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
-
-    move-result-object v1
-
-    if-nez v1, :cond_check_secure
-
-    return-object p0
-
-    :cond_check_secure
-    const/4 v2, 0x0
-
-    invoke-virtual {p0}, Landroid/content/Intent;->getAction()Ljava/lang/String;
-
-    move-result-object v3
-
-    if-eqz v3, :cond_check_km
-
-    const-string v4, "SECURE"
-
-    invoke-virtual {v3, v4}, Ljava/lang/String;->contains(Ljava/lang/CharSequence;)Z
-
-    move-result v4
-
-    if-eqz v4, :cond_check_km
-
-    const/4 v2, 0x1
-
-    :cond_check_km
-    if-nez v2, :cond_check_custom_pref
-
-    :try_start_km
-    const-string v4, "keyguard"
-
-    invoke-virtual {v0, v4}, Landroid/content/Context;->getSystemService(Ljava/lang/String;)Ljava/lang/Object;
-
-    move-result-object v4
-
-    check-cast v4, Landroid/app/KeyguardManager;
-
-    if-eqz v4, :cond_check_custom_pref
-
-    invoke-virtual {v4}, Landroid/app/KeyguardManager;->isKeyguardLocked()Z
-
-    move-result v4
-
-    if-eqz v4, :cond_check_custom_pref
-
-    const/4 v2, 0x1
-    :try_end_km
-    .catch Ljava/lang/Throwable; {:try_start_km .. :try_end_km} :catch_km
-
-    :catch_km
-    :cond_check_custom_pref
-    const/4 v4, 0x0
-
-    :try_start_pref
-    invoke-static {v0}, Landroid/preference/PreferenceManager;->getDefaultSharedPreferences(Landroid/content/Context;)Landroid/content/SharedPreferences;
+    invoke-static {v0, p0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->configureGalleryIntent(Landroid/content/Context;Landroid/content/Intent;)Landroid/content/Intent;
 
     move-result-object v0
 
-    const-string v5, "pref_gallery_package_key"
-
-    const/4 v6, 0x0
-
-    invoke-interface {v0, v5, v6}, Landroid/content/SharedPreferences;->getString(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_done_pref
-
-    invoke-virtual {v0}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v5
-
-    if-nez v5, :cond_done_pref
-
-    const-string v5, "default"
-
-    invoke-virtual {v0, v5}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v5
-
-    if-nez v5, :cond_done_pref
-
-    const/4 v5, 0x0
-
-    invoke-virtual {v1, v0, v5}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
-
-    move-object v4, v0
-    :try_end_pref
-    .catch Ljava/lang/Throwable; {:try_start_pref .. :try_end_pref} :catch_pref
-
-    :catch_pref
-    :cond_done_pref
-    if-eqz v2, :cond_handle_normal
-
-    const-string v0, "android.provider.action.REVIEW_SECURE"
-
-    if-eqz v4, :cond_test_photos
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v4}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v2
-
-    if-eqz v2, :cond_test_photos
-
-    return-object p0
-
-    :cond_test_photos
-    if-nez v4, :cond_query_secure_apps
-
-    if-eqz v3, :cond_try_photos_std
-
-    const-string v2, "com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE"
-
-    invoke-virtual {v3, v2}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v2
-
-    if-eqz v2, :cond_try_photos_std
-
-    const-string v2, "com.google.android.apps.photos"
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    const-string v2, "com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE"
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v2
-
-    if-eqz v2, :cond_try_photos_std
-
-    return-object p0
-
-    :cond_try_photos_std
-    const-string v2, "com.google.android.apps.photos"
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v2
-
-    if-eqz v2, :cond_query_secure_apps
-
-    return-object p0
-
-    :cond_query_secure_apps
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    new-instance v2, Landroid/content/Intent;
-
-    invoke-direct {v2, v0}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
-
-    const-string v0, "image/*"
-
-    invoke-virtual {v2, v0}, Landroid/content/Intent;->setType(Ljava/lang/String;)Landroid/content/Intent;
-
-    const/4 v0, 0x0
-
-    invoke-virtual {v1, v2, v0}, Landroid/content/pm/PackageManager;->queryIntentActivities(Landroid/content/Intent;I)Ljava/util/List;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_query_no_type
-
-    invoke-interface {v0}, Ljava/util/List;->isEmpty()Z
-
-    move-result v2
-
-    if-nez v2, :cond_query_no_type
-
-    goto :goto_pick_match
-
-    :cond_query_no_type
-    new-instance v0, Landroid/content/Intent;
-
-    const-string v2, "android.provider.action.REVIEW_SECURE"
-
-    invoke-direct {v0, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V
-
-    const/4 v2, 0x0
-
-    invoke-virtual {v1, v0, v2}, Landroid/content/pm/PackageManager;->queryIntentActivities(Landroid/content/Intent;I)Ljava/util/List;
-
-    move-result-object v0
-
-    :goto_pick_match
-    if-eqz v0, :cond_secure_fallback
-
-    invoke-interface {v0}, Ljava/util/List;->iterator()Ljava/util/Iterator;
-
-    move-result-object v0
-
-    :cond_iter_matches
-    invoke-interface {v0}, Ljava/util/Iterator;->hasNext()Z
-
-    move-result v1
-
-    if-eqz v1, :cond_secure_fallback
-
-    invoke-interface {v0}, Ljava/util/Iterator;->next()Ljava/lang/Object;
-
-    move-result-object v1
-
-    check-cast v1, Landroid/content/pm/ResolveInfo;
-
-    if-eqz v1, :cond_iter_matches
-
-    iget-object v1, v1, Landroid/content/pm/ResolveInfo;->activityInfo:Landroid/content/pm/ActivityInfo;
-
-    if-eqz v1, :cond_iter_matches
-
-    iget-object v1, v1, Landroid/content/pm/ActivityInfo;->packageName:Ljava/lang/String;
-
-    if-eqz v1, :cond_iter_matches
-
-    const-string v2, "android"
-
-    invoke-virtual {v2, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v2
-
-    if-nez v2, :cond_iter_matches
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    return-object p0
-
-    :cond_secure_fallback
-    const-string v0, "android.intent.action.VIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v4}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    return-object p0
-
-    :cond_handle_normal
-    if-eqz v4, :cond_check_photos_installed
-
-    const-string v0, "com.google.android.apps.photos"
-
-    invoke-virtual {v0, v4}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v0
-
-    if-nez v0, :cond_check_photos_installed
-
-    const-string v0, "android.intent.action.VIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v4}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    return-object p0
-
-    :cond_check_photos_installed
-    const/4 v0, 0x0
-
-    :try_start_photos_info
-    const-string v2, "com.google.android.apps.photos"
-
-    const/4 v5, 0x0
-
-    invoke-virtual {v1, v2, v5}, Landroid/content/pm/PackageManager;->getPackageInfo(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;
-
-    move-result-object v0
-    :try_end_photos_info
-    .catch Ljava/lang/Throwable; {:try_start_photos_info .. :try_end_photos_info} :catch_photos_info
-
-    :catch_photos_info
-    if-eqz v0, :cond_photos_not_installed
-
-    const-string v0, "com.google.android.apps.photos"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    if-eqz v3, :cond_use_photos_std_review
-
-    const-string v0, "com.google.android.apps.photos.mars.api.ACTION_REVIEW"
-
-    invoke-virtual {v3, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v0
-
-    if-eqz v0, :cond_use_photos_std_review
-
-    const-string v0, "com.google.android.apps.photos.mars.api.ACTION_REVIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_use_photos_std_review
-
-    return-object p0
-
-    :cond_use_photos_std_review
-    const-string v0, "android.provider.action.REVIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v0
-
-    if-eqz v0, :cond_use_photos_view
-
-    return-object p0
-
-    :cond_use_photos_view
-    const-string v0, "android.intent.action.VIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    return-object p0
-
-    :cond_photos_not_installed
-    const-string v0, "android.intent.action.VIEW"
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    const/4 v0, 0x0
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
-
-    return-object p0
-    :try_end_full
-    .catch Ljava/lang/Throwable; {:try_start_full .. :try_end_full} :catch_all_fallback
-
-    :catch_all_fallback
-    return-object p0
+    return-object v0
 .end method
 
 .method public static prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
-    .locals 7
-
-    if-nez p0, :cond_start
-
-    return-object p0
-
-    :cond_start
-    :try_start_0
-    const/4 v0, 0x1
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->addFlags(I)Landroid/content/Intent;
+    .locals 1
 
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
 
     move-result-object v0
 
-    invoke-virtual {p0}, Landroid/content/Intent;->getPackage()Ljava/lang/String;
-
-    move-result-object v1
-
-    if-eqz v1, :cond_pkg_default
-
-    invoke-virtual {v1}, Ljava/lang/String;->isEmpty()Z
-
-    move-result v2
-
-    if-eqz v2, :cond_has_target_pkg
-
-    :cond_pkg_default
-    const-string v1, "com.google.android.apps.photos"
-
-    :cond_has_target_pkg
-    const-string v2, "processing_uri_intent_extra"
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->getParcelableExtra(Ljava/lang/String;)Landroid/os/Parcelable;
-
-    move-result-object v2
-
-    check-cast v2, Landroid/net/Uri;
-
-    invoke-virtual {p0}, Landroid/content/Intent;->getData()Landroid/net/Uri;
-
-    move-result-object v3
-
-    const-string v4, "com.google.android.apps.photos"
-
-    invoke-virtual {v4, v1}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
-
-    move-result v4
-
-    if-nez v4, :cond_chk_saved
-
-    goto :cond_remove_proc
-
-    :cond_chk_saved
-    invoke-static {v0, v3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isMediaSaved(Landroid/content/Context;Landroid/net/Uri;)Z
-
-    move-result v4
-
-    if-eqz v4, :cond_is_photos
-
-    :cond_remove_proc
-    if-eqz v2, :cond_data_clip
-
-    const-string v2, "processing_uri_intent_extra"
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->removeExtra(Ljava/lang/String;)V
-
-    const/4 v2, 0x0
-
-    :cond_is_photos
-    if-eqz v2, :cond_data_clip
-
-    const-string v4, "processing_uri"
-
-    invoke-static {v4, v2}, Landroid/content/ClipData;->newRawUri(Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;
-
-    move-result-object v4
-
-    if-eqz v3, :cond_set_clip
-
-    new-instance v5, Landroid/content/ClipData$Item;
-
-    invoke-direct {v5, v3}, Landroid/content/ClipData$Item;-><init>(Landroid/net/Uri;)V
-
-    invoke-virtual {v4, v5}, Landroid/content/ClipData;->addItem(Landroid/content/ClipData$Item;)V
-
-    :cond_set_clip
-    invoke-virtual {p0, v4}, Landroid/content/Intent;->setClipData(Landroid/content/ClipData;)V
-
-    if-eqz v0, :cond_check_resolve
-
-    if-eqz v1, :cond_check_resolve
-
-    const/4 v4, 0x1
-
-    :try_start_grant_p
-    invoke-virtual {v0, v1, v2, v4}, Landroid/content/Context;->grantUriPermission(Ljava/lang/String;Landroid/net/Uri;I)V
-    :try_end_grant_p
-    .catch Ljava/lang/Throwable; {:try_start_grant_p .. :try_end_grant_p} :catch_grant_p
-
-    :catch_grant_p
-    if-eqz v3, :cond_check_resolve
-
-    :try_start_grant_d
-    invoke-virtual {v0, v1, v3, v4}, Landroid/content/Context;->grantUriPermission(Ljava/lang/String;Landroid/net/Uri;I)V
-    :try_end_grant_d
-    .catch Ljava/lang/Throwable; {:try_start_grant_d .. :try_end_grant_d} :catch_grant_d
-
-    :catch_grant_d
-    goto :goto_check_resolve
-
-    :cond_data_clip
-    if-eqz v3, :cond_check_resolve
-
-    const-string v2, "media_uri"
-
-    invoke-static {v2, v3}, Landroid/content/ClipData;->newRawUri(Ljava/lang/CharSequence;Landroid/net/Uri;)Landroid/content/ClipData;
-
-    move-result-object v2
-
-    invoke-virtual {p0, v2}, Landroid/content/Intent;->setClipData(Landroid/content/ClipData;)V
-
-    if-eqz v0, :cond_check_resolve
-
-    if-eqz v1, :cond_check_resolve
-
-    const/4 v2, 0x1
-
-    :try_start_grant_only_d
-    invoke-virtual {v0, v1, v3, v2}, Landroid/content/Context;->grantUriPermission(Ljava/lang/String;Landroid/net/Uri;I)V
-    :try_end_grant_only_d
-    .catch Ljava/lang/Throwable; {:try_start_grant_only_d .. :try_end_grant_only_d} :catch_grant_only_d
-
-    :catch_grant_only_d
-    :cond_check_resolve
-    :goto_check_resolve
-    if-eqz v0, :cond_finish
-
-    invoke-virtual {v0}, Landroid/content/Context;->getPackageManager()Landroid/content/pm/PackageManager;
+    invoke-static {v0, p0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->prepareReviewIntent(Landroid/content/Context;Landroid/content/Intent;)Landroid/content/Intent;
 
     move-result-object v0
 
-    if-eqz v0, :cond_finish
+    return-object v0
+.end method
 
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
+.method public static resolvePhotosOrGalleryPackage(Landroid/content/Context;)Ljava/lang/String;
+    .locals 1
 
-    move-result-object v1
-
-    if-nez v1, :cond_finish
-
-    const-string v1, "android.provider.action.REVIEW"
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
-
-    move-result-object v1
-
-    if-nez v1, :cond_finish
-
-    const-string v1, "android.intent.action.VIEW"
-
-    invoke-virtual {p0, v1}, Landroid/content/Intent;->setAction(Ljava/lang/String;)Landroid/content/Intent;
-
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->resolveActivity(Landroid/content/pm/PackageManager;)Landroid/content/ComponentName;
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->resolvePhotosOrGalleryPackage(Landroid/content/Context;)Ljava/lang/String;
 
     move-result-object v0
 
-    if-nez v0, :cond_finish
+    return-object v0
+.end method
+
+.method public static resolvePhotosOrGalleryPackageNoCtx()Ljava/lang/String;
+    .locals 1
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->resolvePhotosOrGalleryPackage(Landroid/content/Context;)Ljava/lang/String;
+
+    move-result-object v0
+
+    return-object v0
+.end method
+
+.method public static hasAvailablePhotoViewer()Z
+    .locals 1
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->hasAvailablePhotoViewer(Landroid/content/Context;)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isTrustedGalleryOrPhotosPackage(Ljava/lang/String;)Z
+    .locals 1
+
+    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getApplicationContext()Landroid/content/Context;
+
+    move-result-object v0
+
+    invoke-static {v0, p0}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->isTrustedGalleryOrPhotosPackage(Landroid/content/Context;Ljava/lang/String;)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static isTrustedGalleryOrPhotosPackageInfo(Landroid/content/pm/PackageInfo;)Z
+    .locals 1
+
+    if-nez p0, :cond_has_info
 
     const/4 v0, 0x0
 
-    invoke-virtual {p0, v0}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;
+    return v0
+
+    :cond_has_info
+    iget-object v0, p0, Landroid/content/pm/PackageInfo;->packageName:Ljava/lang/String;
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isTrustedGalleryOrPhotosPackage(Ljava/lang/String;)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static handleCustomGalleryReview(Landroid/app/Activity;Landroid/content/Intent;Landroid/view/View;Landroid/view/View;)Z
+    .locals 1
+
+    invoke-static {p0, p1, p2, p3}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->handleCustomGalleryReview(Landroid/app/Activity;Landroid/content/Intent;Landroid/view/View;Landroid/view/View;)Z
+
+    move-result v0
+
+    return v0
+.end method
+
+.method public static updatePhotoViewerSummary(Landroidx/preference/ListPreference;Ljava/lang/String;)V
+    .locals 2
+
+    if-nez p0, :cond_has_pref
+
+    return-void
+
+    :cond_has_pref
+    :try_start_0
+    iget-object v0, p0, Landroidx/preference/Preference;->j:Landroid/content/Context;
+
+    if-nez v0, :cond_has_ctx
+
+    return-void
+
+    :cond_has_ctx
+    invoke-static {v0, p1}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->getSummaryForValue(Landroid/content/Context;Ljava/lang/String;)Ljava/lang/CharSequence;
+
+    move-result-object v1
+
+    invoke-virtual {p0, v1}, Landroidx/preference/Preference;->n(Ljava/lang/CharSequence;)V
     :try_end_0
-    .catch Ljava/lang/Throwable; {:try_start_0 .. :try_end_0} :catch_all
+    .catchall {:try_start_0 .. :try_end_0} :catch_all
 
     :catch_all
-    :cond_finish
-    return-object p0
+    return-void
+.end method
+
+.method public static addPhotoViewerPreference(Ljava/lang/Object;)V
+    .locals 7
+
+    if-nez p0, :cond_start
+
+    return-void
+
+    :cond_start
+    :try_start_0
+    check-cast p0, Lgcm;
+
+    const-string v0, "pref_category_general"
+
+    invoke-virtual {p0, v0}, Lgcm;->a(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+
+    move-result-object v0
+
+    instance-of v1, v0, Landroidx/preference/PreferenceCategory;
+
+    if-nez v1, :cond_has_cat
+
+    return-void
+
+    :cond_has_cat
+    check-cast v0, Landroidx/preference/PreferenceCategory;
+
+    iget-object v1, v0, Landroidx/preference/Preference;->j:Landroid/content/Context;
+
+    if-nez v1, :cond_has_ctx
+
+    return-void
+
+    :cond_has_ctx
+    const-string v2, "pref_gallery_package_key"
+
+    invoke-virtual {v0, v2}, Landroidx/preference/PreferenceGroup;->l(Ljava/lang/CharSequence;)Landroidx/preference/Preference;
+
+    move-result-object v3
+
+    const/4 v4, 0x0
+
+    if-nez v3, :cond_existing
+
+    new-instance v3, Landroidx/preference/ListPreference;
+
+    invoke-direct {v3, v1}, Landroidx/preference/ListPreference;-><init>(Landroid/content/Context;)V
+
+    invoke-virtual {v3, v2}, Landroidx/preference/Preference;->J(Ljava/lang/String;)V
+
+    const-string v2, "Photo viewer"
+
+    invoke-virtual {v3, v2}, Landroidx/preference/Preference;->P(Ljava/lang/CharSequence;)V
+
+    :try_start_icon
+    invoke-virtual {v1}, Landroid/content/Context;->getResources()Landroid/content/res/Resources;
+
+    move-result-object v2
+
+    invoke-virtual {v1}, Landroid/content/Context;->getPackageName()Ljava/lang/String;
+
+    move-result-object v5
+
+    const-string v6, "gs_photo_library_vd_theme_24"
+
+    const-string p0, "drawable"
+
+    invoke-virtual {v2, v6, p0, v5}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v6
+
+    if-gtz v6, :cond_apply_icon
+
+    const-string v6, "gs_photo_library_vd_24"
+
+    invoke-virtual {v2, v6, p0, v5}, Landroid/content/res/Resources;->getIdentifier(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)I
+
+    move-result v6
+
+    :cond_apply_icon
+    if-lez v6, :cond_icon_done
+
+    invoke-virtual {v3, v6}, Landroidx/preference/Preference;->H(I)V
+    :try_end_icon
+    .catch Ljava/lang/Throwable; {:try_start_icon .. :try_end_icon} :catch_icon
+
+    :catch_icon
+    :cond_icon_done
+    const/4 v4, 0x1
+
+    goto :cond_populate
+
+    :cond_existing
+    instance-of v2, v3, Landroidx/preference/ListPreference;
+
+    if-nez v2, :cond_populate
+
+    return-void
+
+    :cond_populate
+    check-cast v3, Landroidx/preference/ListPreference;
+
+    invoke-static {v1}, Lcom/google/android/patch/cameralooks/TomtePhotoViewerHelper;->collectViewerEntries(Landroid/content/Context;)[[Ljava/lang/CharSequence;
+
+    move-result-object v1
+
+    const/4 v2, 0x0
+
+    aget-object v5, v1, v2
+
+    iput-object v5, v3, Landroidx/preference/ListPreference;->g:[Ljava/lang/CharSequence;
+
+    const/4 v5, 0x1
+
+    aget-object v6, v1, v5
+
+    iput-object v6, v3, Landroidx/preference/ListPreference;->h:[Ljava/lang/CharSequence;
+
+    const-string v6, ""
+
+    iput-object v6, v3, Landroidx/preference/Preference;->v:Ljava/lang/Object;
+
+    const/4 v6, 0x2
+
+    aget-object v1, v1, v6
+
+    aget-object v2, v1, v2
+
+    invoke-interface {v2}, Ljava/lang/CharSequence;->toString()Ljava/lang/String;
+
+    move-result-object v2
+
+    iput-object v2, v3, Landroidx/preference/ListPreference;->i:Ljava/lang/String;
+
+    aget-object v1, v1, v5
+
+    invoke-virtual {v3, v1}, Landroidx/preference/Preference;->n(Ljava/lang/CharSequence;)V
+
+    if-eqz v4, :cond_done
+
+    invoke-virtual {v0, v3}, Landroidx/preference/PreferenceGroup;->ai(Landroidx/preference/Preference;)V
+    :try_end_0
+    .catchall {:try_start_0 .. :try_end_0} :catch_all
+
+    :cond_done
+    :catch_all
+    return-void
 .end method
 
 .method public static isMediaSaved(Landroid/content/Context;Landroid/net/Uri;)Z
@@ -10153,6 +9887,8 @@
 
     :cond_start
     :try_start_0
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->addPhotoViewerPreference(Ljava/lang/Object;)V
+
     invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isProDevice()Z
 
     move-result v0

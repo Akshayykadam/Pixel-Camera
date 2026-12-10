@@ -609,20 +609,9 @@ val proControlsPatch = bytecodePatch(
             }
         }
 
-        // l) lys: prepareReviewIntent in e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z
+        // l) lys: custom gallery review + prepareReviewIntent in e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z
         mutableClassDefByOrNull("Llys;")?.let { clazz ->
-            clazz.methods.firstOrNull { it.name == "e" && it.parameterTypes.size == 3 }?.let { method ->
-                val impl = method.implementation ?: return@let
-                val smali = """
-                    invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
-                    move-result-object p1
-                """.trimIndent()
-                val newIns = smali.toInstructions(method)
-                var pos = 0
-                for (ni in newIns) {
-                    impl.addInstruction(pos++, ni)
-                }
-            }
+            PixelCameraPatchUtils.hookLysReviewMethod(clazz)
         }
 
         // l2) mgs: guard null projection in a(Landroid/net/Uri;[Ljava/lang/String;)Landroid/database/Cursor;

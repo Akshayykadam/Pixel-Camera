@@ -173,6 +173,35 @@ def patch_manifest():
     if "com.google.android.patch.cameralooks.TomteLutActivity" not in content and "</application>" in content:
         content = content.replace("</application>", lut_activity + "\n    </application>", 1)
 
+    # 6c. Ensure Android 11+ <queries> visibility for stock/patched/cloned Google Photos & gallery apps
+    gallery_query_intents = [
+        ('android.intent.action.VIEW', '            <intent>\n                <action android:name="android.intent.action.VIEW"/>\n                <data android:mimeType="image/*" android:scheme="content"/>\n            </intent>'),
+        ('android.intent.action.VIEW_MIME', '            <intent>\n                <action android:name="android.intent.action.VIEW"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+        ('android.provider.action.REVIEW', '            <intent>\n                <action android:name="android.provider.action.REVIEW"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+        ('android.provider.action.REVIEW_SECURE', '            <intent>\n                <action android:name="android.provider.action.REVIEW_SECURE"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+        ('com.android.camera.action.REVIEW', '            <intent>\n                <action android:name="com.android.camera.action.REVIEW"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+        ('com.google.android.apps.photos.mars.api.ACTION_REVIEW', '            <intent>\n                <action android:name="com.google.android.apps.photos.mars.api.ACTION_REVIEW"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+        ('com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE', '            <intent>\n                <action android:name="com.google.android.apps.photos.mars.api.ACTION_REVIEW_SECURE"/>\n                <data android:mimeType="image/*"/>\n            </intent>'),
+    ]
+    if "<queries>" not in content and "<application" in content:
+        content = content.replace("<application", "    <queries>\n    </queries>\n    <application", 1)
+    if "</queries>" in content:
+        q_start = content.find("<queries>")
+        q_end = content.find("</queries>", q_start)
+        queries_block = content[q_start:q_end]
+        to_add = []
+        for marker, snippet in gallery_query_intents:
+            if marker == 'android.intent.action.VIEW':
+                if 'android:scheme="content"' not in queries_block or 'android.intent.action.VIEW' not in queries_block:
+                    to_add.append(snippet)
+            elif marker == 'android.intent.action.VIEW_MIME':
+                if '<action android:name="android.intent.action.VIEW"/>\n                <data android:mimeType="image/*"/>' not in queries_block:
+                    to_add.append(snippet)
+            elif marker not in queries_block:
+                to_add.append(snippet)
+        if to_add:
+            content = content[:q_end] + "\n".join(to_add) + "\n    " + content[q_end:]
+
     with open(manifest_path, "w", encoding="utf-8") as f:
         f.write(content)
     print("    [+] AndroidManifest.xml successfully patched.")
@@ -2282,16 +2311,45 @@ def patch_hpq_smali():
         f.write(content)
     print("    [+] hpq.smali: segmenter model replaced, missing/TPU models nulled, binned RAW dimensions added, camera.use_eclipse disabled on Pixel 10.")
 
+    def _patch_launch_intent_for_photos(smali_text):
+        def _repl_method(m):
+            block = m.group(0)
+            if "getLaunchIntentForPackage" not in block or '"com.google.android.apps.photos"' not in block:
+                return block
+            return re.sub(
+                r'    const-string (v\d+|p\d+), "com\.google\.android\.apps\.photos"',
+                r'    invoke-static/range {p0 .. p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolvePhotosOrGalleryPackage(Landroid/content/Context;)Ljava/lang/String;\n\n    move-result-object \1',
+                block,
+            )
+        return re.sub(
+            r'\.method public static [^\n]+\(Landroid/content/Context;\)[^\n]+[\s\S]*?\.end method',
+            _repl_method,
+            smali_text,
+        )
+
+    with open(hpq_path, "r", encoding="utf-8") as f:
+        hpq_after = _patch_launch_intent_for_photos(f.read())
+    with open(hpq_path, "w", encoding="utf-8") as f:
+        f.write(hpq_after)
+
     # Also check hwb.smali (11.1 equivalent of hpq)
     hwb_path = os.path.join(APKTOOL_DIR, "smali", "hwb.smali")
     if os.path.exists(hwb_path):
         with open(hwb_path, "r", encoding="utf-8") as f:
             hwb_content = f.read()
+        changed_hwb = False
         if target_gallery in hwb_content:
             hwb_content = hwb_content.replace(target_gallery, repl_gallery)
+            changed_hwb = True
+            print("    [+] hwb.smali: patched hwb.w for custom/default gallery targets.")
+        new_hwb = _patch_launch_intent_for_photos(hwb_content)
+        if new_hwb != hwb_content:
+            hwb_content = new_hwb
+            changed_hwb = True
+            print("    [+] hwb.smali: patched getLaunchIntentForPackage for patched/cloned Google Photos & custom gallery.")
+        if changed_hwb:
             with open(hwb_path, "w", encoding="utf-8") as f:
                 f.write(hwb_content)
-            print("    [+] hwb.smali: patched hwb.w for custom/default gallery targets.")
 
     # Also patch lys.smali to prevent black screen freeze on gallery launch cancellation
     lys_path = os.path.join(APKTOOL_DIR, "smali", "lys.smali")
@@ -2308,7 +2366,39 @@ def patch_hpq_smali():
     .locals 5
 
     iget-object v0, p0, Llys;->o:Landroid/content/Context;"""
-        repl_lys_e = """.method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z
+        act_match = re.search(r'\.field [^\n]*\s+([A-Za-z0-9_$]+):Landroid/app/Activity;', lys_content)
+        film_match = re.search(r'\.field [^\n]*\s+([A-Za-z0-9_$]+):(L[^;\s]*FilmstripTransitionLayout;)', lys_content)
+        if act_match:
+            act_field = act_match.group(1)
+            film_load = (
+                f"    iget-object v1, p0, Llys;->{film_match.group(1)}:{film_match.group(2)}"
+                if film_match else "    const/4 v1, 0x0"
+            )
+            repl_lys_e = f""".method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z
+    .locals 5
+
+    iget-object v0, p0, Llys;->{act_field}:Landroid/app/Activity;
+
+{film_load}
+
+    invoke-static {{v0, p1, p2, v1}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->handleCustomGalleryReview(Landroid/app/Activity;Landroid/content/Intent;Landroid/view/View;Landroid/view/View;)Z
+
+    move-result v0
+
+    if-eqz v0, :cond_tomte_native_review
+
+    const/4 v0, 0x0
+
+    return v0
+
+    :cond_tomte_native_review
+    invoke-static {{p1}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
+
+    move-result-object p1
+
+    iget-object v0, p0, Llys;->o:Landroid/content/Context;"""
+        else:
+            repl_lys_e = """.method public final e(Landroid/content/Intent;Landroid/view/View;Landroid/graphics/Bitmap;)Z
     .locals 5
 
     invoke-static {p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->prepareReviewIntent(Landroid/content/Intent;)Landroid/content/Intent;
@@ -2316,12 +2406,102 @@ def patch_hpq_smali():
     move-result-object p1
 
     iget-object v0, p0, Llys;->o:Landroid/content/Context;"""
-        if target_lys_e in lys_content:
+        if target_lys_e in lys_content and "prepareReviewIntent" not in lys_content:
             lys_content = lys_content.replace(target_lys_e, repl_lys_e)
-            print("    [+] lys.smali: hooked lys.e to invoke TomteInitHelper.prepareReviewIntent for in-flight processing.")
+            print("    [+] lys.smali: hooked lys.e for custom photo viewer + native Google Photos review.")
 
         with open(lys_path, "w", encoding="utf-8") as f:
             f.write(lys_content)
+
+    # 7. Bypass GoogleSignatureVerifier & hardcoded PackageManager lookups for patched/cloned Google Photos
+    patch_photos_signature_and_availability_smali()
+
+
+def patch_photos_signature_and_availability_smali():
+    import glob
+    pm_methods = (
+        "Landroid/content/pm/PackageManager;->getPackageInfo(",
+        "Landroid/content/pm/PackageManager;->getApplicationInfo(",
+        "Landroid/content/pm/PackageManager;->getLaunchIntentForPackage(",
+        "Landroid/content/pm/PackageManager;->getApplicationEnabledSetting(",
+        "Landroid/content/pm/PackageManager;->getPackageUid(",
+        "Landroid/content/pm/PackageManager;->isPackageSuspended(",
+    )
+    verifier_patched = 0
+    pm_patched = 0
+    for smali_dir in sorted(glob.glob(os.path.join(APKTOOL_DIR, "smali*"))):
+        if not os.path.isdir(smali_dir):
+            continue
+        for dirpath, _, filenames in os.walk(smali_dir):
+            if os.path.join("com", "google", "android", "patch") in dirpath:
+                continue
+            for fn in filenames:
+                if not fn.endswith(".smali"):
+                    continue
+                fpath = os.path.join(dirpath, fn)
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    text = f.read()
+
+                changed = False
+                is_verifier = ("GoogleSignatureVerifier" in fn) or ('"GoogleSignatureVerifier"' in text)
+                if is_verifier and "isTrustedGalleryOrPhotosPackage" not in text:
+                    def _bypass_verifier_method(m):
+                        header = m.group(1)
+                        params = m.group(2)
+                        locals_line = m.group(3)
+                        locals_n = int(m.group(4))
+                        body = m.group(5)
+                        if locals_n < 1:
+                            return m.group(0)
+                        is_static = " static " in header
+                        preg = "p0" if is_static else "p1"
+                        if params.startswith("Ljava/lang/String;"):
+                            call = f"    invoke-static/range {{{preg} .. {preg}}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isTrustedGalleryOrPhotosPackage(Ljava/lang/String;)Z"
+                        elif params.startswith("Landroid/content/pm/PackageInfo;"):
+                            call = f"    invoke-static/range {{{preg} .. {preg}}}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isTrustedGalleryOrPhotosPackageInfo(Landroid/content/pm/PackageInfo;)Z"
+                        else:
+                            return m.group(0)
+                        inject = (
+                            f"\n{call}\n\n"
+                            "    move-result v0\n\n"
+                            "    if-eqz v0, :cond_tomte_sig_stock\n\n"
+                            "    const/4 v0, 0x1\n\n"
+                            "    return v0\n\n"
+                            "    :cond_tomte_sig_stock\n"
+                        )
+                        return header + locals_line + inject + body
+
+                    new_text = re.sub(
+                        r'(\.method [^\n]*\(([^)]*)\)Z\n)([ \t]*\.locals (\d+)\n)([\s\S]*?\.end method)',
+                        _bypass_verifier_method,
+                        text,
+                    )
+                    if new_text != text:
+                        text = new_text
+                        changed = True
+                        verifier_patched += 1
+
+                if '"com.google.android.apps.photos"' in text and any(pm in text for pm in pm_methods):
+                    if fn not in ("hwb.smali", "hpq.smali"):
+                        def _rebind_pm_method(m):
+                            block = m.group(0)
+                            if '"com.google.android.apps.photos"' not in block or not any(pm in block for pm in pm_methods):
+                                return block
+                            return re.sub(
+                                r'    const-string (v\d+|p\d+), "com\.google\.android\.apps\.photos"',
+                                r'    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolvePhotosOrGalleryPackageNoCtx()Ljava/lang/String;\n\n    move-result-object \1',
+                                block,
+                            )
+                        new_text = re.sub(r'\.method [\s\S]*?\.end method', _rebind_pm_method, text)
+                        if new_text != text:
+                            text = new_text
+                            changed = True
+                            pm_patched += 1
+
+                if changed:
+                    with open(fpath, "w", encoding="utf-8") as f:
+                        f.write(text)
+    print(f"    [+] Patched {verifier_patched} GoogleSignatureVerifier class(es) and {pm_patched} PackageManager Photos lookup class(es).")
 
 def patch_kic_smali():
     print("[*] Patching kov.smali / kic.smali (Nulling failing TPU PD models)...")
@@ -12989,6 +13169,19 @@ def patch_image_quality_preferences():
 
     if-eqz v0, :cond_done
 
+    const-string v1, "pref_gallery_package_key"
+
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_not_gallery_pref
+
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updatePhotoViewerSummary(Landroidx/preference/ListPreference;Ljava/lang/String;)V
+
+    return-void
+
+    :cond_not_gallery_pref
     const-string v1, "pref_camera_noise_reduction_key"
 
     invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
@@ -13059,6 +13252,18 @@ def patch_image_quality_preferences():
     invoke-virtual {p0, p1}, Landroidx/preference/Preference;->ab(Ljava/lang/String;)V
 
     invoke-virtual {p0}, Landroidx/preference/Preference;->d()V
+
+    iget-object v0, p0, Landroidx/preference/Preference;->r:Ljava/lang/String;
+
+    const-string v1, "pref_gallery_package_key"
+
+    invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+
+    move-result v1
+
+    if-eqz v1, :cond_done
+
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updatePhotoViewerSummary(Landroidx/preference/ListPreference;Ljava/lang/String;)V
 
     return-void
 .end method"""

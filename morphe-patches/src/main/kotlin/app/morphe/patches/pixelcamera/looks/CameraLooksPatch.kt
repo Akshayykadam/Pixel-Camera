@@ -674,13 +674,25 @@ val cameraLooksPatch = bytecodePatch(
             PixelCameraPatchUtils.hookKlmFlagR(clazz)
         }
 
-        // ── 11. Hook Gallery Review Intent (hwb.w / hpq.cD) for Custom/Default Gallery ─
+        // ── 11. Hook Gallery Review/Launch Intents, Signature Checks & Custom Photo Viewer ─
         mutableClassDefByOrNull("Lhwb;")?.let { clazz ->
             PixelCameraPatchUtils.hookGalleryReviewIntent(clazz)
+            PixelCameraPatchUtils.hookGalleryLaunchIntent(clazz)
         }
         mutableClassDefByOrNull("Lhpq;")?.let { clazz ->
             PixelCameraPatchUtils.hookGalleryReviewIntent(clazz)
+            PixelCameraPatchUtils.hookGalleryLaunchIntent(clazz)
         }
+        mutableClassDefByOrNull("Llys;")?.let { clazz ->
+            PixelCameraPatchUtils.hookLysReviewMethod(clazz)
+        }
+        mutableClassDefByOrNull("Lcom/google/android/apps/camera/contentprovider/CameraContentProvider;")?.let { clazz ->
+            PixelCameraPatchUtils.forceReturnVoid(clazz, "a")
+        }
+        mutableClassDefByOrNull("Lkso;")?.let { clazz ->
+            PixelCameraPatchUtils.forceReturnTrue(clazz, "a")
+        }
+        PixelCameraPatchUtils.bypassPhotosSignatureAndAvailabilityChecks(this)
 
         // ── 12. Hook CameraActivity.onResume for Display Max Brightness & onCreate for Context ─────────────────
         mutableClassDefByOrNull("Lcom/google/android/apps/camera/activity/main/CameraActivity;")?.let { clazz ->
@@ -1247,6 +1259,13 @@ val cameraLooksPatch = bytecodePatch(
                 invoke-virtual {p0}, Landroidx/preference/Preference;->d()V
                 iget-object v0, p0, Landroidx/preference/Preference;->r:Ljava/lang/String;
                 if-eqz v0, :cond_done
+                const-string v1, "pref_gallery_package_key"
+                invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                move-result v1
+                if-eqz v1, :cond_not_gallery_pref
+                invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updatePhotoViewerSummary(Landroidx/preference/ListPreference;Ljava/lang/String;)V
+                return-void
+                :cond_not_gallery_pref
                 const-string v1, "pref_camera_noise_reduction_key"
                 invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
                 move-result v1
@@ -1284,6 +1303,12 @@ val cameraLooksPatch = bytecodePatch(
                 iput-boolean v0, p0, Landroidx/preference/ListPreference;->E:Z
                 invoke-virtual {p0, p1}, Landroidx/preference/Preference;->ab(Ljava/lang/String;)V
                 invoke-virtual {p0}, Landroidx/preference/Preference;->d()V
+                iget-object v0, p0, Landroidx/preference/Preference;->r:Ljava/lang/String;
+                const-string v1, "pref_gallery_package_key"
+                invoke-virtual {v1, v0}, Ljava/lang/String;->equals(Ljava/lang/Object;)Z
+                move-result v1
+                if-eqz v1, :cond_done
+                invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->updatePhotoViewerSummary(Landroidx/preference/ListPreference;Ljava/lang/String;)V
                 return-void
             """.trimIndent()
             PixelCameraPatchUtils.replaceMethodBody(clazz, "o", "V", smali)
