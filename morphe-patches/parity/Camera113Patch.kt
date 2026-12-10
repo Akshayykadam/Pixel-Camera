@@ -71,8 +71,8 @@ private fun updateUncompressedFiles(workspace: File) {
 
 @Suppress("unused")
 val pixelCamera113Patch = rawResourcePatch(
-    name = "Pixel Camera 1.1.6",
-    description = "Ports Pixel Camera settings, 10x zoom, app rename, Looks & onboarding, Pro controls and capture changes to Camera 11.3. Requires the complete APKM and Android 17.",
+    name = "Pixel Camera 11.3 Custom Looks Beta",
+    description = "Includes the Camera 11.3 feature set, custom .cube Looks, Look restoration, and photo sharpness and noise reduction fixes. Requires the complete APKM and Android 17.",
     default = true,
 ) {
     compatibleWith(stockPackage to setOf("11.3.038.1025013078.20"))

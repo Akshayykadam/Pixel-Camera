@@ -27,6 +27,7 @@ from port_113_features import (
     patch_quick_access,
     patch_video,
     patch_zoom_and_focal_cycling,
+    replace_once,
 )
 from port_113_settings import patch_settings, patch_settings_resources
 
@@ -53,7 +54,7 @@ PREBUILT_RESOURCES = (
 )
 
 
-def patch_smali(decoded, package_name):
+def patch_smali(decoded, package_name, fast_night_sight=False):
     sys.path.insert(0, str(ROOT))
     import build_and_patch_pixelcamera as camera
 
@@ -66,6 +67,8 @@ def patch_smali(decoded, package_name):
     patch_camera_metadata(decoded)
     patch_looks(decoded, camera)
     patch_capture(decoded)
+    if fast_night_sight:
+        patch_fast_night_sight(decoded)
     patch_video(decoded)
     patch_zoom_and_focal_cycling(decoded)
     patch_compatibility_and_immersive(decoded)
@@ -78,6 +81,21 @@ def patch_smali(decoded, package_name):
         src = decoded / "smali_classes2" / name
         if src.exists():
             src.rename(decoded / "smali_classes4" / name)
+
+
+def patch_fast_night_sight(decoded):
+    path = decoded / "smali/mwt.smali"
+    anchor = "    invoke-virtual {v8}, Lmtm;->a()Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;"
+    replace_once(
+        path,
+        anchor,
+        "    move-object/from16 v9, p3\n\n"
+        "    invoke-static {v1, v8, v9}, Lmwt;->applyFastNightSightBudget(Lmzd;Lmtm;Lvpd;)V\n\n"
+        + anchor,
+        ".method public final h(Lmzd;Lvpi;Lvpd;",
+    )
+    with path.open("a", encoding="utf-8") as smali:
+        smali.write("\n" + (HERE / "fast_night_sight_113.smali").read_text(encoding="utf-8"))
 
 
 def distinguish_shadows_look(res_dir):
@@ -379,7 +397,7 @@ def build(args):
             args.java, "-jar", ROOT / "tools/apktool.jar", "d", "-r", "--no-assets",
             "-o", decoded, args.stock_base,
         ], check=True)
-        patch_smali(decoded, MORPHE_PACKAGE)
+        patch_smali(decoded, MORPHE_PACKAGE, fast_night_sight=args.fast_night_sight_experiment)
         morphe_dex = temp / "dex-morphe"
         assemble_dexes(args, decoded, morphe_dex)
 
@@ -437,7 +455,7 @@ def build(args):
                 args.java, "-jar", ROOT / "tools/apktool.jar", "d", "-r", "--no-assets",
                 "-o", decoded_eng, args.stock_base,
             ], check=True)
-            patch_smali(decoded_eng, ENG_PACKAGE)
+            patch_smali(decoded_eng, ENG_PACKAGE, fast_night_sight=args.fast_night_sight_experiment)
             eng_dex = temp / "dex-eng"
             assemble_dexes(args, decoded_eng, eng_dex)
             build_signed_eng_apk(args, args.stock_merged, res_eng_apk, eng_dex, args.signed_apk, looks_library)
@@ -448,6 +466,8 @@ def main():
     for name in ("stock-base", "stock-merged", "java", "kotlin-lib", "patcher", "d8", "android-jar", "output"):
         parser.add_argument(f"--{name}", required=True, type=lambda value: Path(value).resolve())
     parser.add_argument("--signed-apk", required=False, type=lambda value: Path(value).resolve(), default=None)
+    parser.add_argument("--fast-night-sight-experiment", action="store_true",
+                        help="Include the ADB-controlled handheld 1x Night Sight experiment on Pixel 8 Pro")
     args = parser.parse_args()
     args.output.parent.mkdir(parents=True, exist_ok=True)
     if args.signed_apk is not None:

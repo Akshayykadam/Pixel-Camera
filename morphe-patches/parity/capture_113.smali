@@ -3,6 +3,9 @@
 .method private static native nativeFinishPhotoJpeg(JIIIIFFZ)V
 .end method
 
+.method private static native nativeFinishPhotoJpegNr(JIIIIFFI)V
+.end method
+
 # Retain the first snapshot when a capture is rebuilt during processing.
 .method public static declared-synchronized captureLookForRequest(Lpfv;Lreq;)[F
     .locals 2
@@ -95,6 +98,61 @@
     :unsupported
     const/4 v0, 0x0
     return v0
+.end method
+
+.method private static getPhotoDenoiseMode([F)I
+    .locals 2
+
+    if-eqz p0, :cond_1
+
+    array-length v0, p0
+
+    const/16 v1, 0x10
+
+    if-lt v0, v1, :cond_1
+
+    const/16 v0, 0xf
+
+    aget v0, p0, v0
+
+    float-to-int v0, v0
+
+    if-ltz v0, :cond_1
+
+    const/4 v1, 0x2
+
+    if-gt v0, v1, :cond_0
+
+    return v0
+
+    :cond_0
+    return v1
+
+    :cond_1
+    const/4 v0, 0x2
+
+    return v0
+.end method
+
+.method private static hasCustomPhotoDenoise([F)Z
+    .locals 1
+
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getPhotoDenoiseMode([F)I
+
+    move-result p0
+
+    const/4 v0, 0x2
+
+    if-ge p0, v0, :cond_0
+
+    const/4 p0, 0x1
+
+    return p0
+
+    :cond_0
+    const/4 p0, 0x0
+
+    return p0
 .end method
 
 .method private static hasLightPhotoDenoise([F)Z

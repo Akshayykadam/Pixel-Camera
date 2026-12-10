@@ -7,23 +7,27 @@
 
 <!-- DOWNLOAD CTA BUTTONS -->
 <p align="center">
-  <a href="https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.1.040.982810059.19-patches-v1.1.5.apk/download">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%201--CLICK%20DOWNLOAD%20APK%20v1.1.5-Pixel%20Camera%20(SourceForge)-ee6600?style=for-the-badge&logo=sourceforge&logoColor=white&labelColor=d45500" alt="1-Click Download Latest Patched APK" height="42">
+  <a href="https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038.1025013078.20-patches-v1.1.6.apk/download">
+    <img src="assets/badges/download-apk.svg" alt="Direct Download Patched APK v1.1.6 (SourceForge)" height="54">
+  </a>
+  <a href="https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038-Custom-Looks-Beta.apk/download">
+    <img src="assets/badges/download-custom-looks-beta.svg" alt="Download Custom Looks Beta APK (SourceForge)" height="54">
   </a>
   <a href="https://morphe.software/add-source?github=Akshayykadam/Pixel-Camera">
-    <img src="https://img.shields.io/badge/%E2%9A%A1%EF%B8%8F%201--CLICK%20INSTALL-Add%20to%20Morphe%20Manager-4285f4?style=for-the-badge&logo=android&logoColor=white&labelColor=1a73e8" alt="1-Click Add to Morphe Manager" height="42">
+    <img src="assets/badges/add-to-morphe.svg" alt="1-Click Add to Morphe Manager" height="54">
   </a>
-  <a href="https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.5/morphe-patches-pixelcamera-1.1.5.mpp">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD%20PATCH%20v1.1.5-Morphe%20(GitHub%20Release)-00acc1?style=for-the-badge&logo=github&logoColor=white&labelColor=00838f" alt="Download Latest Patch (.mpp) from GitHub Release" height="42">
+  <br />
+  <a href="https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.6/morphe-patches-pixelcamera-1.1.6.mpp">
+    <img src="assets/badges/download-mpp-github.svg" alt="Download Morphe Patch v1.1.6 (.mpp) from GitHub Release" height="54">
   </a>
-  <a href="https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.5.mpp/download">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20DOWNLOAD%20PATCH%20v1.1.5-Morphe%20(SourceForge)-ee6600?style=for-the-badge&logo=sourceforge&logoColor=white&labelColor=d45500" alt="Download Latest Patch (.mpp) from SourceForge" height="42">
+  <a href="https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.6.mpp/download">
+    <img src="assets/badges/download-mpp-sourceforge.svg" alt="Download Morphe Patch v1.1.6 (.mpp) from SourceForge" height="54">
   </a>
   <a href="https://sourceforge.net/projects/pixel-camera-patches/files/">
-    <img src="https://img.shields.io/badge/%F0%9F%93%82%20ALL%20FILES-SourceForge%20Repository-0055aa?style=for-the-badge&logo=sourceforge&logoColor=white&labelColor=003366" alt="SourceForge Files" height="42">
+    <img src="assets/badges/all-files-sourceforge.svg" alt="All Files on SourceForge" height="54">
   </a>
-  <a href="https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-1-040-982810059-19-release/">
-    <img src="https://img.shields.io/badge/%E2%AC%87%EF%B8%8F%20BASE%20APKM-Pixel%20Camera%2011.1%20(APKMirror)-ff8800?style=for-the-badge&logo=google&logoColor=white&labelColor=e65100" alt="Download Base APK from APKMirror" height="42">
+  <a href="https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-3-038-1025013078-20-release/">
+    <img src="assets/badges/base-apk-apkmirror.svg" alt="Download Base Pixel Camera 11.3 APKM from APKMirror" height="54">
   </a>
 </p>
 
@@ -33,7 +37,7 @@
 
 ## Overview
 
-Google introduced **"Camera Looks"** (designated internally as `sauce` and `tomte`) and customizable **"Creator Suit"** with Pixel Camera `11.1.040.982810059.19` on the Pixel 11 family. 
+Google introduced **"Camera Looks"** (designated internally as `sauce` and `tomte`) and customizable **"Creator Suit"** with Pixel Camera `11.1` / `11.3.038.1025013078.20` on the Pixel 11 family. 
 
 Through deep reverse-engineering of Dalvik bytecode and native Halide binaries, we discovered that **the complete feature framework is present across older Pixel devices**. The features were withheld exclusively via runtime feature flags and device checks.
 
@@ -46,12 +50,14 @@ This repository provides **comprehensive reverse-engineering research**, **devic
 | Feature | Description | Supported Devices |
 | :--- | :--- | :---: |
 | **10 Camera Looks** | Pixel 11 signature color profiles with real-time live viewfinder OpenGL preview. | Pixel 6 → 10 |
+| **Custom Looks (`.cube` 3D LUTs)** | Import custom `.cube` 3D LUT files with live viewfinder preview, capture-time rendering, intensity slider, and polish control right from Advanced Photo Settings. | Pixel 6 → 10 |
+| **Gallery Selector (Photo Viewer)** | Choose Google Photos or any installed gallery app (e.g., Aves, Simple Gallery, or system default) directly in settings for photo review. | Pixel 6 → 10 |
 | **Pro Manual Controls** | Precision manual focus, GPU edge peaking, manual shutter speed (up to 1/8000s), manual ISO, and live viewfinder metrics. | Pixel 6 → 10 |
 | **10x Quick Zoom** | Discrete 1-tap 10x Super Res Zoom button on the viewfinder zoom strip. | Pixel 7P, 8P, 9P, 10P |
 | **Quick Access Slots** | Customizable Left/Right shortcut slots with interactive on-screen vertical slider for fast switching. | Pixel 6 → 10 |
 | **Night Sight Tagging** | Official Google Photos `SpecialType-NIGHT` badge, animation, and auto-night session retention. | Pixel 6 → 10 |
 | **Separate RAW Folder** | In-app toggle to save DNG RAW photos to `Pictures/Raw/` to avoid eating Google Photos cloud storage. | Pixel 6 → 10 |
-| **Video Bitrates & Modes** | Custom bitrates (Stock, High, Ultra) and stabilization modes (Standard, OIS Only for cinematic handheld, Off for tripod). | Pixel 6 → 10 |
+| **Video Bitrates & Modes** | Custom bitrates (Stock, High, Ultra), HDR video option integration, and stabilization modes (Standard, OIS Only for cinematic handheld, Off for tripod). | Pixel 6 → 10 |
 | **10-bit HDR Quick Toggle** | Restored 1-tap 10-bit HDR (HLG) vs 8-bit SDR quick toggle in the bottom sheet Quick Settings drawer during Video mode. | Pixel 6 → 10 |
 | **AV1 Video Encoding** | Next-generation 10-bit AV1 hardware video recording (~30% higher efficiency than HEVC). | Tensor G3 & G4 |
 | **Pro Image Quality** | In-app JPEG Quality (100% Ultra, 98% High, 95% Stock) and Spatial Noise Reduction (Stock, Minimal, Off). | Pixel 6 → 10 |
@@ -60,7 +66,7 @@ This repository provides **comprehensive reverse-engineering research**, **devic
 | **100% Display Backlight** | In-app toggle forcing full screen brightness during active viewfinder sessions for clear outdoor sunlight visibility. | Pixel 6 → 10 |
 | **Creator Suite** | Floating Teleprompter HUD with auto-scroll, live microphone VU visualizer, and composition framing guides (9:16, 1:1). | Pixel 6 → 10 |
 | **Add Me (Backport)** | Backports Add Me to Pixel 8 series using ARCore tracking and bundled non-TPU models. | Pixel 8 Series |
-| **Photo Timestamp Watermarks** | Configurable in-app watermark section to stamp device model, date, and time onto saved photos. | Pixel 6 → 10 |
+| **Photo Timestamp Watermarks** | Configurable in-app watermark section (with 24-hour format) to stamp device model, date, and time onto saved photos. | Pixel 6 → 10 |
 | **Smooth Video Zoom** | Distance-based log-space easing on video zoom buttons for fluid lens and zoom transitions. | Pixel 6 → 10 |
 | **Fast Selfie Shutter & Android 16** | Buffered HDR+ front-camera capture to cut shutter lag, plus Android 16 Camera2 & startup compatibility. | Pixel 6 → 10 |
 | **Native App Label** | Clean "Pixel Camera" app drawer title with native international localization across 124 languages. | Pixel 6 → 10 |
@@ -142,10 +148,11 @@ Tested on physical hardware and verified through Dalvik bytecode and native bina
 
 | Asset | Version | Target Audience | Root Required? | Recommended For | Direct Download Links |
 | :--- | :---: | :--- | :---: | :--- | :---: |
-| **Patched Pixel Camera APK (`.apk`)** | **`v1.1.5`** | All Pixel 6 → 10 users | ❌ **NO** | Pre-patched & signed standalone APK (All features unlocked, no Morphe Manager needed) | [⬇️ 1-Click Download APK v1.1.5 (SourceForge)](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.1.040.982810059.19-patches-v1.1.5.apk/download) • [All Files](https://sourceforge.net/projects/pixel-camera-patches/files/) |
-| **Pixel Camera Morphe Patch (`.mpp`)** | **`v1.1.5`** | All Pixel 6 → 10 users | ❌ **NO** | 1-click on-device patching via Morphe Manager | [⚡ 1-Click Add to Morphe](https://morphe.software/add-source?github=Akshayykadam/Pixel-Camera) • [⬇️ GitHub Release (.mpp v1.1.5)](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.5/morphe-patches-pixelcamera-1.1.5.mpp) • [SourceForge (.mpp)](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.5.mpp/download) |
-| **Stock Base Pixel Camera APKM** | **`11.1.040`** | All users | ❌ **NO** | Official unmodified stock APK (required only if patching manually via Morphe) | [⬇️ Download from APKMirror](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-1-040-982810059-19-release/) |
-| **Patch Source Code (Kotlin)** | **`v1.1.5`** | Developers & Modders | ❌ **NO** | Inspect bytecode hooks & compile with Gradle | [View Source](morphe-patches/) |
+| **Patched Pixel Camera APK (`.apk`)** | **`v1.1.6`** | All Pixel 6 → 10 users | ❌ **NO** | Pre-patched & signed standalone APK (`11.3.038`, no Morphe Manager needed) | [<img src="assets/badges/download-apk.svg" alt="Download APK v1.1.6" height="40">](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038.1025013078.20-patches-v1.1.6.apk/download) |
+| **Custom Looks Beta APK (`.apk`)** | **`v1.1.6 Beta`** | Users testing `.cube` 3D LUTs | ❌ **NO** | Standalone `11.3.038` APK with latest Custom Looks `.cube` 3D LUT pipeline | [<img src="assets/badges/download-custom-looks-beta.svg" alt="Download Custom Looks Beta APK" height="40">](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038-Custom-Looks-Beta.apk/download) |
+| **Pixel Camera Morphe Patch (`.mpp`)** | **`v1.1.6`** | All Pixel 6 → 10 users | ❌ **NO** | 1-click on-device patching via Morphe Manager | [<img src="assets/badges/add-to-morphe.svg" alt="Add to Morphe" height="40">](https://morphe.software/add-source?github=Akshayykadam/Pixel-Camera) [<img src="assets/badges/download-mpp-github.svg" alt="GitHub Release .mpp" height="40">](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.6/morphe-patches-pixelcamera-1.1.6.mpp) [<img src="assets/badges/download-mpp-sourceforge.svg" alt="SourceForge .mpp" height="40">](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.6.mpp/download) |
+| **Stock Base Pixel Camera APKM** | **`11.3.038`** | All users | ❌ **NO** | Official unmodified stock APK (required only if patching manually via Morphe) | [<img src="assets/badges/base-apk-apkmirror.svg" alt="Base APKM 11.3" height="40">](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-3-038-1025013078-20-release/) |
+| **Patch Source Code (Kotlin)** | **`v1.1.6`** | Developers & Modders | ❌ **NO** | Inspect bytecode hooks & compile with Gradle | [View Source](morphe-patches/) |
 
 ---
 
@@ -156,9 +163,9 @@ You can either install the pre-patched APK directly (ready to use), or patch the
 ### Method 1: Direct Install (Pre-Patched Standalone APK — Fastest & Easiest)
 
 > [!NOTE]
-> This is the **pre-patched APK (`Camera-v11.1.040.982810059.19-patches-v1.1.5.apk`)**, NOT the stock Google Camera APK. All 10 Camera Looks, Pro controls, and fixes are already applied and signed.
+> This is the **pre-patched APK (`Camera-v11.3.038.1025013078.20-patches-v1.1.6.apk`)**, NOT the stock Google Camera APK. All 10 Camera Looks, Custom Looks (`.cube` 3D LUTs), Gallery Selector, Pro controls, and fixes are already applied and signed.
 
-1. **Download Patched APK**: Download the latest patched APK via [1-Click Direct Download (SourceForge)](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.1.040.982810059.19-patches-v1.1.5.apk/download) (or browse [All Files on SourceForge](https://sourceforge.net/projects/pixel-camera-patches/files/)).
+1. **Download Patched APK**: Download the latest patched APK via [1-Click Direct Download (SourceForge)](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038.1025013078.20-patches-v1.1.6.apk/download) (or [Custom Looks Beta](https://sourceforge.net/projects/pixel-camera-patches/files/Camera-v11.3.038-Custom-Looks-Beta.apk/download) / [All Files on SourceForge](https://sourceforge.net/projects/pixel-camera-patches/files/)).
 2. **Install**: Tap the downloaded `.apk` file on your phone and tap **Install** (allow installation from unknown sources in your browser or file manager settings if prompted).
 3. **Open & Shoot**: Launch **Pixel Camera** from your app drawer. All 10 Camera Looks, Pro controls, and 10x Quick Zoom are immediately active!
 
@@ -169,9 +176,9 @@ You can either install the pre-patched APK directly (ready to use), or patch the
 1. **Install Morphe Manager**: Download the latest release from [morphe.software](https://morphe.software) or GitHub.
 2. **Add Patch Source**:
    * **1-Click**: Tap [Add to Morphe Manager](https://morphe.software/add-source?github=Akshayykadam/Pixel-Camera) on your phone.
-   * **Or Direct Download**: Download [morphe-patches-pixelcamera-1.1.5.mpp](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.5/morphe-patches-pixelcamera-1.1.5.mpp) (GitHub Release) or from [SourceForge (.mpp)](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.5.mpp/download).
+   * **Or Direct Download**: Download [morphe-patches-pixelcamera-1.1.6.mpp](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.6/morphe-patches-pixelcamera-1.1.6.mpp) (GitHub Release) or from [SourceForge (.mpp)](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.6.mpp/download).
 3. **Get Base Google Camera**:
-   * Download [Pixel Camera 11.1.040.982810059.19](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-1-040-982810059-19-release/) (`.apkm` bundle) from APKMirror.
+   * Download [Pixel Camera 11.3.038.1025013078.20](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-3-038-1025013078-20-release/) (`.apkm` bundle) from APKMirror.
 4. **Patch & Install**:
    * In **Morphe Manager**, tap **Select an application** → pick the downloaded APKM file.
    * Select your desired Pixel Camera patches (**Camera Looks Backport**, **Pro Manual Controls**, **10x Viewfinder Quick Zoom**, and **Pixel Camera Clone**).
@@ -191,8 +198,8 @@ You can either install the pre-patched APK directly (ready to use), or patch the
 ### Method 3: On Your Computer (Morphe Desktop / CLI)
 
 1. Download **Morphe Desktop** from [morphe.software](https://morphe.software).
-2. Download [morphe-patches-pixelcamera-1.1.5.mpp](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.5/morphe-patches-pixelcamera-1.1.5.mpp) from GitHub Releases or [SourceForge](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.5.mpp/download).
-3. Download the base [Pixel Camera 11.1.040 APKM](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-1-040-982810059-19-release/) from APKMirror.
+2. Download [morphe-patches-pixelcamera-1.1.6.mpp](https://github.com/Akshayykadam/Pixel-Camera/releases/download/1.1.6/morphe-patches-pixelcamera-1.1.6.mpp) from GitHub Releases or [SourceForge](https://sourceforge.net/projects/pixel-camera-patches/files/morphe-patches-pixelcamera-1.1.6.mpp/download).
+3. Download the base [Pixel Camera 11.3.038 APKM](https://www.apkmirror.com/apk/google-inc/camera/pixel-camera-11-3-038-1025013078-20-release/) from APKMirror.
 4. Drop the APKM into Morphe Desktop and apply the patch package.
 5. Install the resulting `PixelCamera_signed.apk` to your phone via ADB:
    ```bash
@@ -240,7 +247,8 @@ Patch-Pixel-Camera/
 ├── .gitignore                           # Excludes multi-GB APKs, decompiled trees, & secrets
 ├── .github/workflows/                   # Automated CI workflows (Morphe .mpp builder)
 ├── build_and_patch_pixelcamera.py       # Standalone automated build, smali patching & signing script
-├── morphe-patches-pixelcamera-1.1.5.mpp  # Compiled v1.1.5 Morphe patch bundle (GitHub Release / SourceForge)
+├── morphe-patches-pixelcamera-1.1.6.mpp  # Compiled v1.1.6 Morphe patch bundle (GitHub Release / SourceForge)
+├── assets/badges/                       # Custom SVG download badge buttons
 ├── patches-bundle.json                  # Morphe Manager custom source release metadata
 ├── patches-list.json                    # Morphe Manager patch catalog & target compatibility
 │
@@ -346,7 +354,7 @@ Yes. Photos are written to the standard <code>DCIM/Camera</code> directory with 
 <p>
 This error occurs in <code>SplitApkPreparer</code> when the downloaded <code>.apkm</code> archive is incomplete, corrupted, or has malformed compression stream boundaries from mobile browser downloads. To fix:
 <ol>
-  <li>Re-download the clean base <code>Pixel Camera 11.1.040.982810059.19</code> (or <code>11.0.073.972752740.32</code>) APKM using a reliable download manager or PC browser.</li>
+  <li>Re-download the clean base <code>Pixel Camera 11.3.038.1025013078.20</code> (or <code>11.1.040.982810059.19</code>) APKM using a reliable download manager or PC browser.</li>
   <li>Verify the archive integrity before patching.</li>
   <li>Alternatively, rename the downloaded <code>.apkm</code> file to <code>.zip</code>, extract its contents (e.g., using ZArchiver, 7-Zip, or Files by Google), and select the extracted <code>base.apk</code> directly inside Morphe Manager.</li>
 </ol>
