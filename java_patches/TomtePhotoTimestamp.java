@@ -1,6 +1,8 @@
 package com.google.android.patch.cameralooks;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.DialogInterface;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -8,8 +10,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.Typeface;
 import android.os.Build;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
 import android.text.format.DateFormat;
+import android.widget.EditText;
+import android.widget.FrameLayout;
 
 import java.nio.ByteBuffer;
 import java.text.SimpleDateFormat;
@@ -22,6 +28,8 @@ public final class TomtePhotoTimestamp {
     private static final String DATE = "pref_camera_timestamp_date_key";
     private static final String TIME = "pref_camera_timestamp_time_key";
     private static final String LOOK = "pref_camera_timestamp_look_key";
+    private static final String DATE_FORMAT = "pref_camera_timestamp_date_format_key";
+    private static final String SIGNATURE = "pref_camera_timestamp_signature_key";
     private static final char SEPARATOR = '\u0001';
 
     private TomtePhotoTimestamp() {}
@@ -47,7 +55,19 @@ public final class TomtePhotoTimestamp {
             Locale locale = context.getResources().getConfiguration().getLocales().get(0);
             if (locale == null) locale = Locale.getDefault();
             if (preferences.getBoolean(DATE, true)) {
-                String pattern = DateFormat.getBestDateTimePattern(locale, "yMMMMd");
+                String dateFormat = preferences.getString(DATE_FORMAT, "auto");
+                String pattern;
+                if ("dmy_slash".equals(dateFormat)) {
+                    pattern = "dd/MM/yy";
+                } else if ("mdy_slash".equals(dateFormat)) {
+                    pattern = "MM/dd/yy";
+                } else if ("ymd_dash".equals(dateFormat)) {
+                    pattern = "yyyy-MM-dd";
+                } else if ("d_mmm_y".equals(dateFormat)) {
+                    pattern = "d MMM yyyy";
+                } else {
+                    pattern = DateFormat.getBestDateTimePattern(locale, "yMMMMd");
+                }
                 date = new SimpleDateFormat(pattern, locale).format(captured);
             }
             if (preferences.getBoolean(TIME, false)) {
@@ -58,8 +78,75 @@ public final class TomtePhotoTimestamp {
         if (preferences.getBoolean(LOOK, false) && !TextUtils.isEmpty(lookName)) {
             details = details.isEmpty() ? lookName : details + "  |  " + lookName;
         }
+        String signature = preferences.getString(SIGNATURE, "");
+        if (signature != null) {
+            signature = signature.trim();
+        }
+        if (!TextUtils.isEmpty(signature)) {
+            details = details.isEmpty() ? signature : details + "  |  " + signature;
+        }
         if (model.isEmpty() && details.isEmpty()) return null;
         return model + SEPARATOR + details;
+    }
+
+    public static String getSignatureSummary(Context context) {
+        if (context == null) return "Optional name or signature at the end";
+        SharedPreferences prefs = context.getSharedPreferences(
+                context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+        String sig = prefs.getString(SIGNATURE, "");
+        if (sig != null) sig = sig.trim();
+        return TextUtils.isEmpty(sig) ? "Optional name or signature at the end" : sig;
+    }
+
+    public static void showSignatureDialog(final Context context, final Runnable onSaved) {
+        if (context == null) return;
+        final SharedPreferences prefs = context.getSharedPreferences(
+                context.getPackageName() + "_preferences", Context.MODE_PRIVATE);
+        String current = prefs.getString(SIGNATURE, "");
+        if (current != null) current = current.trim();
+
+        final EditText input = new EditText(context);
+        input.setSingleLine(true);
+        input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        input.setHint("e.g. Shot by Akshay");
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(40)});
+        if (!TextUtils.isEmpty(current)) {
+            input.setText(current);
+            input.setSelection(current.length());
+        }
+
+        int padH = Math.round(24 * context.getResources().getDisplayMetrics().density);
+        int padV = Math.round(8 * context.getResources().getDisplayMetrics().density);
+        FrameLayout container = new FrameLayout(context);
+        container.setPadding(padH, padV, padH, 0);
+        container.addView(input);
+
+        new AlertDialog.Builder(context)
+                .setTitle("Custom signature")
+                .setView(container)
+                .setPositiveButton("Save", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        String value = input.getText() != null ? input.getText().toString().trim() : "";
+                        SharedPreferences.Editor editor = prefs.edit();
+                        if (TextUtils.isEmpty(value)) {
+                            editor.remove(SIGNATURE);
+                        } else {
+                            editor.putString(SIGNATURE, value);
+                        }
+                        editor.apply();
+                        if (onSaved != null) onSaved.run();
+                    }
+                })
+                .setNeutralButton("Clear", new DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(DialogInterface dialog, int which) {
+                        prefs.edit().remove(SIGNATURE).apply();
+                        if (onSaved != null) onSaved.run();
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     public static void draw(long pixels, int width, int height, int channels, int stride,

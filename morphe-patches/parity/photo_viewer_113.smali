@@ -181,7 +181,6 @@
     invoke-static {p0, v0, v1}, Landroid/widget/Toast;->makeText(Landroid/content/Context;Ljava/lang/CharSequence;I)Landroid/widget/Toast;
     move-result-object v0
     invoke-virtual {v0}, Landroid/widget/Toast;->show()V
-    return v1
 
     :ready
     const/4 v0, 0x1
@@ -243,7 +242,7 @@
     :query_failed
     move-exception v0
     :generic
-    const-string v0, "Photo is still saving. Tap again when it’s ready."
+    const-string v0, "Photo is still processing\u2026"
     return-object v0
 .end method
 

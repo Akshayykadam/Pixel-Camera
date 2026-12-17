@@ -131,11 +131,17 @@ def config(key, title, description, icon):
 
 
 def text_array(register, values):
-    return (
-        "".join(f'    const-string v{index + 2}, "{value}"\n' for index, value in enumerate(values))
-        + "    filled-new-array {v2, v3, v4}, [Ljava/lang/CharSequence;\n"
-        + f"    move-result-object v{register}\n"
-    )
+    lines = [
+        f"    const/16 v2, {len(values):#x}\n",
+        "    new-array v2, v2, [Ljava/lang/CharSequence;\n",
+    ]
+    for index, value in enumerate(values):
+        lines.append(f"    const/16 v3, {index:#x}\n")
+        lines.append(f'    const-string v4, "{value}"\n')
+        lines.append("    aput-object v4, v2, v3\n")
+    if register != 2:
+        lines.append(f"    move-object v{register}, v2\n")
+    return "".join(lines)
 
 
 def add_list(key, title, icon, labels, values, descriptions):
@@ -611,7 +617,7 @@ def patch_settings(decoded, stock_version, patch_version):
         "pref_camera_timestamp_enabled_key", "Photo timestamp", "Stamp saved photos with the details you choose",
         "camera", False,
     )
-    prefs += "    move-object v7, v1\n    const/4 v8, 0x4\n    new-array v8, v8, [Landroidx/preference/Preference;\n\n"
+    prefs += "    move-object v7, v1\n    const/4 v8, 0x6\n    new-array v8, v8, [Landroidx/preference/Preference;\n\n"
     for index, (key, title, icon, default) in enumerate((
         ("model", "Phone model", "model", True),
         ("date", "Date", "date", True),
@@ -620,6 +626,42 @@ def patch_settings(decoded, stock_version, patch_version):
     )):
         prefs += add_switch(f"pref_camera_timestamp_{key}_key", title, "", icon, default)
         prefs += f"    const/4 v2, {index}\n    aput-object v1, v8, v2\n\n"
+    prefs += add_list(
+        "pref_camera_timestamp_date_format_key", "Date format",
+        "date",
+        (
+            "System default",
+            "10/12/26 (DD/MM/YY)",
+            "12/10/26 (MM/DD/YY)",
+            "2026-12-10 (YYYY-MM-DD)",
+            "10 Dec 2026 (DD Mon YYYY)",
+        ),
+        ("auto", "dmy_slash", "mdy_slash", "ymd_dash", "d_mmm_y"),
+        (
+            "Uses your device’s default full date format.",
+            "Short day/month/year format (e.g. 10/12/26).",
+            "Short month/day/year format (e.g. 12/10/26).",
+            "ISO year-month-day format (e.g. 2026-12-10).",
+            "Compact day, month, and year format (e.g. 10 Dec 2026).",
+        ),
+    )
+    prefs += "    const/4 v2, 0x4\n    aput-object v1, v8, v2\n\n"
+    prefs += f"""    new-instance v1, {PREF}
+    invoke-direct {{v1, v0}}, {PREF}-><init>({CTX})V
+"""
+    prefs += config("pref_camera_timestamp_signature_key", "Custom signature",
+                    "Optional name or signature at the end", "detail")
+    prefs += f"""    invoke-static {{v0}}, L{HELPER_PACKAGE}/TomtePhotoTimestamp;->getSignatureSummary({CTX}){STRING}
+    move-result-object v2
+    invoke-virtual {{v1, v2}}, {PREF}->n({TEXT})V
+    new-instance v2, L{HELPER_PACKAGE}/TomteTimestampSignature;
+    invoke-direct {{v2, v1}}, L{HELPER_PACKAGE}/TomteTimestampSignature;-><init>({PREF})V
+    iput-object v2, v1, {PREF}->o:Lgdy;
+    invoke-virtual {{v6, v1}}, {GROUP}->ai({PREF})V
+    const/4 v2, 0x5
+    aput-object v1, v8, v2
+
+"""
     prefs += f"""    new-instance v1, {LISTENER}
     invoke-direct {{v1, v8}}, {LISTENER}-><init>([{PREF})V
     invoke-virtual {{v7, v1}}, {PREF}->K(Lgdx;)V
@@ -700,8 +742,42 @@ def patch_settings(decoded, stock_version, patch_version):
     return p2
 .end method
 """
+    sig_listener = f""".class public final L{HELPER_PACKAGE}/TomteTimestampSignature;
+.super Ljava/lang/Object;
+.implements Lgdy;
+.implements Ljava/lang/Runnable;
+
+.field private final pref:{PREF}
+
+.method public constructor <init>({PREF})V
+    .locals 0
+    invoke-direct {{p0}}, Ljava/lang/Object;-><init>()V
+    iput-object p1, p0, L{HELPER_PACKAGE}/TomteTimestampSignature;->pref:{PREF}
+    return-void
+.end method
+
+.method public a({PREF})Z
+    .locals 1
+    iget-object v0, p0, L{HELPER_PACKAGE}/TomteTimestampSignature;->pref:{PREF}
+    iget-object v0, v0, {PREF}->j:{CTX}
+    invoke-static {{v0, p0}}, L{HELPER_PACKAGE}/TomtePhotoTimestamp;->showSignatureDialog({CTX}Ljava/lang/Runnable;)V
+    const/4 v0, 0x1
+    return v0
+.end method
+
+.method public run()V
+    .locals 2
+    iget-object v0, p0, L{HELPER_PACKAGE}/TomteTimestampSignature;->pref:{PREF}
+    iget-object v1, v0, {PREF}->j:{CTX}
+    invoke-static {{v1}}, L{HELPER_PACKAGE}/TomtePhotoTimestamp;->getSignatureSummary({CTX}){STRING}
+    move-result-object v1
+    invoke-virtual {{v0, v1}}, {PREF}->n({TEXT})V
+    return-void
+.end method
+"""
     helper_dir = decoded / "smali_classes3" / HELPER_PACKAGE
     (helper_dir / "TomteCameraSettings.smali").write_text(prefs, encoding="utf-8")
     (helper_dir / "TomteTimestampVisibility.smali").write_text(listener, encoding="utf-8")
+    (helper_dir / "TomteTimestampSignature.smali").write_text(sig_listener, encoding="utf-8")
     viewer = Path(__file__).with_name("photo_viewer_113.smali").read_text(encoding="utf-8")
     (helper_dir / "TomtePhotoViewer.smali").write_text(viewer, encoding="utf-8")

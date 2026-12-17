@@ -377,3 +377,221 @@
     :stock
     return p0
 .end method
+
+.method private static shouldRefreshExifThumbnail(Lcom/google/googlex/gcam/ShotMetadata;Luhf;)Z
+    .locals 4
+
+    invoke-static {p0, p1}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->resolveCaptureLookName(Lcom/google/googlex/gcam/ShotMetadata;Luhf;)Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :check_state
+    :refresh
+    const/4 v0, 0x1
+    return v0
+
+    :check_state
+    if-eqz p0, :check_timestamp
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->captureLookState(Lcom/google/googlex/gcam/ShotMetadata;)[F
+    move-result-object v0
+    if-eqz v0, :check_timestamp
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->needsCaptureGrade([F)Z
+    move-result v1
+    if-nez v1, :refresh
+
+    array-length v1, v0
+    const/4 v3, 0x0
+    const/16 v2, 0x9
+    if-le v1, v2, :check_p3
+    aget v2, v0, v2
+    cmpl-float v2, v2, v3
+    if-gtz v2, :refresh
+
+    :check_p3
+    const/16 v2, 0x10
+    if-le v1, v2, :check_timestamp
+    aget v0, v0, v2
+    cmpl-float v0, v0, v3
+    if-nez v0, :refresh
+
+    :check_timestamp
+    if-eqz p0, :skip
+    invoke-static {p0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->photoTimestampCaption(Lcom/google/googlex/gcam/ShotMetadata;)Ljava/lang/String;
+    move-result-object v0
+    if-eqz v0, :skip
+    goto :refresh
+
+    :skip
+    const/4 v0, 0x0
+    return v0
+.end method
+
+# Regenerate the embedded IFD1 EXIF thumbnail from the finished JPEG bytes when
+# LUTs/looks, grain, P3 mapping, or photo timestamps change the main image after
+# native HDR+ thumbnail encoding.
+.method public static refreshExifThumbnail(Lcom/google/android/libraries/camera/exif/ExifInterface;[BLcom/google/googlex/gcam/ShotMetadata;Luhf;)V
+    .locals 12
+
+    if-eqz p0, :done
+    if-eqz p1, :done
+
+    iget-object v9, p0, Lcom/google/android/libraries/camera/exif/ExifInterface;->e:Lvcx;
+    if-eqz v9, :done
+
+    invoke-virtual {v9}, Lvcx;->f()Z
+    move-result v0
+    if-nez v0, :check_need
+    invoke-virtual {v9}, Lvcx;->g()Z
+    move-result v0
+    if-eqz v0, :done
+
+    :check_need
+    invoke-static {p2, p3}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->shouldRefreshExifThumbnail(Lcom/google/googlex/gcam/ShotMetadata;Luhf;)Z
+    move-result v0
+    if-eqz v0, :done
+
+    const/4 v10, 0x0
+    const/4 v11, 0x0
+
+    :try_start
+    new-instance v8, Landroid/graphics/BitmapFactory$Options;
+    invoke-direct {v8}, Landroid/graphics/BitmapFactory$Options;-><init>()V
+
+    const/4 v0, 0x1
+    iput-boolean v0, v8, Landroid/graphics/BitmapFactory$Options;->inJustDecodeBounds:Z
+
+    const/4 v1, 0x0
+    array-length v2, p1
+    invoke-static {p1, v1, v2, v8}, Landroid/graphics/BitmapFactory;->decodeByteArray([BIILandroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;
+
+    iget v3, v8, Landroid/graphics/BitmapFactory$Options;->outWidth:I
+    iget v4, v8, Landroid/graphics/BitmapFactory$Options;->outHeight:I
+    if-lez v3, :cleanup
+    if-lez v4, :cleanup
+
+    invoke-static {v3, v4}, Ljava/lang/Math;->max(II)I
+    move-result v3
+
+    const/4 v4, 0x1
+    const/16 v5, 0x200
+
+    :sample_loop
+    mul-int/lit8 v6, v4, 0x2
+    div-int v7, v3, v6
+    if-lt v7, v5, :decode_full
+    move v4, v6
+    goto :sample_loop
+
+    :decode_full
+    iput-boolean v1, v8, Landroid/graphics/BitmapFactory$Options;->inJustDecodeBounds:Z
+    iput v4, v8, Landroid/graphics/BitmapFactory$Options;->inSampleSize:I
+
+    invoke-static {p1, v1, v2, v8}, Landroid/graphics/BitmapFactory;->decodeByteArray([BIILandroid/graphics/BitmapFactory$Options;)Landroid/graphics/Bitmap;
+    move-result-object v10
+    if-eqz v10, :cleanup
+
+    invoke-virtual {v10}, Landroid/graphics/Bitmap;->getWidth()I
+    move-result v2
+    invoke-virtual {v10}, Landroid/graphics/Bitmap;->getHeight()I
+    move-result v3
+    if-lez v2, :cleanup
+    if-lez v3, :cleanup
+
+    move v4, v2
+    move v6, v3
+    if-lt v2, v3, :scale_portrait
+    if-le v2, v5, :create_dst
+    move v4, v5
+    mul-int/lit16 v6, v3, 0x200
+    div-int/lit8 v7, v2, 0x2
+    add-int/2addr v6, v7
+    div-int/2addr v6, v2
+    invoke-static {v0, v6}, Ljava/lang/Math;->max(II)I
+    move-result v6
+    goto :create_dst
+
+    :scale_portrait
+    if-le v3, v5, :create_dst
+    move v6, v5
+    mul-int/lit16 v4, v2, 0x200
+    div-int/lit8 v7, v3, 0x2
+    add-int/2addr v4, v7
+    div-int/2addr v4, v3
+    invoke-static {v0, v4}, Ljava/lang/Math;->max(II)I
+    move-result v4
+
+    :create_dst
+    sget-object v0, Landroid/graphics/Bitmap$Config;->ARGB_8888:Landroid/graphics/Bitmap$Config;
+    invoke-static {v4, v6, v0}, Landroid/graphics/Bitmap;->createBitmap(IILandroid/graphics/Bitmap$Config;)Landroid/graphics/Bitmap;
+    move-result-object v11
+
+    new-instance v0, Landroid/graphics/Canvas;
+    invoke-direct {v0, v11}, Landroid/graphics/Canvas;-><init>(Landroid/graphics/Bitmap;)V
+
+    new-instance v2, Landroid/graphics/Rect;
+    invoke-direct {v2, v1, v1, v4, v6}, Landroid/graphics/Rect;-><init>(IIII)V
+
+    new-instance v3, Landroid/graphics/Paint;
+    const/4 v4, 0x2
+    invoke-direct {v3, v4}, Landroid/graphics/Paint;-><init>(I)V
+
+    const/4 v4, 0x0
+    invoke-virtual {v0, v10, v4, v2, v3}, Landroid/graphics/Canvas;->drawBitmap(Landroid/graphics/Bitmap;Landroid/graphics/Rect;Landroid/graphics/Rect;Landroid/graphics/Paint;)V
+
+    invoke-virtual {v10}, Landroid/graphics/Bitmap;->recycle()V
+    const/4 v10, 0x0
+
+    new-instance v0, Ljava/io/ByteArrayOutputStream;
+    invoke-direct {v0}, Ljava/io/ByteArrayOutputStream;-><init>()V
+
+    sget-object v1, Landroid/graphics/Bitmap$CompressFormat;->JPEG:Landroid/graphics/Bitmap$CompressFormat;
+    const/16 v2, 0x55
+    invoke-virtual {v11, v1, v2, v0}, Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z
+    move-result v2
+    if-eqz v2, :cleanup
+
+    invoke-virtual {v0}, Ljava/io/ByteArrayOutputStream;->toByteArray()[B
+    move-result-object v2
+    const v3, 0xc000
+    array-length v4, v2
+    if-lt v4, v3, :check_len
+
+    invoke-virtual {v0}, Ljava/io/ByteArrayOutputStream;->reset()V
+    const/16 v4, 0x46
+    invoke-virtual {v11, v1, v4, v0}, Landroid/graphics/Bitmap;->compress(Landroid/graphics/Bitmap$CompressFormat;ILjava/io/OutputStream;)Z
+    move-result v1
+    if-eqz v1, :cleanup
+    invoke-virtual {v0}, Ljava/io/ByteArrayOutputStream;->toByteArray()[B
+    move-result-object v2
+
+    :check_len
+    array-length v0, v2
+    if-lez v0, :cleanup
+    if-ge v0, v3, :cleanup
+
+    invoke-virtual {v9}, Lvcx;->e()V
+    iput-object v2, v9, Lvcx;->b:[B
+    :try_end
+    .catch Ljava/lang/Throwable; {:try_start .. :try_end} :catch_all
+
+    goto :cleanup
+
+    :catch_all
+    move-exception v0
+
+    :cleanup
+    if-eqz v10, :cleanup_dst
+    :try_recycle_src
+    invoke-virtual {v10}, Landroid/graphics/Bitmap;->recycle()V
+    :try_recycle_src_end
+    .catch Ljava/lang/Throwable; {:try_recycle_src .. :try_recycle_src_end} :cleanup_dst
+
+    :cleanup_dst
+    if-eqz v11, :done
+    :try_recycle_dst
+    invoke-virtual {v11}, Landroid/graphics/Bitmap;->recycle()V
+    :try_recycle_dst_end
+    .catch Ljava/lang/Throwable; {:try_recycle_dst .. :try_recycle_dst_end} :done
+
+    :done
+    return-void
+.end method

@@ -10387,38 +10387,35 @@
 .end method
 
 .method public static shortenFrontPhotoBurst(Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;Lmqj;)V
-    .locals 2
+    .locals 0
 
-    invoke-static {}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->isFrontPhoto()Z
-    move-result v0
-    if-eqz v0, :done
-
-    iget-boolean v0, p1, Lmqj;->a:Z
-    if-nez v0, :done
-
-    # Leave explicit shutter-speed or gain overrides to the stock planner.
-    const/4 v0, 0x0
-    iget v1, p1, Lmqj;->n:F
-    cmpl-float v1, v1, v0
-    if-gtz v1, :done
-    iget v1, p1, Lmqj;->o:F
-    cmpl-float v1, v1, v0
-    if-gtz v1, :done
-
-    # Keep the fresh HDR+ burst while limiting motion blur and capture time.
-    const/high16 v0, 0x42480000    # 50 ms per exposure
-    invoke-virtual {p0, v0}, Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;->b(F)V
-    const/high16 v0, 0x43a00000    # 320 ms total burst budget
-    invoke-virtual {p0, v0}, Lcom/google/googlex/gcam/BuildPayloadBurstSpecOptions;->c(F)V
-
-    :done
+    # Keep stock HDR+ burst budget for full frame merging and dynamic range on front camera.
     return-void
 .end method
 
 .method public static isFrontBacklightFixEnabled()Z
-    .locals 1
+    .locals 2
 
-    const/4 v0, 0x1
+    const-string v0, "pref_camera_front_backlight_fix_key"
+
+    invoke-static {v0}, Lcom/google/android/patch/cameralooks/TomteInitHelper;->getPrefEntry(Ljava/lang/String;)Ljava/lang/Object;
+
+    move-result-object v0
+
+    instance-of v1, v0, Ljava/lang/Boolean;
+
+    if-eqz v1, :cond_default_off
+
+    check-cast v0, Ljava/lang/Boolean;
+
+    invoke-virtual {v0}, Ljava/lang/Boolean;->booleanValue()Z
+
+    move-result v0
+
+    return v0
+
+    :cond_default_off
+    const/4 v0, 0x0
 
     return v0
 .end method

@@ -412,6 +412,23 @@ def port_looks_helper(decoded):
     :stock
     return p0
 .end method"""
+    methods["filterPhotoEdgeMode(I)I"] = f""".method public static filterPhotoEdgeMode(I)I
+    .locals 2
+    sget v0, {HELPER}->sCurrentModeOrdinal:I
+    # Keep the Portrait request on its original ISP path.
+    const/4 v1, 0x6
+    if-eq v0, v1, :stock
+    invoke-static {{v0}}, {HELPER}->isPhotoSettingsMode(I)Z
+    move-result v0
+    if-eqz v0, :stock
+    invoke-static {{}}, {HELPER}->getEdgeMode()I
+    move-result v0
+    const/4 v1, 0x2
+    if-ge v0, v1, :stock
+    return v0
+    :stock
+    return p0
+.end method"""
     methods["filterCompressDng(Z)Z"] = f""".method public static filterCompressDng(Z)Z
     .locals 2
     const-string v0, "pref_camera_raw_compression_key"
@@ -928,6 +945,7 @@ def port_looks_helper(decoded):
         "isManualLensActive", "isFocalLengthCyclingEnabled", "getSavedFocalLength", "saveFocalLength",
         "ensureProjection", "getAdditionalCameraResultsKey",
         "resolveFixed60FpsRange", "resolve60FpsPreviewRange", "setFacing", "shortenFrontPhotoBurst",
+        "filterPhotoEdgeMode",
         "gradeCapturedYuv", "captureLookTypeForNative", "captureVectorForNative",
         "jpegSpecialType", "fillJpegSpecialType",
         "registerLookManager", "getOrCreateCustomLook", "appendCustomLooksToList",
@@ -937,7 +955,7 @@ def port_looks_helper(decoded):
         "getLastSelectedLook", "refreshLooksIfDirty", "launchLutManager", "addLutManagerPreference", "safeLookMapGet",
         "resolveLookDisplayNameCtx", "pickCustomNameOrFallback", "isCustomLook",
         "inflatePolishSliderContainers", "setLooksButtonText", "resolveControlTitle", "formatControlSliderDesc",
-        "resolveCaptureLookName", "resolveCaptureLookTag", "applyLookTagToExif", "applyLookExifTag", "restoreLookTagToExif",
+        "resolveCaptureLookName", "resolveCaptureLookTag", "applyLookTagToExif", "applyLookExifTag", "restoreLookTagToExif", "refreshExifThumbnail",
     }
     pending = [name for name in methods if name.split("(")[0] in entry_points]
     selected = {}
@@ -976,8 +994,9 @@ def port_looks_helper(decoded):
     (class_directory / "TomteInitHelper.smali").write_text(
         header + remap(declarations) + "\n\n" + remap(body) + "\n", encoding="utf-8",
     )
-    for name in ("TomteProPatcherLoader", "TomtePhotoTimestamp"):
-        copyfile(ROOT / f"smali_patches/{name}.smali", class_directory / f"{name}.smali")
+    copyfile(ROOT / "smali_patches/TomteProPatcherLoader.smali", class_directory / "TomteProPatcherLoader.smali")
+    for ts_smali in sorted((ROOT / "smali_patches").glob("TomtePhotoTimestamp*.smali")):
+        copyfile(ts_smali, class_directory / ts_smali.name)
     for lut_smali in sorted((ROOT / "smali_patches").glob("TomteLut*.smali")):
         copyfile(lut_smali, class_directory / lut_smali.name)
     zoom = (ROOT / "smali_patches/TomteVideoZoom.smali").read_text(encoding="utf-8")
@@ -1967,7 +1986,30 @@ def patch_capture(decoded):
         f"    iget-object v4, v3, Lmzw;->j:{METADATA}\n\n"
         "    const/4 v5, 0x0\n\n"
         f"    invoke-static {{v13, v4, v5}}, {HELPER}->applyLookExifTag(Lcom/google/android/libraries/camera/exif/ExifInterface;{METADATA}Luhf;)V\n\n"
+        "    iget-object v6, v0, Lpjv;->b:[B\n\n"
+        f"    invoke-static {{v13, v6, v4, v5}}, {HELPER}->refreshExifThumbnail(Lcom/google/android/libraries/camera/exif/ExifInterface;[B{METADATA}Luhf;)V\n\n"
         "    invoke-static {}, Lj$/util/Optional;->empty()Lj$/util/Optional;",
+    )
+    replace_once(
+        decoded / "smali/rrw.smali",
+        f"    invoke-virtual/range {{v0 .. v5}}, Lmxu;->e(Lcom/google/android/libraries/camera/exif/ExifInterface;{METADATA}Luhf;Ljava/lang/String;Lmxs;)V\n\n"
+        "    invoke-virtual {v6}, Lmxt;->b()V",
+        f"    invoke-virtual/range {{v0 .. v5}}, Lmxu;->e(Lcom/google/android/libraries/camera/exif/ExifInterface;{METADATA}Luhf;Ljava/lang/String;Lmxs;)V\n\n"
+        f"    invoke-static {{v1, v12, v2, v3}}, {HELPER}->refreshExifThumbnail(Lcom/google/android/libraries/camera/exif/ExifInterface;[B{METADATA}Luhf;)V\n\n"
+        "    invoke-virtual {v6}, Lmxt;->b()V",
+        ".method public final Z(Lmzs;Lmxs;)V",
+    )
+    replace_once(
+        decoded / "smali_classes2/lox.smali",
+        f"    invoke-virtual/range {{v18 .. v23}}, Lmxu;->e(Lcom/google/android/libraries/camera/exif/ExifInterface;{METADATA}Luhf;Ljava/lang/String;Lmxs;)V\n\n"
+        "    move-object/from16 v12, v19\n\n"
+        "    invoke-virtual {v11}, Lmxt;->b()V",
+        f"    invoke-virtual/range {{v18 .. v23}}, Lmxu;->e(Lcom/google/android/libraries/camera/exif/ExifInterface;{METADATA}Luhf;Ljava/lang/String;Lmxs;)V\n\n"
+        "    move-object/from16 v12, v19\n\n"
+        "    move-object/from16 v18, v12\n\n"
+        "    move-object/from16 v19, v5\n\n"
+        f"    invoke-static/range {{v18 .. v21}}, {HELPER}->refreshExifThumbnail(Lcom/google/android/libraries/camera/exif/ExifInterface;[B{METADATA}Luhf;)V\n\n"
+        "    invoke-virtual {v11}, Lmxt;->b()V",
     )
     replace_once(
         decoded / "smali_classes2/pkd.smali",
@@ -2042,7 +2084,8 @@ def patch_capture(decoded):
                  "    new-instance v10, Lvex;\n\n"
                  "    invoke-direct {v10, v8, v3}, Lvex;-><init>(Landroid/hardware/camera2/CaptureRequest$Key;Ljava/lang/Object;)V",
                  "    sget-object v7, Ltrx;->a:Landroid/hardware/camera2/CaptureRequest$Key;\n\n"
-                 f"    invoke-static {{}}, {HELPER}->getCamera2EdgeMode()I\n    move-result v11\n"
+                 "    invoke-virtual {v3}, Ljava/lang/Integer;->intValue()I\n    move-result v11\n"
+                 f"    invoke-static {{v11}}, {HELPER}->filterPhotoEdgeMode(I)I\n    move-result v11\n"
                  "    invoke-static {v11}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;\n    move-result-object v11\n"
                  "    invoke-virtual {v3}, Ljava/lang/Integer;->intValue()I\n    move-result v13\n"
                  f"    invoke-static {{v13}}, {HELPER}->filterPhotoNoiseReductionMode(I)I\n    move-result v13\n"
@@ -2087,7 +2130,7 @@ def patch_capture(decoded):
                  "    new-instance v7, Lvex;",
                  "    if-ne v7, v8, :cond_5\n\n"
                  "    sget-object v2, Landroid/hardware/camera2/CaptureRequest;->EDGE_MODE:Landroid/hardware/camera2/CaptureRequest$Key;\n\n"
-                 f"    invoke-static {{}}, {HELPER}->getCamera2EdgeMode()I\n    move-result v7\n"
+                 f"    invoke-static {{v8}}, {HELPER}->filterPhotoEdgeMode(I)I\n    move-result v7\n"
                  "    invoke-static {v7}, Ljava/lang/Integer;->valueOf(I)Ljava/lang/Integer;\n    move-result-object v13\n\n"
                  "    new-instance v7, Lvex;")
 
@@ -3452,7 +3495,7 @@ def patch_content_provider_and_pro_and_creator(decoded, package_name="com.google
         "    const/4 v1, 0x0\n\n"
         "    invoke-virtual {p2, v1}, Landroid/view/View;->setVisibility(I)V\n\n"
         # The result tracks the Photos transition, which an external viewer
-        # or the pending-image message has already handled without it.
+        # has already handled without it.
         "    return v1\n\n"
         "    :default_review\n"
         '    const-string v0, "processing_uri_intent_extra"\n\n'
